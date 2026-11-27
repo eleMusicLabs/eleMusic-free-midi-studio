@@ -1,6 +1,7 @@
 # eleMusic Free MIDI Studio (`elemusic.studio`)
 
 **Live Web App:** [https://elemusic.studio](https://elemusic.studio)  
+**GitHub Repository:** [https://github.com/eleMusicLabs/elemusic-studio](https://github.com/eleMusicLabs/elemusic-studio)  
 **License:** MIT (`eleMusic Inc.`)  
 **AI / LLMs / Neural Weights:** **None (100% deterministic music theory, DSP & Web Audio)**
 
@@ -16,8 +17,8 @@
 - **Import Sheet Music & MIDI:**
   - Engraved vector & scanned PDF sheet music (decoded locally in the browser via Apache-2.0 PDF.js + deterministic vector/pixel optical music recognition).
   - Uncompressed & compressed MusicXML (`.musicxml`, `.mxl`, `.xml`), Standard MIDI Files (`.mid`, `.midi`), ABC notation (`.abc`), PCM `.wav` melodies, and Studio JSON projects.
-- **Keyboard Button & Hardware Web MIDI Control:**
-  - Dedicated **Keyboard Control (`[A-K]`)** toggle + visual shortcuts cheatsheet (`A-K` white keys, `W-U` sharps/flats, `Z/X` octave shift, `1-9` chord pads, `Space` play/stop, `M` metronome).
+- **Keyboard Button, Note Names Toggle & Hardware Web MIDI Control:**
+  - Dedicated **Keyboard Control (`[A-K]`)** toggle, **Note Names (`On / Off`, shortcut `N`)** key-label toggle (`C4`, `D4`, `F#4` / `Gb`), and visual shortcuts cheatsheet (`A-K` white keys, `W-U` sharps/flats, `Z/X` octave shift, `1-9` chord pads, `Space` play/stop, `M` metronome).
   - Plug-and-play **USB & Bluetooth Web MIDI** controller support with sustain pedal (`CC64`), pitch bend, mod wheel (`CC1`), filter cutoff (`CC74`), split-hand routing, velocity curves, and `24 PPQN` external clock sync.
 - **Full Multi-Track Browser Workstation:**
   - `Lead`, `Chords`, `Bass`, `Percussion & Kit`, `Counter / Strings`, `Vocal Melody`, plus up to `12` custom instrument tracks across `19` Web Audio instruments and a 5-knob filter/envelope/chorus synth strip.

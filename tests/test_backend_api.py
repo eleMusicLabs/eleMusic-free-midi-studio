@@ -55,7 +55,8 @@ def test_pages_seo_aeo_and_paid_service_links() -> None:
         assert "Strict-Transport-Security" in res.headers
         assert "https://elemusiclabs.com" in html
         assert "https://elemusic.fm" in html
-        assert "https://github.com/eleMusic-AI/elemusic-studio" in html
+        assert "https://github.com/eleMusicLabs/elemusic-studio" in html
+        assert "eleMusic-AI" not in html
         assert "application/ld+json" in html
 
     home_html = client.get("/").text
@@ -258,5 +259,4 @@ def test_codebase_hygiene_zero_ai_zero_inline_styles_zero_em_dash() -> None:
         if p.suffix == ".html" or p.name == "free-studio.js":
             assert not re.search(r"style\s*=\s*[\"\x27]", txt), f"Inline style attribute found in {p}"
         if p.name not in {"seo_content.py", "README.md", "index.html", "about.html", "THIRD-PARTY-NOTICES.md", "vexflow.js"}:
-            cleaned = txt.replace("eleMusic-AI", "elemusic_org")
-            assert not ai_re.search(cleaned), f"AI dependency keyword found in {p}"
+            assert not ai_re.search(txt), f"AI dependency keyword found in {p}"
