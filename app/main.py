@@ -82,7 +82,7 @@ def _page_context(request: Request, *, path: str = "/", shared_slug: str = "") -
     }
 
 
-@app.get("/healthz")
+@app.api_route("/healthz", methods=["GET", "HEAD"])
 async def healthz() -> JSONResponse:
     return JSONResponse({
         "ok": True,
@@ -93,7 +93,7 @@ async def healthz() -> JSONResponse:
     })
 
 
-@app.get("/", response_class=HTMLResponse)
+@app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
 async def home_page(request: Request) -> Response:
     ctx = _page_context(request, path="/")
     ctx["jsonld"] = SEO.build_home_jsonld()
@@ -105,7 +105,7 @@ async def home_page(request: Request) -> Response:
     return templates.TemplateResponse(request, "index.html", ctx)
 
 
-@app.get("/s/{share_slug}", response_class=HTMLResponse)
+@app.api_route("/s/{share_slug}", methods=["GET", "HEAD"], response_class=HTMLResponse)
 async def shared_studio_page(share_slug: str, request: Request) -> Response:
     clean_slug = re.sub(r"[^0-9a-f]", "", share_slug.lower())[:24]
     ctx = _page_context(request, path="/", shared_slug=clean_slug)
@@ -117,7 +117,7 @@ async def shared_studio_page(share_slug: str, request: Request) -> Response:
     return templates.TemplateResponse(request, "index.html", ctx)
 
 
-@app.get("/about", response_class=HTMLResponse)
+@app.api_route("/about", methods=["GET", "HEAD"], response_class=HTMLResponse)
 async def about_page(request: Request) -> Response:
     ctx = _page_context(request, path="/about")
     ctx["jsonld"] = SEO.build_about_jsonld()
@@ -129,7 +129,7 @@ async def about_page(request: Request) -> Response:
     return templates.TemplateResponse(request, "about.html", ctx)
 
 
-@app.get("/privacy", response_class=HTMLResponse)
+@app.api_route("/privacy", methods=["GET", "HEAD"], response_class=HTMLResponse)
 async def privacy_page(request: Request) -> Response:
     ctx = _page_context(request, path="/privacy")
     ctx["jsonld"] = SEO.build_about_jsonld()
@@ -138,7 +138,7 @@ async def privacy_page(request: Request) -> Response:
     return templates.TemplateResponse(request, "privacy.html", ctx)
 
 
-@app.get("/terms", response_class=HTMLResponse)
+@app.api_route("/terms", methods=["GET", "HEAD"], response_class=HTMLResponse)
 async def terms_page(request: Request) -> Response:
     ctx = _page_context(request, path="/terms")
     ctx["jsonld"] = SEO.build_about_jsonld()
@@ -147,7 +147,7 @@ async def terms_page(request: Request) -> Response:
     return templates.TemplateResponse(request, "terms.html", ctx)
 
 
-@app.get("/notices", response_class=HTMLResponse)
+@app.api_route("/notices", methods=["GET", "HEAD"], response_class=HTMLResponse)
 async def notices_page(request: Request) -> Response:
     ctx = _page_context(request, path="/notices")
     ctx["jsonld"] = SEO.build_about_jsonld()
@@ -158,52 +158,52 @@ async def notices_page(request: Request) -> Response:
 
 # ---- SEO, AEO & Brand Root Assets ---------------------------------------------------------------
 
-@app.get("/robots.txt", response_class=PlainTextResponse)
+@app.api_route("/robots.txt", methods=["GET", "HEAD"], response_class=PlainTextResponse)
 async def robots_txt() -> Response:
     return PlainTextResponse(SEO.ROBOTS_TXT, headers={"Cache-Control": "public, max-age=3600"})
 
 
-@app.get("/sitemap.xml")
+@app.api_route("/sitemap.xml", methods=["GET", "HEAD"])
 async def sitemap_xml() -> Response:
     return Response(content=SEO.SITEMAP_XML, media_type="application/xml; charset=utf-8", headers={"Cache-Control": "public, max-age=3600"})
 
 
-@app.get("/llms.txt", response_class=PlainTextResponse)
+@app.api_route("/llms.txt", methods=["GET", "HEAD"], response_class=PlainTextResponse)
 async def llms_txt() -> Response:
     return PlainTextResponse(SEO.LLMS_TXT, headers={"Cache-Control": "public, max-age=3600"})
 
 
-@app.get("/llms-full.txt", response_class=PlainTextResponse)
+@app.api_route("/llms-full.txt", methods=["GET", "HEAD"], response_class=PlainTextResponse)
 async def llms_full_txt() -> Response:
     return PlainTextResponse(SEO.LLMS_FULL_TXT, headers={"Cache-Control": "public, max-age=3600"})
 
 
-@app.get("/manifest.json")
+@app.api_route("/manifest.json", methods=["GET", "HEAD"])
 async def manifest_json() -> Response:
     return Response(content=SEO.MANIFEST_JSON, media_type="application/manifest+json; charset=utf-8", headers={"Cache-Control": "public, max-age=3600"})
 
 
-@app.get("/favicon.ico")
+@app.api_route("/favicon.ico", methods=["GET", "HEAD"])
 async def favicon_ico() -> FileResponse:
     return FileResponse(STATIC_DIR / "brand/favicon.ico", media_type="image/x-icon", headers={"Cache-Control": "public, max-age=86400"})
 
 
-@app.get("/favicon.svg")
+@app.api_route("/favicon.svg", methods=["GET", "HEAD"])
 async def favicon_svg() -> FileResponse:
     return FileResponse(STATIC_DIR / "brand/favicon.svg", media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
 
 
-@app.get("/apple-touch-icon.png")
+@app.api_route("/apple-touch-icon.png", methods=["GET", "HEAD"])
 async def apple_touch_icon() -> FileResponse:
     return FileResponse(STATIC_DIR / "brand/apple-touch-icon.png", media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
 
-@app.get("/logo-512.png")
+@app.api_route("/logo-512.png", methods=["GET", "HEAD"])
 async def logo_512() -> FileResponse:
     return FileResponse(STATIC_DIR / "brand/logo-512.png", media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
 
-@app.get("/og-image.png")
+@app.api_route("/og-image.png", methods=["GET", "HEAD"])
 async def og_image() -> FileResponse:
     return FileResponse(STATIC_DIR / "brand/og-image.png", media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 

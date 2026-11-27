@@ -38,6 +38,10 @@ def test_health_and_root_assets() -> None:
         assert res.status_code == 200, f"Failed GET {route}"
         assert expected_ct in res.headers.get("content-type", ""), f"Bad content-type on {route}: {res.headers.get('content-type')}"
         assert len(res.content) > 20
+        head_res = client.head(route)
+        assert head_res.status_code == 200, f"Failed HEAD {route}"
+    assert client.head("/").status_code == 200
+    assert client.head("/healthz").status_code == 200
 
 
 def test_pages_seo_aeo_and_paid_service_links() -> None:
