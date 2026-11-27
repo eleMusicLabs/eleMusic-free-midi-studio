@@ -1,0 +1,19 @@
+# Render blueprint for eleMusic Free MIDI Studio (https://elemusic.studio)
+# Operated on the corporate eleMusic Inc. Render workspace (tea-dc49r6rl550s738kccvg).
+services:
+  - type: web
+    name: elemusic-free-midi-studio
+    runtime: python
+    region: oregon
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m app.serve
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: CANONICAL_ORIGIN
+        value: "https://elemusic.studio"
+      - key: SHARE_DB_PATH
+        value: "/tmp/elemusic-free-midi-shares.sqlite3"

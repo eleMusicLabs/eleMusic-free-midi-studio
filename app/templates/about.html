@@ -1,0 +1,64 @@
+{% extends "_layout.html" %}
+{% block content %}
+<main id="main-content" class="prose-shell">
+  <article class="prose-card">
+    <span class="section-kicker">About elemusic.studio</span>
+    <h1>About eleMusic Free MIDI Studio</h1>
+    <p>
+      <strong>eleMusic Free MIDI Studio</strong> (<a href="https://elemusic.studio/">elemusic.studio</a>) is a 100% free, open-source (MIT), zero-AI browser multi-track MIDI workstation and VexFlow grand staff sheet music editor built for musicians, composers, teachers, and students worldwide by <strong>{{ company_legal }}</strong>.
+    </p>
+    <p>
+      There are no accounts, no paywalls, no watermarks, and no machine learning or generative AI models anywhere in this application. Everything you compose, import, edit, and export belongs 100% to you.
+    </p>
+
+    <h2>What You Can Do Free at elemusic.studio</h2>
+    <ul>
+      <li><strong>Export .MIDI, .MID &amp; Printable Sheet Music:</strong> Download multi-track 480 PPQ Format-1 <code>.midi</code> and <code>.mid</code> files, harmony-only backing MIDI, Format-0 MIDI, Multi-Page Vector PDF scores, uncompressed MusicXML 4.0 (<code>.musicxml</code>), compressed MuseScore/Dorico MusicXML (<code>.mxl</code>), Vector SVG, Concert PNG, ABC notation, and stereo 16-bit WAV audio.</li>
+      <li><strong>Import Sheet Music &amp; MIDI:</strong> Open vector-engraved and scanned PDF sheet music (processed directly in your browser), uncompressed and compressed MusicXML, Standard MIDI Files, ABC lead sheets, and PCM WAV melodies.</li>
+      <li><strong>Keyboard Button &amp; Hardware Web MIDI Control:</strong> Play notes and chords from your laptop keyboard (<kbd>A</kbd>-<kbd>K</kbd>, <kbd>W</kbd>-<kbd>U</kbd>, <kbd>1</kbd>-<kbd>9</kbd>) or plug in any USB/Bluetooth MIDI controller with sustain pedal, pitch bend, mod wheel, split routing, and 24 PPQN clock sync.</li>
+      <li><strong>Deterministic Score Cleaner:</strong> Align barlines, remove accidental count-in rests, preserve pickups (anacruses), and heal finger-lift micro-rests using a pure Lerdahl-Jackendoff + Viterbi music-theory solver.</li>
+    </ul>
+
+    <h2>How elemusic.studio Connects to Our Two Paid Services</h2>
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>Pricing</th>
+            <th>Best For</th>
+            <th>Link</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>eleMusic Free MIDI Studio</strong></td>
+            <td>100% Free (MIT Open Source, Zero AI)</td>
+            <td>Composing multi-track MIDI, playing via keyboard/MIDI controller, importing PDF/MusicXML scores, and exporting <code>.midi</code> + printable sheet music</td>
+            <td><a href="https://elemusic.studio/">elemusic.studio</a></td>
+          </tr>
+          <tr>
+            <td><strong>eleMusic Studio</strong></td>
+            <td>Paid Plans &amp; Studio Credits</td>
+            <td>Turning your exported MIDI, sheet music, or lyrics into mastered 48 kHz studio songs, sung vocals, commercial brand jingles, clean style parodies, covers, 2K artwork, and 24 fps music videos</td>
+            <td><a href="{{ paid_services[0].url }}" target="_blank" rel="noopener">elemusiclabs.com &#8599;</a></td>
+          </tr>
+          <tr>
+            <td><strong>elemusic.fm</strong></td>
+            <td>Paid Business Subscriptions (from $24/mo)</td>
+            <td>Calm, licensing-clean multi-room background music streaming for dental practices, medical clinics, spas, and modern workplaces</td>
+            <td><a href="{{ paid_services[1].url }}" target="_blank" rel="noopener">elemusic.fm &#8599;</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Corporate &amp; Open-Source Contact</h2>
+    <p>
+      Operated by <strong>{{ company_legal }}</strong>, {{ company_address }}.<br>
+      General &amp; Support Inquiries: <a href="mailto:{{ company_email }}">{{ company_email }}</a><br>
+      Public GitHub Repository: <a href="{{ github_repo_url }}" target="_blank" rel="noopener">{{ github_repo_url }}</a>
+    </p>
+  </article>
+</main>
+{% endblock %}

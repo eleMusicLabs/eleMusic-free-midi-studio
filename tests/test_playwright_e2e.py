@@ -1,0 +1,248 @@
+"""End-to-end Playwright browser verification for eleMusic Free MIDI Studio."""
+from __future__ import annotations
+
+import contextlib
+from pathlib import Path
+import socket
+import threading
+import time
+
+from playwright.sync_api import sync_playwright
+import pytest
+import uvicorn
+
+from app.main import app
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+@pytest.fixture(scope="module")
+def live_server_url() -> str:
+    port = _free_port()
+    cfg = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
+    server = uvicorn.Server(cfg)
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.time() + 10.0
+    while not server.started and time.time() < deadline:
+        time.sleep(0.05)
+    assert server.started, "Uvicorn test server failed to start"
+    try:
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        server.should_exit = True
+        thread.join(timeout=5.0)
+
+
+def test_studio_desktop_and_mobile_e2e(live_server_url: str, tmp_path: Path) -> None:
+    console_errors: list[str] = []
+    page_errors: list[str] = []
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=True)
+        context = browser.new_context(viewport={"width": 1440, "height": 900}, accept_downloads=True)
+        page = context.new_page()
+
+        page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
+        page.on("pageerror", lambda exc: page_errors.append(str(exc)))
+        page.add_init_script(
+            """
+            window.__cspViolations = [];
+            document.addEventListener("securitypolicyviolation", function (e) {
+              window.__cspViolations.push(e.violatedDirective + ":" + e.blockedURI);
+            });
+            """
+        )
+
+        page.goto(live_server_url + "/", wait_until="networkidle")
+
+        # 1. Starter score ("Ode to Joy") auto-loads cleanly with >60 notes and zero overflow
+        page.wait_for_function(
+            """() => {
+              const el = document.getElementById('web-midi-notes');
+              if (!el) return false;
+              const m = el.textContent.match(/(\\d+)/);
+              return m && Number(m[1]) >= 60;
+            }""",
+            timeout=10000,
+        )
+        overflow_px = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+        assert overflow_px <= 0, f"Desktop horizontal overflow: {overflow_px}px"
+
+        # 2. Verify Note Names Toggle on Keys (#ms-note-labels-btn, #ms-note-labels-top-btn, and hotkey 'n')
+        assert page.locator("#ms-note-labels-btn").text_content() == "Note Names: On"
+        assert page.locator("#ms-note-labels-top-btn").text_content() == "Note Names: On"
+        c4_visible = page.evaluate(
+            """() => {
+              const lbl = document.querySelector('#web-midi-keys .note-lbl');
+              return Boolean(lbl && lbl.textContent.trim().length >= 2 && getComputedStyle(lbl).display !== 'none');
+            }"""
+        )
+        assert c4_visible is True
+
+        page.click("#ms-note-labels-btn")
+        assert page.locator("#ms-note-labels-btn").text_content() == "Note Names: Off"
+        assert page.locator("#ms-note-labels-top-btn").text_content() == "Note Names: Off"
+        hidden_state = page.evaluate(
+            """() => {
+              const stage = document.getElementById('web-midi-keys');
+              const lbl = document.querySelector('#web-midi-keys .note-lbl');
+              return stage.classList.contains('piano-hide-notes') && getComputedStyle(lbl).display === 'none';
+            }"""
+        )
+        assert hidden_state is True
+
+        # Press shortcut 'n' to turn Note Names back On
+        page.keyboard.press("n")
+        assert page.locator("#ms-note-labels-btn").text_content() == "Note Names: On"
+        assert page.evaluate("() => !document.getElementById('web-midi-keys').classList.contains('piano-hide-notes')") is True
+
+        # 3. Verify Keyboard Control button, Shortcuts drawer, Blank Canvas & Computer Keyboard note entry
+        page.click("#ms-kbd-help-btn")
+        assert page.locator("#ms-kbd-cheatsheet").is_visible()
+        page.click("#ms-kbd-cheatsheet-close")
+        assert not page.locator("#ms-kbd-cheatsheet").is_visible()
+
+        page.click("#ms-kbd-toggle-btn")
+        assert "Off" in (page.locator("#ms-kbd-toggle-btn").text_content() or "")
+        page.click("#ms-kbd-toggle-btn")
+        assert "On" in (page.locator("#ms-kbd-toggle-btn").text_content() or "")
+
+        page.click("#ms-new-blank-btn")
+        assert page.locator("#web-midi-notes").text_content() == "Notes: 0"
+
+        # Switch Freeplay: Off so typing A, D, G writes step-captured notes onto armed Lead track
+        page.click("#ms-freeplay-btn")
+        assert "Freeplay: Off" in (page.locator("#ms-freeplay-btn").text_content() or "")
+        for key in ["a", "d", "g"]:
+            page.keyboard.down(key)
+            page.wait_for_timeout(60)
+            page.keyboard.up(key)
+        page.wait_for_function("() => document.getElementById('web-midi-notes').textContent === 'Notes: 3'")
+
+        # 4. Stamp 4-bar chord progression + Load 16-step drum groove
+        page.click('[data-ms-deck="chords"]')
+        page.click("#ms-prog-stamp-btn")
+        page.wait_for_function(
+            """() => {
+              const m = document.getElementById('web-midi-notes').textContent.match(/(\\d+)/);
+              return m && Number(m[1]) >= 20;
+            }"""
+        )
+        page.click('[data-ms-deck="perc"]')
+        page.click("#ms-perc-apply-btn")
+        page.click('[data-ms-deck="keys"]')
+
+        # 5. Switch between Piano Roll, Sheet Music (VexFlow Grand Staff), and Both (Split) + Clean Score
+        page.click('[data-ms-view="sheet"]')
+        assert page.locator("#ms-sheet-pane").is_visible()
+        sheet_box = page.locator("#ms-sheet-canvas").bounding_box()
+        assert sheet_box is not None and sheet_box["width"] > 300 and sheet_box["height"] > 200
+
+        page.click('[data-ms-view="split"]')
+        assert page.locator("#ms-roll-pane").is_visible()
+        assert page.locator("#ms-sheet-pane").is_visible()
+
+        page.click("#ms-clean-score-btn")
+        page.wait_for_function("() => !document.getElementById('ms-clean-score-btn').disabled")
+
+        # 6. Reload Ode to Joy and verify real browser downloads (.MIDI, .MID, Vector PDF, MusicXML)
+        page.click("#ms-load-template-btn")
+        page.wait_for_function(
+            """() => {
+              const m = document.getElementById('web-midi-notes').textContent.match(/(\\d+)/);
+              return m && Number(m[1]) >= 60;
+            }"""
+        )
+
+        with page.expect_download() as dl_midi_info:
+            page.click("#ms-export-midi-top")
+        dl_midi = dl_midi_info.value
+        midi_path = tmp_path / dl_midi.suggested_filename
+        dl_midi.save_as(str(midi_path))
+        assert midi_path.suffix == ".midi"
+        assert midi_path.read_bytes()[:4] == b"MThd"
+
+        with page.expect_download() as dl_mid_info:
+            page.click("#ms-export-mid-top")
+        dl_mid = dl_mid_info.value
+        mid_path = tmp_path / dl_mid.suggested_filename
+        dl_mid.save_as(str(mid_path))
+        assert mid_path.suffix == ".mid"
+        assert mid_path.read_bytes()[:4] == b"MThd"
+
+        with page.expect_download() as dl_pdf_info:
+            page.click("#ms-export-pdf-top")
+        dl_pdf = dl_pdf_info.value
+        pdf_path = tmp_path / dl_pdf.suggested_filename
+        dl_pdf.save_as(str(pdf_path))
+        assert pdf_path.suffix == ".pdf"
+        assert pdf_path.read_bytes()[:5] == b"%PDF-"
+        assert pdf_path.stat().st_size > 1500
+
+        with page.expect_download() as dl_xml_info:
+            page.click("#ms-export-xml-top")
+        dl_xml = dl_xml_info.value
+        xml_path = tmp_path / dl_xml.suggested_filename
+        dl_xml.save_as(str(xml_path))
+        assert xml_path.suffix == ".musicxml"
+        assert "<score-partwise" in xml_path.read_text(encoding="utf-8")
+
+        # 7. Browser Import Round-Trip: re-import exported .MIDI AND exported Vector PDF Sheet Music!
+        page.click("#ms-new-blank-btn")
+        assert page.locator("#web-midi-notes").text_content() == "Notes: 0"
+        page.set_input_files("#ms-import-file", str(midi_path))
+        page.wait_for_function(
+            """() => {
+              const m = document.getElementById('web-midi-notes').textContent.match(/(\\d+)/);
+              return m && Number(m[1]) >= 60;
+            }""",
+            timeout=10000,
+        )
+
+        page.click("#ms-new-blank-btn")
+        assert page.locator("#web-midi-notes").text_content() == "Notes: 0"
+        page.set_input_files("#ms-import-file", str(pdf_path))
+        page.wait_for_function(
+            """() => {
+              const m = document.getElementById('web-midi-notes').textContent.match(/(\\d+)/);
+              return m && Number(m[1]) > 0;
+            }""",
+            timeout=20000,
+        )
+
+        # 8. Share Link Permalink creation & reload
+        page.click("#ms-share-btn")
+        page.wait_for_function("() => window.location.pathname.startsWith('/s/')", timeout=8000)
+        share_path = page.evaluate("() => window.location.pathname")
+        page.goto(live_server_url + share_path, wait_until="networkidle")
+        page.wait_for_function(
+            """() => {
+              const m = document.getElementById('web-midi-notes').textContent.match(/(\\d+)/);
+              return m && Number(m[1]) > 0;
+            }""",
+            timeout=10000,
+        )
+
+        csp_violations = page.evaluate("() => window.__cspViolations || []")
+        assert csp_violations == [], f"CSP violations detected: {csp_violations}"
+
+        # 9. Mobile viewport (390x844) layout & paid services check
+        mob_page = browser.new_page(viewport={"width": 390, "height": 844})
+        mob_page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
+        mob_page.on("pageerror", lambda exc: page_errors.append(str(exc)))
+        mob_page.goto(live_server_url + "/", wait_until="networkidle")
+        mob_overflow = mob_page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+        assert mob_overflow <= 0, f"Mobile horizontal overflow: {mob_overflow}px"
+        assert mob_page.locator('a[href^="https://elemusiclabs.com"]').first.is_visible()
+        assert mob_page.locator('a[href^="https://elemusic.fm"]').first.is_visible()
+
+        with contextlib.suppress(Exception):
+            browser.close()
+
+    assert page_errors == [], f"Uncaught page errors: {page_errors}"
+    assert console_errors == [], f"Browser console errors: {console_errors}"

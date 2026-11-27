@@ -1,0 +1,22 @@
+{% extends "_layout.html" %}
+{% block content %}
+<main id="main-content" class="prose-shell">
+  <article class="prose-card">
+    <span class="section-kicker">Open-Source &amp; Font Attributions</span>
+    <h1>Open-Source Notices</h1>
+    <p>
+      <strong>eleMusic Free MIDI Studio</strong> is released under the <a href="{{ github_repo_url }}/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a> by <strong>{{ company_legal }}</strong> and builds upon open-source music engraving, document parsing, and web framework libraries:
+    </p>
+    <ul>
+      <li><strong>VexFlow 4.2.5</strong> (MIT License, Copyright Mohit Muthanna Cheppudira &amp; contributors) - Real-time browser HTML5 Canvas and SVG Double-Bar Piano Grand Staff music notation engraving.</li>
+      <li><strong>Apache PDF.js</strong> (Apache License 2.0, Mozilla Foundation) - On-device browser vector and raster PDF sheet music page rendering.</li>
+      <li><strong>Bravura / SMuFL Glyph Metrics &amp; Scan Templates</strong> (SIL Open Font License 1.1, Steinberg Media Technologies GmbH) - Standard Music Font Layout glyph tables used in optical sheet music recognition.</li>
+      <li><strong>Source Serif 4</strong> (SIL Open Font License 1.1, Adobe Systems Incorporated) - Classical score title, tempo, and lyric typography.</li>
+      <li><strong>FastAPI, Starlette, Pydantic, Uvicorn &amp; Jinja2</strong> (MIT / BSD-3-Clause Licenses) - Python 3.12 symbolic MIDI, MusicXML, ABC, and score-cleaning web backend.</li>
+    </ul>
+    <p>
+      Full license texts are included in <a href="{{ github_repo_url }}/blob/main/THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener">THIRD-PARTY-NOTICES.md</a> in the public repository.
+    </p>
+  </article>
+</main>
+{% endblock %}

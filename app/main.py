@@ -1,0 +1,498 @@
+"""FastAPI application for eleMusic Free MIDI Studio (https://elemusic.studio)."""
+from __future__ import annotations
+
+import json
+import mimetypes
+from pathlib import Path
+import re
+from urllib.parse import unquote
+
+mimetypes.add_type("text/javascript", ".mjs")
+mimetypes.add_type("font/woff2", ".woff2")
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from . import __version__
+from . import audio_dsp as ADSP
+from . import midi_engine as ME
+from . import score_cleaner as SC
+from . import security
+from . import seo_content as SEO
+from . import share_store as SHARES
+from . import templates_catalog as TCAT
+
+APP_DIR = Path(__file__).resolve().parent
+STATIC_DIR = APP_DIR / "static"
+TEMPLATES_DIR = APP_DIR / "templates"
+
+MAX_IMPORT_BYTES = 25 * 1024 * 1024
+MAX_JSON_BYTES = 2 * 1024 * 1024
+
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+
+app = FastAPI(
+    title="eleMusic Free MIDI Studio",
+    description="Free, open-source, zero-AI browser multi-track MIDI workstation & sheet music editor by eleMusic Inc.",
+    version=__version__,
+    docs_url="/api/docs",
+    redoc_url=None,
+)
+app.add_middleware(security.SecurityMiddleware)
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+def _safe_slug(raw: str | None, fallback: str = "midi-studio") -> str:
+    s = re.sub(r"[^a-z0-9]+", "-", str(raw or "").strip().lower()).strip("-")[:48]
+    return s or fallback
+
+
+async def _read_bounded_json(request: Request, max_bytes: int = MAX_JSON_BYTES) -> dict:
+    raw = await request.body()
+    if not raw:
+        raise ME.MidiStudioError("Request JSON body is empty.")
+    if len(raw) > max_bytes:
+        raise ME.MidiStudioError("Request payload exceeds size limit.")
+    try:
+        doc = json.loads(raw.decode("utf-8"))
+    except Exception as exc:
+        raise ME.MidiStudioError("Invalid JSON request payload.") from exc
+    if not isinstance(doc, dict):
+        raise ME.MidiStudioError("JSON body must be an object.")
+    return doc
+
+
+def _page_context(request: Request, *, path: str = "/", shared_slug: str = "") -> dict:
+    return {
+        "request": request,
+        "version": __version__,
+        "site_origin": SEO.SITE_ORIGIN,
+        "canonical_url": f"{SEO.SITE_ORIGIN}{path}",
+        "site_name": SEO.SITE_NAME,
+        "company_legal": SEO.COMPANY_LEGAL,
+        "company_address": SEO.COMPANY_ADDRESS,
+        "company_email": SEO.COMPANY_EMAIL,
+        "github_repo_url": SEO.GITHUB_REPO_URL,
+        "paid_services": SEO.PAID_SERVICES,
+        "faq_items": SEO.FAQ_ITEMS,
+        "starter_templates": TCAT.list_templates(),
+        "shared_slug": shared_slug,
+    }
+
+
+@app.get("/healthz")
+async def healthz() -> JSONResponse:
+    return JSONResponse({
+        "ok": True,
+        "service": "elemusic-free-midi-studio",
+        "version": __version__,
+        "ai": False,
+        "templates": len(TCAT.RAW_TEMPLATES),
+    })
+
+
+@app.get("/", response_class=HTMLResponse)
+async def home_page(request: Request) -> Response:
+    ctx = _page_context(request, path="/")
+    ctx["jsonld"] = SEO.build_home_jsonld()
+    ctx["page_title"] = "eleMusic Free MIDI Studio: Free Browser MIDI Editor, Sheet Music & .MIDI Export"
+    ctx["page_description"] = (
+        "Free, zero-AI browser multi-track MIDI workstation and VexFlow grand staff sheet music editor. "
+        "Play with your keyboard or MIDI controller, import PDF/MusicXML/MIDI scores, and export .midi, .mid, Vector PDF, and MusicXML."
+    )
+    return templates.TemplateResponse(request, "index.html", ctx)
+
+
+@app.get("/s/{share_slug}", response_class=HTMLResponse)
+async def shared_studio_page(share_slug: str, request: Request) -> Response:
+    clean_slug = re.sub(r"[^0-9a-f]", "", share_slug.lower())[:24]
+    ctx = _page_context(request, path="/", shared_slug=clean_slug)
+    ctx["jsonld"] = SEO.build_home_jsonld()
+    ctx["page_title"] = "Shared Arrangement | eleMusic Free MIDI Studio"
+    ctx["page_description"] = (
+        "Open, play, edit, and export this shared multi-track arrangement as .midi, .mid, Vector PDF sheet music, or MusicXML in eleMusic Free MIDI Studio."
+    )
+    return templates.TemplateResponse(request, "index.html", ctx)
+
+
+@app.get("/about", response_class=HTMLResponse)
+async def about_page(request: Request) -> Response:
+    ctx = _page_context(request, path="/about")
+    ctx["jsonld"] = SEO.build_about_jsonld()
+    ctx["page_title"] = "About eleMusic Free MIDI Studio & eleMusic Inc. Services"
+    ctx["page_description"] = (
+        "Learn how eleMusic Free MIDI Studio delivers free zero-AI multi-track MIDI and sheet music engraving, "
+        "and explore eleMusic Studio (elemusiclabs.com) and elemusic.fm."
+    )
+    return templates.TemplateResponse(request, "about.html", ctx)
+
+
+@app.get("/privacy", response_class=HTMLResponse)
+async def privacy_page(request: Request) -> Response:
+    ctx = _page_context(request, path="/privacy")
+    ctx["jsonld"] = SEO.build_about_jsonld()
+    ctx["page_title"] = "Privacy Policy | eleMusic Free MIDI Studio"
+    ctx["page_description"] = "Privacy Policy for eleMusic Free MIDI Studio (elemusic.studio), operated by eleMusic Inc."
+    return templates.TemplateResponse(request, "privacy.html", ctx)
+
+
+@app.get("/terms", response_class=HTMLResponse)
+async def terms_page(request: Request) -> Response:
+    ctx = _page_context(request, path="/terms")
+    ctx["jsonld"] = SEO.build_about_jsonld()
+    ctx["page_title"] = "Terms of Use | eleMusic Free MIDI Studio"
+    ctx["page_description"] = "Terms of Use for eleMusic Free MIDI Studio (elemusic.studio), operated by eleMusic Inc."
+    return templates.TemplateResponse(request, "terms.html", ctx)
+
+
+@app.get("/notices", response_class=HTMLResponse)
+async def notices_page(request: Request) -> Response:
+    ctx = _page_context(request, path="/notices")
+    ctx["jsonld"] = SEO.build_about_jsonld()
+    ctx["page_title"] = "Open-Source & Font Notices | eleMusic Free MIDI Studio"
+    ctx["page_description"] = "Open-source software and music font attributions for eleMusic Free MIDI Studio."
+    return templates.TemplateResponse(request, "notices.html", ctx)
+
+
+# ---- SEO, AEO & Brand Root Assets ---------------------------------------------------------------
+
+@app.get("/robots.txt", response_class=PlainTextResponse)
+async def robots_txt() -> Response:
+    return PlainTextResponse(SEO.ROBOTS_TXT, headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.get("/sitemap.xml")
+async def sitemap_xml() -> Response:
+    return Response(content=SEO.SITEMAP_XML, media_type="application/xml; charset=utf-8", headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.get("/llms.txt", response_class=PlainTextResponse)
+async def llms_txt() -> Response:
+    return PlainTextResponse(SEO.LLMS_TXT, headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.get("/llms-full.txt", response_class=PlainTextResponse)
+async def llms_full_txt() -> Response:
+    return PlainTextResponse(SEO.LLMS_FULL_TXT, headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.get("/manifest.json")
+async def manifest_json() -> Response:
+    return Response(content=SEO.MANIFEST_JSON, media_type="application/manifest+json; charset=utf-8", headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.get("/favicon.ico")
+async def favicon_ico() -> FileResponse:
+    return FileResponse(STATIC_DIR / "brand/favicon.ico", media_type="image/x-icon", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/favicon.svg")
+async def favicon_svg() -> FileResponse:
+    return FileResponse(STATIC_DIR / "brand/favicon.svg", media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/apple-touch-icon.png")
+async def apple_touch_icon() -> FileResponse:
+    return FileResponse(STATIC_DIR / "brand/apple-touch-icon.png", media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/logo-512.png")
+async def logo_512() -> FileResponse:
+    return FileResponse(STATIC_DIR / "brand/logo-512.png", media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/og-image.png")
+async def og_image() -> FileResponse:
+    return FileResponse(STATIC_DIR / "brand/og-image.png", media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+
+# ---- Symbolic MIDI Studio & Sheet Music Backend API (Zero AI) -----------------------------------
+
+@app.get("/api/info")
+async def api_info() -> JSONResponse:
+    return JSONResponse({
+        "ok": True,
+        "name": SEO.SITE_NAME,
+        "version": __version__,
+        "ai": False,
+        "import_formats": [".pdf", ".musicxml", ".mxl", ".xml", ".mid", ".midi", ".abc", ".wav", ".json"],
+        "export_formats": [".midi", ".mid", ".pdf", ".musicxml", ".mxl", ".svg", ".png", ".abc", ".wav", ".json"],
+        "meters": list(ME.SUPPORTED_METERS),
+        "patches": list(ME.PATCH_GM_PROGRAM.keys()),
+        "percussion_voices": [
+            {"id": p["id"], "name": p["name"], "midi": p["midi"], "kind": p["kind"]}
+            for p in ME.PERC_VOICES
+        ],
+        "templates": TCAT.list_templates(),
+        "paid_services": [
+            {"id": s["id"], "name": s["name"], "url": s["url"]}
+            for s in SEO.PAID_SERVICES
+        ],
+    })
+
+
+@app.get("/api/templates")
+async def api_templates_list() -> JSONResponse:
+    return JSONResponse({"ok": True, "templates": TCAT.list_templates()})
+
+
+@app.get("/api/templates/{template_id}")
+async def api_template_detail(template_id: str) -> JSONResponse:
+    found = TCAT.get_template(template_id)
+    if found is None:
+        return JSONResponse({"ok": False, "error": "not_found", "message": "Starter template not found."}, status_code=404)
+    return JSONResponse({"ok": True, **found})
+
+
+@app.post("/api/import")
+async def api_import_file(request: Request) -> JSONResponse:
+    raw = await request.body()
+    if not raw:
+        return JSONResponse({"ok": False, "error": "empty_file", "message": "Uploaded file is empty."}, status_code=400)
+    if len(raw) > MAX_IMPORT_BYTES:
+        return JSONResponse({"ok": False, "error": "file_too_large", "message": "Choose a score or audio file up to 25 MB."}, status_code=413)
+
+    raw_name = unquote(request.headers.get("x-file-name", "imported.mid")).strip()
+    base_name = Path(raw_name).name or "imported.mid"
+    stem = Path(base_name).stem[:80] or "Imported Score"
+    ext = Path(base_name).suffix.lower()
+
+    try:
+        if raw[:4] == b"MThd" or ext in (".mid", ".midi"):
+            session = ME.import_midi_to_session(raw, fallback_title=stem)
+            summary = {
+                "kind": "midi",
+                "engine": "smf-480ppq",
+                "bpm": session["bpm"],
+                "meter": session["meter"],
+                "key": session["key"],
+                "bars": session["bars"],
+                "total_notes": session["stats"]["total_notes"],
+            }
+        elif ext == ".mxl" or raw[:4] == b"PK\x03\x04":
+            session, summary = ME.import_musicxml_bytes_to_session(raw, filename=base_name, fallback_title=stem)
+        elif ext in (".musicxml", ".xml") or raw.lstrip()[:5] in (b"<?xml", b"<scor"):
+            session, summary = ME.import_musicxml_bytes_to_session(raw, filename=base_name, fallback_title=stem)
+        elif ext == ".abc":
+            abc_text = raw.decode("utf-8", errors="replace")
+            parsed_abc = ME._parse_sheetsage_abc(abc_text)
+            session, summary = ME.sheet_abc_to_midi_studio_session(abc_text, fallback_title=parsed_abc.get("title") or stem)
+        elif ext == ".wav" or (raw[:4] == b"RIFF" and raw[8:12] == b"WAVE"):
+            session, summary = ADSP.import_wav_bytes_to_session(raw, fallback_title=stem)
+        elif ext in (".json", ".elemusic-midi", ".elemusic-score"):
+            doc = json.loads(raw.decode("utf-8"))
+            if isinstance(doc, dict) and isinstance(doc.get("session"), dict):
+                doc = doc["session"]
+            session = ME.normalize_session(doc)
+            summary = {
+                "kind": "session",
+                "engine": "json",
+                "bpm": session["bpm"],
+                "meter": session["meter"],
+                "key": session["key"],
+                "bars": session["bars"],
+                "total_notes": session["stats"]["total_notes"],
+            }
+        elif raw.lstrip().startswith(b"%PDF-"):
+            return JSONResponse({
+                "ok": False,
+                "error": "use_browser_pdf_reader",
+                "message": "PDF sheet music (engraved and scanned) is transcribed directly in your browser. Use the Import Sheet / MIDI button.",
+            }, status_code=400)
+        else:
+            return JSONResponse({
+                "ok": False,
+                "error": "unsupported_format",
+                "message": "Choose a PDF (.pdf), MusicXML (.musicxml / .mxl / .xml), MIDI (.mid / .midi), ABC (.abc), WAV (.wav), or Studio JSON file.",
+            }, status_code=415)
+
+        chords_ev, _ = ME.extract_session_harmony(session)
+        return JSONResponse({
+            "ok": True,
+            "session": session,
+            "summary": summary,
+            "detected_chords": [{"onset_q": float(w), "symbol": sym} for w, sym in chords_ev],
+        })
+    except (ME.MidiStudioError, ValueError) as exc:
+        return JSONResponse({"ok": False, "error": "import_failed", "message": str(exc)}, status_code=400)
+
+
+@app.post("/api/export/midi")
+async def api_export_midi(request: Request) -> Response:
+    try:
+        doc = await _read_bounded_json(request)
+        raw_sess = doc.get("session") if isinstance(doc.get("session"), dict) else doc
+        backing_only = bool(doc.get("backing_only", False))
+        fmt_type = int(doc.get("format", 1))
+        ext_choice = ".midi" if str(doc.get("extension") or ".midi").strip().lower() == ".midi" else ".mid"
+        expand_loop = bool(doc.get("expand_loop", False))
+
+        session = ME.normalize_session(raw_sess)
+        if expand_loop:
+            session = ME.expand_short_loop_session(session)
+        if session["stats"]["total_notes"] <= 0 and not session.get("chord_overrides"):
+            return JSONResponse({"ok": False, "error": "empty_session", "message": "Play, draw, or import notes before exporting MIDI."}, status_code=400)
+
+        if fmt_type == 0:
+            midi_bytes = ME.export_session_to_format0_midi_bytes(session, backing_only=backing_only)
+        else:
+            midi_bytes = ME.export_session_to_midi_bytes(session, route_a_safe=False, backing_only=backing_only)
+
+        slug = _safe_slug(session["title"])
+        suffix = ".backing" if backing_only else (".fmt0" if fmt_type == 0 else "")
+        filename = f"{slug}-{session['bpm']}bpm{suffix}{ext_choice}"
+        return Response(
+            content=midi_bytes,
+            media_type="audio/midi",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Cache-Control": "no-store",
+            },
+        )
+    except (ME.MidiStudioError, ValueError) as exc:
+        return JSONResponse({"ok": False, "error": "export_failed", "message": str(exc)}, status_code=400)
+
+
+@app.post("/api/export/mxl")
+async def api_export_mxl(request: Request) -> Response:
+    try:
+        doc = await _read_bounded_json(request)
+        xml_text = str(doc.get("musicxml") or "").strip()
+        if not xml_text or "<score-partwise" not in xml_text:
+            return JSONResponse({"ok": False, "error": "invalid_musicxml", "message": "Valid partwise MusicXML text is required."}, status_code=400)
+        title = str(doc.get("title") or "midi-studio")
+        slug = _safe_slug(title)
+        mxl_bytes = ME.pack_musicxml_to_mxl_bytes(xml_text, inner_filename=f"{slug}.musicxml")
+        return Response(
+            content=mxl_bytes,
+            media_type="application/vnd.recordare.musicxml",
+            headers={
+                "Content-Disposition": f'attachment; filename="{slug}-sheet-music.mxl"',
+                "Cache-Control": "no-store",
+            },
+        )
+    except (ME.MidiStudioError, ValueError) as exc:
+        return JSONResponse({"ok": False, "error": "export_failed", "message": str(exc)}, status_code=400)
+
+
+@app.post("/api/export/abc")
+async def api_export_abc(request: Request) -> Response:
+    try:
+        doc = await _read_bounded_json(request)
+        raw_sess = doc.get("session") if isinstance(doc.get("session"), dict) else doc
+        session = ME.normalize_session(raw_sess)
+        abc_text = ME.export_session_to_abc(session)
+        slug = _safe_slug(session["title"])
+        return Response(
+            content=abc_text.encode("utf-8"),
+            media_type="text/vnd.abc; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="{slug}.abc"',
+                "Cache-Control": "no-store",
+            },
+        )
+    except (ME.MidiStudioError, ValueError) as exc:
+        return JSONResponse({"ok": False, "error": "export_failed", "message": str(exc)}, status_code=400)
+
+
+@app.post("/api/export/wav")
+async def api_export_wav(request: Request) -> Response:
+    try:
+        doc = await _read_bounded_json(request)
+        raw_sess = doc.get("session") if isinstance(doc.get("session"), dict) else doc
+        backing_only = bool(doc.get("backing_only", False))
+        session = ME.normalize_session(raw_sess)
+        if session["stats"]["total_notes"] <= 0:
+            return JSONResponse({"ok": False, "error": "empty_session", "message": "Play or draw notes before exporting WAV audio."}, status_code=400)
+        wav_bytes = ME.synthesize_session_wav_bytes(session, backing_only=backing_only)
+        slug = _safe_slug(session["title"])
+        suffix = "-backing" if backing_only else ""
+        return Response(
+            content=wav_bytes,
+            media_type="audio/wav",
+            headers={
+                "Content-Disposition": f'attachment; filename="{slug}-{session["bpm"]}bpm{suffix}.wav"',
+                "Cache-Control": "no-store",
+            },
+        )
+    except (ME.MidiStudioError, ValueError) as exc:
+        return JSONResponse({"ok": False, "error": "export_failed", "message": str(exc)}, status_code=400)
+
+
+@app.post("/api/score/clean")
+async def api_score_clean(request: Request) -> JSONResponse:
+    """100% deterministic Lerdahl-Jackendoff + Viterbi timing, pickup & rest cleaner (zero AI)."""
+    try:
+        doc = await _read_bounded_json(request)
+        tracks = doc.get("tracks")
+        if not isinstance(tracks, list):
+            return JSONResponse({"ok": False, "error": "invalid_tracks", "message": "Tracks array is required."}, status_code=400)
+        res = SC.clean_score_symbolic(
+            tracks=tracks,
+            bpm=int(doc.get("bpm") or 120),
+            meter=str(doc.get("meter") or "4/4"),
+            bars=int(doc.get("bars") or 8),
+            key=str(doc.get("key") or "auto"),
+            mode=str(doc.get("mode") or "auto"),
+            title=str(doc.get("title") or "Studio Arrangement"),
+        )
+        return JSONResponse(res)
+    except (ME.MidiStudioError, ValueError) as exc:
+        return JSONResponse({"ok": False, "error": "clean_failed", "message": str(exc)}, status_code=400)
+
+
+@app.post("/api/session/analyze")
+async def api_session_analyze(request: Request) -> JSONResponse:
+    try:
+        doc = await _read_bounded_json(request)
+        raw_sess = doc.get("session") if isinstance(doc.get("session"), dict) else doc
+        expand = bool(doc.get("expand_loop", False))
+        session = ME.normalize_session(raw_sess)
+        if expand:
+            session = ME.expand_short_loop_session(session)
+        chords_ev, ext_colors = ME.extract_session_harmony(session)
+        analysis = ME.analyze_arrangement(session)
+        return JSONResponse({
+            "ok": True,
+            "session": session,
+            "key": session["key"],
+            "key_full": ME.key_to_score_language(session["key"]),
+            "detected_chords": [{"onset_q": float(w), "symbol": sym} for w, sym in chords_ev],
+            "extension_colors": ext_colors,
+            "analysis": analysis,
+        })
+    except (ME.MidiStudioError, ValueError) as exc:
+        return JSONResponse({"ok": False, "error": "analyze_failed", "message": str(exc)}, status_code=400)
+
+
+@app.post("/api/share")
+async def api_create_share(request: Request) -> JSONResponse:
+    try:
+        doc = await _read_bounded_json(request)
+        raw_sess = doc.get("session") if isinstance(doc.get("session"), dict) else doc
+        saved = SHARES.save_shared_session(raw_sess)
+        slug = saved["slug"]
+        return JSONResponse({
+            "ok": True,
+            **saved,
+            "path": f"/s/{slug}",
+            "url": f"{security.canonical_origin()}/s/{slug}",
+        })
+    except (ME.MidiStudioError, ValueError) as exc:
+        return JSONResponse({"ok": False, "error": "share_failed", "message": str(exc)}, status_code=400)
+
+
+@app.get("/api/share/{share_slug}")
+async def api_get_share(share_slug: str) -> JSONResponse:
+    session = SHARES.load_shared_session(share_slug)
+    if session is None:
+        return JSONResponse({"ok": False, "error": "not_found", "message": "Shared arrangement was not found or has expired."}, status_code=404)
+    chords_ev, _ = ME.extract_session_harmony(session)
+    return JSONResponse({
+        "ok": True,
+        "slug": share_slug,
+        "session": session,
+        "detected_chords": [{"onset_q": float(w), "symbol": sym} for w, sym in chords_ev],
+    })

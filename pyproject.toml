@@ -1,0 +1,12 @@
+[project]
+name = "elemusic-free-midi-studio"
+version = "1.0.0"
+description = "Free, open-source, zero-AI browser multi-track MIDI workstation, VexFlow grand staff sheet music editor, PDF/MusicXML importer, and .MIDI + PDF exporter (https://elemusic.studio)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "eleMusic Inc.", email = "hello@elemusic.fm" }]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

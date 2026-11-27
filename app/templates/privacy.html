@@ -1,0 +1,34 @@
+{% extends "_layout.html" %}
+{% block content %}
+<main id="main-content" class="prose-shell">
+  <article class="prose-card">
+    <span class="section-kicker">Effective November 27, 2026</span>
+    <h1>Privacy Policy</h1>
+    <p>
+      <strong>eleMusic Free MIDI Studio</strong> (<a href="https://elemusic.studio/">elemusic.studio</a>) is operated by <strong>{{ company_legal }}</strong> ({{ company_address }}) with privacy by design: no user accounts, no ad trackers, no third-party analytics scripts, and zero AI training on your music.
+    </p>
+
+    <h2>1. Local-First Draft Storage</h2>
+    <p>
+      Your active MIDI arrangement, track mixer settings, and sheet music edits are saved automatically inside your own browser's local IndexedDB storage (<code>elemusic-free-midi-studio-v1</code>). Clearing your browser site data removes local drafts immediately.
+    </p>
+
+    <h2>2. File Imports &amp; Format Conversions</h2>
+    <ul>
+      <li><strong>PDF Sheet Music:</strong> Vector-engraved and scanned PDF sheet music files are decoded directly inside your web browser using open-source PDF.js and deterministic optical music recognition. PDF bytes are not uploaded to our server.</li>
+      <li><strong>MIDI, MusicXML, ABC &amp; WAV Conversions:</strong> When our stateless backend API processes a file import (<code>POST /api/import</code>), packs compressed <code>.mxl</code>, synthesizes <code>.wav</code>, or runs deterministic score rhythm cleanup (<code>POST /api/score/clean</code>), the payload is processed ephemerally in memory and discarded immediately after returning your response.</li>
+      <li><strong>Optional Share Links:</strong> Only if you explicitly click <strong>Share Link</strong> (<code>POST /api/share</code>) is a copy of that arrangement stored so anyone with your <code>/s/{slug}</code> URL can open it.</li>
+    </ul>
+
+    <h2>3. Zero AI &amp; Zero Training</h2>
+    <p>
+      elemusic.studio contains zero AI models and sends zero data to external AI providers. Nothing you play, import, or export on elemusic.studio is ever used to train machine learning models.
+    </p>
+
+    <h2>4. Operational Security Logs</h2>
+    <p>
+      Standard web server access logs and in-memory IP rate limiting are used strictly to keep the service reliable and prevent abuse. For privacy questions, email <a href="mailto:{{ company_email }}">{{ company_email }}</a>.
+    </p>
+  </article>
+</main>
+{% endblock %}

@@ -1,0 +1,737 @@
+{% extends "_layout.html" %}
+{% block content %}
+<main id="main-content" class="page-shell" data-shared-slug="{{ shared_slug }}" data-draft-owner="free-midi-studio-v1">
+  <section class="studio-hero" aria-label="Free MIDI Studio overview and quick exports">
+    <div class="studio-hero-copy">
+      <h1>Free Multi-Track MIDI Studio &amp; Grand Staff Sheet Music Editor</h1>
+      <p class="studio-hero-sub">
+        Play with your computer keyboard (<kbd>A</kbd>-<kbd>K</kbd>) or USB/Bluetooth MIDI controller, import PDF, MusicXML, or MIDI scores, and export <strong>.midi</strong>, <strong>.mid</strong>, <strong>Vector PDF</strong>, and <strong>MusicXML</strong> free with zero login and zero AI.
+      </p>
+    </div>
+    <div class="hero-export-cluster" role="group" aria-label="Primary MIDI and Sheet Music Exports">
+      <button id="ms-import-open-top" type="button" class="button quiet small-btn">Import Sheet / MIDI</button>
+      <button id="ms-export-midi-top" type="button" class="button small-btn" title="Download multi-track 480 PPQ .midi file">Export .MIDI</button>
+      <button id="ms-export-mid-top" type="button" class="button quiet small-btn" title="Download multi-track 480 PPQ .mid file">Export .MID</button>
+      <button id="ms-export-pdf-top" type="button" class="button gold-btn small-btn" title="Download print-ready Multi-Page Vector PDF Sheet Music">Export Sheet Music (PDF)</button>
+      <button id="ms-export-xml-top" type="button" class="button quiet small-btn" title="Download uncompressed MusicXML 4.0 score">Export MusicXML</button>
+    </div>
+  </section>
+
+  <section id="workstation-shell" class="workstation-shell" aria-label="eleMusic Free MIDI Studio Workstation">
+    <!-- Row 1: Piece Title, Starter Examples, Sheet/MIDI Import, Keyboard Button & MIDI Control -->
+    <div class="ms-top-command-bar">
+      <div class="ms-project-fields">
+        <input id="ms-title" class="ms-title-input" type="text" maxlength="80" value="Ode to Joy (Studio Arrangement)" aria-label="Piece title" placeholder="Piece title">
+        <input id="ms-composer" class="ms-title-input ms-composer-input" type="text" maxlength="64" value="" aria-label="Composer or arranger" placeholder="Composer / Arranger">
+        <button id="ms-new-blank-btn" type="button" class="oct-pill" title="Start a clean blank 8-bar canvas">New Blank</button>
+      </div>
+
+      <div class="ms-import-template-group">
+        <label class="toolbar-label" for="ms-template-select">Score</label>
+        <select id="ms-template-select" class="ms-mini-select" aria-label="Starter example score">
+          {% for tpl in starter_templates %}
+          <option value="{{ tpl.id }}">{{ tpl.title }} ({{ tpl.meter }} · {{ tpl.bpm }} BPM)</option>
+          {% endfor %}
+        </select>
+        <button id="ms-load-template-btn" type="button" class="oct-pill" title="Load selected starter arrangement">Load Example</button>
+        <button id="ms-import-open-btn" type="button" class="oct-pill ms-import-btn-accent" title="Import PDF sheet music (engraved or scanned), MusicXML (.musicxml/.mxl/.xml), MIDI (.mid/.midi), ABC (.abc), WAV (.wav), or JSON">Import Sheet / MIDI</button>
+        <input id="ms-import-file" type="file" accept=".pdf,.musicxml,.mxl,.xml,.mid,.midi,.abc,.wav,.json,.elemusic-midi,.elemusic-score" hidden>
+      </div>
+
+      <div class="ms-kbd-midi-group" role="group" aria-label="Keyboard and Hardware MIDI Controls">
+        <button id="ms-kbd-toggle-btn" type="button" class="oct-pill ms-kbd-btn on" aria-pressed="true" title="Toggle laptop/desktop keyboard piano playing (A-K white keys, W-U sharps/flats, Z/X octave)">Keyboard Control: On [A-K]</button>
+        <button id="ms-note-labels-top-btn" type="button" class="oct-pill on" aria-pressed="true" title="Show or hide musical note names (C4, D4, F#4/Gb) directly on the piano keys (Shortcut: N)">Note Names: On</button>
+        <button id="ms-kbd-help-btn" type="button" class="oct-pill" aria-expanded="false" aria-controls="ms-kbd-cheatsheet" title="Show computer keyboard map and MIDI shortcuts">Shortcuts</button>
+        <button id="web-midi-usb" type="button" class="oct-pill" title="Connect USB or Bluetooth MIDI keyboard controller">Connect MIDI</button>
+        <button id="web-midi-test" type="button" class="oct-pill" title="Play a quick piano arpeggio to check speaker output">Test Sound</button>
+      </div>
+    </div>
+
+    <!-- Dynamic Import / Clean / Share / Export Notification Banner -->
+    <div id="ms-status-banner" class="ms-status-banner" role="status" aria-live="polite" hidden>
+      <span id="ms-status-banner-text"></span>
+      <div class="ms-status-banner-actions">
+        <button id="ms-import-cancel-btn" type="button" class="oct-pill danger-pill" hidden>Cancel Import</button>
+        <button id="ms-clean-undo-btn" type="button" class="oct-pill" hidden>Undo Clean</button>
+        <a id="ms-banner-studio-cta" class="oct-pill ms-sheet-export-pill" href="{{ paid_services[0].midi_page_url }}" target="_blank" rel="noopener" hidden>Master in eleMusic Studio &#8599;</a>
+        <button id="ms-status-banner-close" type="button" class="oct-pill" aria-label="Dismiss notice">Dismiss</button>
+      </div>
+    </div>
+
+    <!-- Collapsible Keyboard Button & MIDI Control Cheatsheet -->
+    <div id="ms-kbd-cheatsheet" class="kbd-cheatsheet" hidden>
+      <div class="kbd-cheatsheet-head">
+        <strong>Computer Keyboard Piano &amp; Hardware Web MIDI Control Map</strong>
+        <button id="ms-kbd-cheatsheet-close" type="button" class="oct-pill">Close Map</button>
+      </div>
+      <div class="kbd-grid">
+        <div class="kbd-card">
+          <strong>White Piano Keys (2 Octaves)</strong>
+          <kbd>A</kbd> C · <kbd>S</kbd> D · <kbd>D</kbd> E · <kbd>F</kbd> F · <kbd>G</kbd> G · <kbd>H</kbd> A · <kbd>J</kbd> B · <kbd>K</kbd> C+1 · <kbd>L</kbd> D+1 · <kbd>;</kbd> E+1 · <kbd>'</kbd> F+1
+        </div>
+        <div class="kbd-card">
+          <strong>Sharps / Flats (Black Keys)</strong>
+          <kbd>W</kbd> C# · <kbd>E</kbd> Eb · <kbd>T</kbd> F# · <kbd>Y</kbd> Ab · <kbd>U</kbd> Bb · <kbd>O</kbd> C#+1 · <kbd>P</kbd> Eb+1
+        </div>
+        <div class="kbd-card">
+          <strong>Octave, Labels &amp; Transport</strong>
+          <kbd>Z</kbd> / <kbd>X</kbd> Octave -/+ · <kbd>N</kbd> Toggle Note Names · <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd>, <kbd>-</kbd>, <kbd>=</kbd> Chord Pads · <kbd>Space</kbd> Play / Stop · <kbd>M</kbd> Metronome
+        </div>
+        <div class="kbd-card">
+          <strong>USB / Bluetooth Web MIDI</strong>
+          Plug in any MIDI controller: <kbd>CC64</kbd> Sustain Pedal · <kbd>Pitch Bend</kbd> · <kbd>CC1</kbd> Mod Wheel · <kbd>CC74</kbd> Filter Cutoff · <kbd>24 PPQN</kbd> Clock
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 2: Editing Tools, Track Rack + Mixer, Synth Tone Strip, Tempo & Timing -->
+    <div class="ms-overall-tools" role="group" aria-label="Editing, Tracks, Tone, and Timing">
+      <div class="ms-bar-box">
+        <div class="ms-tool-pills" role="group" aria-label="Score and Piano Roll Editing Tools">
+          <button id="ms-roll-top-btn" type="button" class="oct-pill ms-top-pill" title="Rewind playhead to Bar 1, Beat 1">|&lt; Top</button>
+          <span id="ms-pos-readout" class="ms-pos-pill">Bar 1.1</span>
+          <span class="toolbar-label">Tool</span>
+          <button type="button" class="oct-pill ms-tool-btn on" data-roll-tool="draw">Draw / Move</button>
+          <button type="button" class="oct-pill ms-tool-btn" data-roll-tool="erase">Erase</button>
+          <button type="button" class="oct-pill ms-tool-btn" data-roll-tool="scrub">Scrub Playhead</button>
+          <button id="web-midi-undo" type="button" class="oct-pill" disabled>Undo</button>
+          <button id="ms-redo-btn" type="button" class="oct-pill" disabled>Redo</button>
+          <button id="ms-clear-track-btn" type="button" class="oct-pill">Clear Track</button>
+          <button id="web-midi-clear" type="button" class="oct-pill danger-pill">Clear All</button>
+        </div>
+        <div class="ms-roll-view-ctrls" role="group" aria-label="Zoom and Height Controls">
+          <label class="toolbar-label" for="ms-roll-zoom">Zoom</label>
+          <select id="ms-roll-zoom" class="ms-mini-select" aria-label="Horizontal bar zoom">
+            <option value="fit" selected>Fit All Bars</option>
+            <option value="16">16-Bar View</option>
+            <option value="8">8-Bar Zoom</option>
+            <option value="4">4-Bar Detail</option>
+            <option value="2">2-Bar Fine</option>
+          </select>
+          <button id="ms-roll-prev-btn" type="button" class="oct-pill" title="Scroll earlier bars">&lt;</button>
+          <button id="ms-roll-next-btn" type="button" class="oct-pill" title="Scroll later bars">&gt;</button>
+          <button id="ms-roll-size-btn" type="button" class="oct-pill" title="Cycle canvas height">Height: Standard</button>
+        </div>
+      </div>
+
+      <!-- Sheet Music Engraving Toolbar (shown in Sheet Music & Split Both views) -->
+      <div id="ms-sheet-toolbar" class="ms-sheet-toolbar" hidden>
+        <div class="ms-ctrl-group">
+          <select id="ms-sheet-scope" class="ms-mini-select" aria-label="Sheet music track scope">
+            <option value="full" selected>Grand Staff: Full Piano Score</option>
+            <option value="armed">Grand Staff: Armed Track Only</option>
+          </select>
+          <select id="ms-tempo-marking" class="ms-mini-select" aria-label="Classical tempo marking">
+            <option value="auto" selected>Tempo Text: Auto</option>
+            <option value="Largo">Largo</option>
+            <option value="Adagio">Adagio</option>
+            <option value="Andante">Andante</option>
+            <option value="Moderato">Moderato</option>
+            <option value="Allegretto">Allegretto</option>
+            <option value="Allegro">Allegro</option>
+            <option value="Vivace">Vivace</option>
+            <option value="Presto">Presto</option>
+            <option value="Espressivo">Espressivo</option>
+          </select>
+        </div>
+        <div id="ms-sheet-dur-pills" class="ms-tool-pills" role="group" aria-label="Sheet Music Note Values">
+          <span class="toolbar-label">Note</span>
+          <button type="button" class="oct-pill ms-sheet-dur on" data-sheet-dur="0">Grid</button>
+          <button type="button" class="oct-pill ms-sheet-dur" data-sheet-dur="4">Whole</button>
+          <button type="button" class="oct-pill ms-sheet-dur" data-sheet-dur="2">1/2</button>
+          <button type="button" class="oct-pill ms-sheet-dur" data-sheet-dur="1">1/4</button>
+          <button type="button" class="oct-pill ms-sheet-dur" data-sheet-dur="0.5">1/8</button>
+          <button type="button" class="oct-pill ms-sheet-dur" data-sheet-dur="0.25">1/16</button>
+          <button id="ms-sheet-dot-btn" type="button" class="oct-pill" title="Dotted note duration (1.5x)">. Dot</button>
+        </div>
+        <div id="ms-sheet-acc-pills" class="ms-tool-pills" role="group" aria-label="Accidental Modifiers">
+          <button type="button" class="oct-pill ms-sheet-acc on" data-sheet-acc="" title="Follow Key Signature">Key</button>
+          <button type="button" class="oct-pill ms-sheet-acc" data-sheet-acc="#" title="Sharp">&#9839;</button>
+          <button type="button" class="oct-pill ms-sheet-acc" data-sheet-acc="b" title="Flat">&#9837;</button>
+          <button type="button" class="oct-pill ms-sheet-acc" data-sheet-acc="n" title="Natural">&#9838;</button>
+        </div>
+        <div class="ms-ctrl-group">
+          <button id="ms-sheet-clean-btn" type="button" class="oct-pill ms-clean-pill" title="Deterministic music-theory &amp; Viterbi rhythm/barline cleaner (100% free, zero AI)">Clean Score</button>
+          <button id="ms-sheet-metro-btn" type="button" class="oct-pill ms-metro-pill" aria-pressed="false">Metronome: Off</button>
+          <button id="ms-sheet-chords-btn" type="button" class="oct-pill on">Chords: On</button>
+          <button id="ms-sheet-paper-btn" type="button" class="oct-pill on">Paper: Ivory</button>
+          <button id="ms-sheet-layout-btn" type="button" class="oct-pill on">Layout: Page</button>
+          <button id="ms-sheet-pdf-btn" type="button" class="oct-pill ms-sheet-export-pill">PDF Score</button>
+          <button id="ms-sheet-xml-btn" type="button" class="oct-pill">MusicXML</button>
+          <button id="ms-sheet-mxl-btn" type="button" class="oct-pill">.MXL</button>
+          <button id="ms-sheet-svg-btn" type="button" class="oct-pill">SVG</button>
+        </div>
+      </div>
+
+      <!-- Track Mixer & Inspector -->
+      <div class="ms-bar-box">
+        <div class="ms-ctrl-group">
+          <span class="toolbar-label">Tracks</span>
+          <div id="ms-track-strip" class="ms-track-strip" role="tablist" aria-label="MIDI Studio Tracks"></div>
+          <button id="ms-add-part-btn" type="button" class="oct-pill ms-add-part-btn">+ Add Instrument</button>
+        </div>
+        <div class="ms-track-inspector">
+          <label class="toolbar-label" for="web-midi-patch">Patch</label>
+          <select id="web-midi-patch" class="ms-mini-select">
+            <option value="piano" selected>Grand Piano</option>
+            <option value="felt_piano">Intimate Felt Piano</option>
+            <option value="rhodes">Rhodes Electric Piano</option>
+            <option value="solo_violin">Solo Violin</option>
+            <option value="strings">Chamber Strings</option>
+            <option value="flute">Expressive Flute</option>
+            <option value="alto_sax">Alto Saxophone</option>
+            <option value="french_horn">French Horns</option>
+            <option value="nylon_guitar">Nylon Acoustic Guitar</option>
+            <option value="harp">Concert Harp</option>
+            <option value="pluck">Marimba / Pluck</option>
+            <option value="synth">Analog Synth Lead</option>
+            <option value="pad">Warm Cloud Pad</option>
+            <option value="upright_bass">Upright Acoustic Bass</option>
+            <option value="electric_bass">Fingered Electric Bass</option>
+            <option value="synth_bass">Analog Sub / Synth Bass</option>
+            <option value="cello_bass">Bowed Cello / Contrabass</option>
+            <option value="vocal_lead">Expressive Vocal Lead</option>
+            <option value="studio_perc">Studio Percussion &amp; Kit</option>
+          </select>
+          <select id="ms-part-role" class="ms-mini-select" aria-label="Custom part role" hidden>
+            <option value="counter" selected>Role: Counter / Section</option>
+            <option value="chords">Role: Harmony / Pad</option>
+            <option value="melody">Role: Lead Double</option>
+            <option value="bass">Role: Low Bass</option>
+          </select>
+          <label class="toolbar-label" for="ms-track-vol">Vol</label>
+          <input id="ms-track-vol" class="ms-vol-slider" type="range" min="0" max="130" value="100" aria-label="Track volume">
+          <button id="ms-rename-track-btn" type="button" class="oct-pill">Rename</button>
+          <input id="ms-track-name" class="ms-track-name-input" type="text" maxlength="64" autocomplete="off" aria-label="Track name" hidden>
+          <button id="ms-del-part-btn" type="button" class="oct-pill danger-pill" hidden>Remove</button>
+        </div>
+      </div>
+
+      <!-- 5-Knob Synth Tone Strip -->
+      <div id="ms-track-tone" class="ms-synth-strip" aria-label="Track synthesizer tone controls">
+        <span class="ms-pair">
+          <span id="ms-tone-heading" class="toolbar-label">Lead Tone</span>
+          <select id="ms-synth-macro" class="ms-mini-select" aria-label="Synth tone preset">
+            <option value="default" selected>Track Default</option>
+            <option value="warm_analog">Warm Analog</option>
+            <option value="plucky_arp">Plucky Arp</option>
+            <option value="acid_reso">Acid Reso</option>
+            <option value="lush_pad">Lush Slow Pad</option>
+            <option value="sub_bass">Sub Bass</option>
+          </select>
+        </span>
+        <span class="ms-synth-knob">
+          <label class="toolbar-label" for="ms-synth-cutoff">Cutoff</label>
+          <input id="ms-synth-cutoff" class="ms-synth-slider" type="range" min="0" max="100" value="92">
+        </span>
+        <span class="ms-synth-knob">
+          <label class="toolbar-label" for="ms-synth-reso">Resonance</label>
+          <input id="ms-synth-reso" class="ms-synth-slider" type="range" min="0" max="100" value="8">
+        </span>
+        <span class="ms-synth-knob">
+          <label class="toolbar-label" for="ms-synth-attack">Attack</label>
+          <input id="ms-synth-attack" class="ms-synth-slider" type="range" min="0" max="100" value="6">
+        </span>
+        <span class="ms-synth-knob">
+          <label class="toolbar-label" for="ms-synth-release">Release</label>
+          <input id="ms-synth-release" class="ms-synth-slider" type="range" min="0" max="100" value="24">
+        </span>
+        <span class="ms-synth-knob">
+          <label class="toolbar-label" for="ms-synth-detune">Chorus</label>
+          <input id="ms-synth-detune" class="ms-synth-slider" type="range" min="0" max="100" value="8">
+        </span>
+      </div>
+
+      <!-- Groove, Quantize, Metronome & Deterministic Score Cleaner -->
+      <div class="ms-bar-box">
+        <div class="ms-ctrl-group">
+          <label class="toolbar-label" for="ms-click-choice">Click</label>
+          <select id="ms-click-choice" class="ms-mini-select">
+            <option value="countin" selected>Count-in only</option>
+            <option value="always">Always on</option>
+            <option value="off">Off</option>
+          </select>
+          <div id="ms-clock-leds" class="ms-clock-leds" title="Sample-accurate Master Beat Clock">
+            <span class="ms-beat-dot downbeat" data-beat-led="0"></span>
+            <span class="ms-beat-dot" data-beat-led="1"></span>
+            <span class="ms-beat-dot" data-beat-led="2"></span>
+            <span class="ms-beat-dot" data-beat-led="3"></span>
+          </div>
+          <button id="web-midi-tap" type="button" class="oct-pill">Tap Tempo</button>
+          <button id="ms-metro-btn" type="button" class="oct-pill ms-metro-pill" aria-pressed="false">Metronome: Off</button>
+        </div>
+
+        <div class="ms-ctrl-group">
+          <label class="toolbar-label" for="ms-q-grid">Quantize</label>
+          <select id="ms-q-grid" class="ms-mini-select">
+            <option value="16" selected>1/16 Grid</option>
+            <option value="8">1/8 Grid</option>
+            <option value="4">1/4 Beat</option>
+            <option value="32">1/32 Fine</option>
+            <option value="8T">1/8 Triplet</option>
+            <option value="16T">1/16 Triplet</option>
+            <option value="0">Off (Raw)</option>
+          </select>
+          <select id="ms-q-strength" class="ms-mini-select" aria-label="Quantize strength">
+            <option value="100" selected>100% Tight</option>
+            <option value="85">85% Studio</option>
+            <option value="65">65% Natural</option>
+            <option value="40">40% Loose</option>
+          </select>
+          <label class="toolbar-label" for="ms-swing">Swing</label>
+          <select id="ms-swing" class="ms-mini-select">
+            <option value="50" selected>50% Even</option>
+            <option value="54">54% Light</option>
+            <option value="58">58% Pocket</option>
+            <option value="62">62% Shuffle</option>
+            <option value="66">66% Heavy</option>
+          </select>
+          <select id="ms-clean-mode" class="ms-mini-select" aria-label="Deterministic Score Cleaner mode">
+            <option value="auto" selected>Clean: Auto (Start, Rests &amp; Rhythm)</option>
+            <option value="remove_start_rest">Clean: Snap Start to Bar 1.1</option>
+            <option value="keep_pickup">Clean: Keep Pickup (Anacrusis)</option>
+            <option value="rhythm_clean">Clean: Rests &amp; Lengths Only</option>
+            <option value="tempo_align">Clean: Match Free-Time BPM</option>
+          </select>
+          <button id="ms-clean-score-btn" type="button" class="oct-pill ms-clean-pill" title="100% deterministic Lerdahl-Jackendoff + Viterbi rhythm, chord &amp; micro-rest cleaner (zero AI)">Clean Score</button>
+        </div>
+
+        <div class="ms-ctrl-group">
+          <button id="ms-legato-btn" type="button" class="oct-pill" title="Single-voice melody legato">Lead Legato</button>
+          <button id="ms-humanize-btn" type="button" class="oct-pill">Humanize</button>
+          <button id="ms-loop-btn" type="button" class="oct-pill on">Loop: On</button>
+          <button id="ms-overdub-btn" type="button" class="oct-pill on">Overdub</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 3: Interactive Stage (BPM / Meter / Key / Bars + Piano Roll / Sheet Music / Both + Playable Decks) -->
+    <div class="ms-instrument">
+      <div class="ms-stage-top">
+        <div id="ms-view-switch" class="seg-pills" role="tablist" aria-label="Notation View Switcher">
+          <button type="button" class="seg-pill ms-view-btn on" data-ms-view="roll" role="tab" aria-selected="true">Piano roll</button>
+          <button type="button" class="seg-pill ms-view-btn" data-ms-view="sheet" role="tab" aria-selected="false">Sheet music</button>
+          <button type="button" class="seg-pill ms-view-btn" data-ms-view="split" role="tab" aria-selected="false">Both (Split)</button>
+        </div>
+
+        <div class="ms-arrangement-controls" role="group" aria-label="Tempo, Meter, Key, and Bars">
+          <label><span>BPM</span>
+            <input id="web-midi-bpm" class="ms-num-input" type="number" min="36" max="260" value="116">
+          </label>
+          <label><span>Meter</span>
+            <select id="ms-meter-only" class="ms-mini-select">
+              <option value="4/4" selected>4/4</option>
+              <option value="3/4">3/4 Waltz</option>
+              <option value="6/8">6/8 Compound</option>
+              <option value="9/8">9/8 Compound</option>
+              <option value="12/8">12/8 Ballad</option>
+              <option value="2/4">2/4</option>
+              <option value="5/4">5/4</option>
+            </select>
+          </label>
+          <label><span>Key</span>
+            <select id="web-midi-key" class="ms-mini-select">
+              <option value="auto" selected>Auto Key</option>
+              <option value="C">C Maj</option>
+              <option value="G">G Maj</option>
+              <option value="D">D Maj</option>
+              <option value="A">A Maj</option>
+              <option value="E">E Maj</option>
+              <option value="B">B Maj</option>
+              <option value="F#">F# Maj</option>
+              <option value="Db">Db Maj</option>
+              <option value="Ab">Ab Maj</option>
+              <option value="Eb">Eb Maj</option>
+              <option value="Bb">Bb Maj</option>
+              <option value="F">F Maj</option>
+              <option value="Am">A Min</option>
+              <option value="Em">E Min</option>
+              <option value="Bm">B Min</option>
+              <option value="F#m">F# Min</option>
+              <option value="C#m">C# Min</option>
+              <option value="G#m">G# Min</option>
+              <option value="Ebm">Eb Min</option>
+              <option value="Bbm">Bb Min</option>
+              <option value="Fm">F Min</option>
+              <option value="Cm">C Min</option>
+              <option value="Gm">G Min</option>
+              <option value="Dm">D Min</option>
+              <option value="pent">C Pent</option>
+            </select>
+          </label>
+          <label><span>Bars</span>
+            <select id="ms-bars-select" class="ms-mini-select">
+              <option value="4">4 bars</option>
+              <option value="8" selected>8 bars</option>
+              <option value="12">12 bars</option>
+              <option value="16">16 bars</option>
+              <option value="24">24 bars</option>
+              <option value="32">32 bars</option>
+              <option value="64">64 bars</option>
+              <option value="96">96 bars</option>
+              <option value="128">128 bars</option>
+              <option value="256">256 bars</option>
+            </select>
+          </label>
+          <button id="ms-freeplay-btn" type="button" class="oct-pill ms-freeplay-pill on" aria-pressed="true" title="When Freeplay is On, keys audition without writing until Record is pressed. Toggle Off to step-capture live notes.">Freeplay: On</button>
+        </div>
+      </div>
+
+      <p id="ms-freeplay-help" class="hint">Play keys, chord pads, or your MIDI keyboard to listen. Click <strong>Record</strong> (or switch <strong>Freeplay: Off</strong>) to write notes onto the score.</p>
+
+      <!-- Dual Stage: Piano Roll + VexFlow Grand Staff Sheet Music -->
+      <div id="ms-stage-dual" class="ms-stage-dual">
+        <div id="ms-roll-pane" class="ms-roll-pane">
+          <canvas id="web-midi-canvas" width="1360" height="276" aria-label="Editable Multi-Track MIDI Piano Roll" class="rec-canvas ms-roll-canvas"></canvas>
+        </div>
+        <div id="ms-sheet-pane" class="ms-sheet-pane" hidden>
+          <div id="ms-sheet-scroll" class="ms-sheet-scroll">
+            <canvas id="ms-sheet-canvas" width="960" height="540" class="ms-sheet-canvas" aria-label="Interactive Double-Bar Piano Grand Staff Sheet Music"></canvas>
+          </div>
+          <div class="ms-roll-subtip">Live VexFlow 4.2.5 Double-Bar Piano Grand Staff · Drag any notehead up/down/across bars to edit (<strong>Shift</strong> = semitone, right edge = length) · Click Title, Composer, or Tempo on the page to edit</div>
+        </div>
+      </div>
+
+      <!-- Playable Instrument Slot -->
+      <div class="ms-input-slot">
+        <div class="ms-deck-head">
+          <div class="ms-deck-tabs" role="group" aria-label="Playable Studio Instruments">
+            <button type="button" class="oct-pill ms-deck-tab on" data-ms-deck="keys" aria-controls="ms-keys-deck" aria-pressed="true">Piano &amp; Wheels</button>
+            <button type="button" class="oct-pill ms-deck-tab" data-ms-deck="chords" aria-controls="ms-chord-deck" aria-pressed="false">12 Chord Pads</button>
+            <button type="button" class="oct-pill ms-deck-tab" data-ms-deck="perc" aria-controls="ms-perc-deck" aria-pressed="false">Drums &amp; 16-Step</button>
+            <button type="button" class="oct-pill ms-deck-tab" data-ms-deck="vocal" aria-controls="ms-vocal-deck" aria-pressed="false">Melody Mic &amp; Lyrics</button>
+          </div>
+          <div class="ms-session-readout">
+            <span id="web-midi-badge" class="rec-badge on">Ready to play</span>
+            <span id="web-midi-notes" class="rec-pitch">Notes: 0</span>
+          </div>
+        </div>
+
+        <!-- Deck 1: Piano Console + Pitch/Mod Wheels + Range + Arpeggiator -->
+        <div id="ms-keys-deck" class="ms-keys-deck">
+          <div class="ms-piano-console">
+            <canvas id="ms-wheels-canvas" width="76" height="184" class="ms-wheels-canvas" aria-label="Pitch Bend and Modulation Wheels"></canvas>
+            <div id="web-midi-keys" class="pop-piano-stage" role="group" aria-label="Interactive Piano Keyboard"></div>
+          </div>
+        </div>
+
+        <!-- Deck 2: 12 Diatonic + Borrowed Smart Chord Pads -->
+        <div id="ms-chord-deck" class="ms-chord-deck" hidden>
+          <div class="ms-pad-bank-head">
+            <span class="hint">Tap or drag across pads (hotkeys <kbd>1</kbd>-<kbd>=</kbd>), or click <strong>+ Bar</strong> to stamp harmony &amp; bass.</span>
+            <button type="button" id="ms-pads-prev" class="oct-pill" aria-label="Previous chord pads">&#8249;</button>
+            <input type="range" min="0" max="100" value="0" id="ms-pads-position" aria-label="Scroll chord pads">
+            <button type="button" id="ms-pads-next" class="oct-pill" aria-label="Next chord pads">&#8250;</button>
+          </div>
+          <div id="ms-chord-pads" aria-label="12-Pad Smart Chord Bank"></div>
+          <div class="ms-chord-controls" data-ms-options="chords">
+            <div class="ms-ctrl-group">
+              <span class="ms-pair">
+                <label class="toolbar-label" for="ms-chord-ext">Voicing</label>
+                <select id="ms-chord-ext" class="ms-mini-select">
+                  <option value="7th" selected>Lush 7ths</option>
+                  <option value="triad">Clean Triads</option>
+                  <option value="9th">Studio 9ths</option>
+                  <option value="sus">Sus4 / Add9</option>
+                  <option value="power">Power 5ths</option>
+                </select>
+              </span>
+              <span class="ms-pair">
+                <label class="toolbar-label" for="ms-chord-inv">Spread</label>
+                <select id="ms-chord-inv" class="ms-mini-select">
+                  <option value="root" selected>Root Close</option>
+                  <option value="inv1">1st Inversion</option>
+                  <option value="inv2">2nd Inversion</option>
+                  <option value="drop2">Wide Open</option>
+                </select>
+              </span>
+              <span class="ms-pair">
+                <label class="toolbar-label" for="ms-chord-style">Feel</label>
+                <select id="ms-chord-style" class="ms-mini-select">
+                  <option value="block" selected>Block + Bass</option>
+                  <option value="strum">Warm Strum</option>
+                  <option value="comp">Pop Syncopated</option>
+                </select>
+              </span>
+            </div>
+            <div class="ms-ctrl-group">
+              <span class="ms-pair">
+                <label class="toolbar-label" for="ms-prog-preset">Progression</label>
+                <select id="ms-prog-preset" class="ms-mini-select">
+                  <option value="pop_anthem" selected>Pop Anthem (I - V - vi - IV)</option>
+                  <option value="cinema_lift">Cinema Lift (vi - IV - I - V)</option>
+                  <option value="neo_soul">Neo-Soul (ii - V - I - vi)</option>
+                  <option value="royal_road">Royal Road (IV - V - iii - vi)</option>
+                  <option value="night_drive">Night Drive (i - VI - III - VII)</option>
+                  <option value="borrowed_lift">Borrowed Lift (I - V - iv - I)</option>
+                </select>
+              </span>
+              <button id="ms-prog-stamp-btn" type="button" class="oct-pill ms-sheet-export-pill">Stamp 4 Bars</button>
+            </div>
+          </div>
+          <p id="ms-chord-feel-help" class="hint" hidden>Chord feel applies when Arpeggiator Pattern is Off.</p>
+        </div>
+
+        <!-- Deck 3: 12 Drum Pads + 16-Step Sequencer -->
+        <div id="ms-perc-deck" class="ms-perc-deck" hidden>
+          <div id="ms-drum-pads" class="ms-drum-pads" aria-label="Live Velocity Percussion Pads"></div>
+          <div class="ms-perc-top" data-ms-options="perc">
+            <div class="ms-ctrl-group">
+              <label class="toolbar-label" for="ms-perc-preset">Groove Preset</label>
+              <select id="ms-perc-preset" class="ms-mini-select">
+                <option value="shaker_rim" selected>Indie Acoustic Shaker &amp; Rimshot</option>
+                <option value="motown_tamb">Motown Tambourine &amp; Snare Pocket</option>
+                <option value="bossa_clave">Bossa Clave, Cabasa &amp; Conga</option>
+                <option value="cinematic_timp">Cinematic Timpani &amp; Cymbal Pulse</option>
+                <option value="lofi_dust">Lo-Fi Swung Hat &amp; Rim</option>
+                <option value="cajon_acoustic">Unplugged Cajon, Shaker &amp; Clap</option>
+                <option value="four_floor">Driving Four-on-the-Floor</option>
+              </select>
+              <button id="ms-perc-apply-btn" type="button" class="oct-pill">Load Groove</button>
+              <button id="ms-perc-clear-grid" type="button" class="oct-pill">Clear Grid</button>
+            </div>
+            <span class="hint">Click 16-step cells: Normal -&gt; Accent -&gt; Ghost -&gt; Off</span>
+          </div>
+          <div id="ms-step-grid" class="ms-step-grid" aria-label="16-Step Percussion Sequencer"></div>
+        </div>
+
+        <!-- Deck 4: Deterministic YIN Pitch-to-MIDI Mic & Sheet Music Lyrics -->
+        <div id="ms-vocal-deck" class="ms-vocal-deck" hidden>
+          <div class="ms-vocal-grid">
+            <div>
+              <strong class="toolbar-label">Hum / Sing to MIDI Notes (Zero-AI YIN Pitch Tracker)</strong>
+              <p class="hint">Sing or hum into your microphone while listening to your arrangement to capture melody MIDI notes directly onto the Vocal Melody track.</p>
+              <div class="buttons">
+                <button id="ms-vocal-rec-btn" type="button" class="button small-btn">Hum / Sing Melody</button>
+                <button id="ms-vocal-stop-btn" type="button" class="button quiet small-btn" disabled>Stop Mic</button>
+                <button id="ms-vocal-punch-btn" type="button" class="oct-pill">Start: Bar 1.1</button>
+              </div>
+              <div class="ms-session-readout">
+                <span id="ms-vocal-badge" class="rec-badge">Mic Idle</span>
+                <span id="ms-vocal-pitch-readout" class="rec-pitch">Pitch: --</span>
+              </div>
+              <canvas id="ms-vocal-canvas" width="520" height="68" class="rec-canvas ms-vocal-canvas"></canvas>
+            </div>
+            <div>
+              <label class="toolbar-label" for="ms-vocal-lyrics">Sheet Music Lyrics (Underlay on Grand Staff &amp; MusicXML Export)</label>
+              <textarea id="ms-vocal-lyrics" class="ms-vocal-lyrics" rows="4" maxlength="4000" placeholder="Type lyrics here to engrave syllables beneath your melody on the Sheet Music Grand Staff and MusicXML exports..."></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Piano Range, Scale Assist & Arpeggiator Bar -->
+        <div class="ms-bar-box" data-ms-options="keys">
+          <div id="ms-keys-oct-bar" class="piano-oct-group">
+            <span class="toolbar-label">Octave</span>
+            <button id="web-midi-oct-down" type="button" class="oct-pill" title="Shift keyboard octave down (Z)">Oct -</button>
+            <div id="web-midi-oct-ribbon" class="oct-ribbon" role="group" aria-label="Octave selector"></div>
+            <span id="web-midi-oct-label" class="rec-pitch" hidden>C4 to C6</span>
+            <button id="web-midi-oct-up" type="button" class="oct-pill" title="Shift keyboard octave up (X)">Oct +</button>
+          </div>
+          <div id="ms-keys-view-bar" class="piano-layout-group">
+            <span class="toolbar-label">Keys</span>
+            <button type="button" class="oct-pill web-layout-btn" data-layout="oct1">1 Oct</button>
+            <button type="button" class="oct-pill web-layout-btn" data-layout="stacked">2 Oct Stack</button>
+            <button type="button" class="oct-pill web-layout-btn on" data-layout="wide">2 Oct Wide</button>
+            <button id="ms-note-labels-btn" type="button" class="oct-pill on" aria-pressed="true" title="Show or hide musical note names (C4, D4, F#4/Gb) on the piano keys (Shortcut: N)">Note Names: On</button>
+          </div>
+          <div class="ms-keys-assist">
+            <select id="ms-scale-lock" class="ms-mini-select" aria-label="Scale guide or lock">
+              <option value="dots" selected>Scale: Guide Dots</option>
+              <option value="snap">Scale: Snap to Key</option>
+              <option value="off">Scale: Free</option>
+            </select>
+            <select id="ms-key-chord" class="ms-mini-select" aria-label="One-finger chord assist">
+              <option value="off" selected>Keys: Single Notes</option>
+              <option value="triad">Keys: 1-Key Triad</option>
+              <option value="7th">Keys: 1-Key 7th</option>
+              <option value="oct">Keys: Octave Double</option>
+            </select>
+            <button id="web-midi-sustain" type="button" class="oct-pill" aria-pressed="false" title="Toggle sustain pedal hold">Sustain: Off</button>
+          </div>
+        </div>
+
+        <div id="ms-performance-expression" class="ms-arp-bar" role="group" aria-label="Beat-Phase Arpeggiator">
+          <span class="toolbar-label">Arpeggiator</span>
+          <label class="ms-pair"><span class="toolbar-label">Pattern</span>
+            <select id="ms-arp-order" class="ms-mini-select" aria-label="Arpeggiator pattern">
+              <option value="off" selected>Off</option>
+              <option value="up">Up</option>
+              <option value="down">Down</option>
+              <option value="updown">Up-Down</option>
+              <option value="order">Played Order</option>
+              <option value="random">Random</option>
+              <option value="chord">Chord Pulse</option>
+            </select>
+          </label>
+          <label class="ms-pair"><span class="toolbar-label">Rate</span>
+            <select id="ms-arp-rate" class="ms-mini-select" aria-label="Arpeggiator rate">
+              <option value="4">1/4</option>
+              <option value="8">1/8</option>
+              <option value="8T">1/8T</option>
+              <option value="16" selected>1/16</option>
+              <option value="16T">1/16T</option>
+              <option value="32">1/32</option>
+            </select>
+          </label>
+          <label class="ms-pair"><span class="toolbar-label">Octaves</span>
+            <select id="ms-arp-oct" class="ms-mini-select" aria-label="Arpeggiator octave span">
+              <option value="1" selected>1 Oct</option>
+              <option value="2">2 Oct</option>
+              <option value="3">3 Oct</option>
+            </select>
+          </label>
+          <label class="ms-pair"><span class="toolbar-label">Gate</span>
+            <select id="ms-arp-gate" class="ms-mini-select" aria-label="Arpeggiator gate">
+              <option value="0.38">38% Pluck</option>
+              <option value="0.65">65% Tight</option>
+              <option value="0.86" selected>86% Lush</option>
+              <option value="1.02">102% Tie</option>
+            </select>
+          </label>
+          <button id="ms-arp-latch" type="button" class="oct-pill" aria-pressed="false">Latch</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 4: Sticky Transport + Full .MIDI / .MID & Sheet Music Export Bar -->
+    <div class="ms-sticky-transport" role="toolbar" aria-label="Transport and Exports">
+      <div class="ms-transport-left">
+        <button id="web-midi-play" type="button" class="button small-btn">Play</button>
+        <button id="web-midi-rec" type="button" class="button quiet small-btn">Record</button>
+        <button id="web-midi-stop" type="button" class="button quiet small-btn" disabled>Stop</button>
+        <button id="ms-top-btn" type="button" class="oct-pill" title="Rewind to Bar 1.1">|&lt; Top</button>
+        <span class="ms-transport-pos">
+          <span class="toolbar-label">Time</span>
+          <span id="web-midi-timer" class="clock" role="timer">0:00.0</span>
+        </span>
+      </div>
+
+      <div class="ms-transport-exports" role="group" aria-label="Export MIDI, Sheet Music, Audio, and Share Link">
+        <button id="ms-export-btn" type="button" class="button small-btn" title="Export Format-1 Multi-Track .midi (480 PPQ)">Export .MIDI</button>
+        <button id="ms-export-mid-btn" type="button" class="oct-pill" title="Export Format-1 Multi-Track .mid (480 PPQ)">Export .MID</button>
+        <button id="ms-export-backing-btn" type="button" class="oct-pill" title="Export Harmony, Bass &amp; Drums Backing .midi (no lead)">Harmony .MIDI</button>
+        <select id="ms-export-sheet-fmt" class="ms-mini-select" aria-label="Sheet music and audio export format">
+          <option value="pdf" selected>Sheet Music: Vector PDF (.pdf)</option>
+          <option value="musicxml">Sheet Music: MusicXML 4.0 (.musicxml)</option>
+          <option value="mxl">Sheet Music: Compressed MusicXML (.mxl)</option>
+          <option value="svg">Sheet Music: Vector SVG (.svg)</option>
+          <option value="png">Sheet Music: Concert PNG (.png)</option>
+          <option value="abc">Lead Sheet: ABC Notation (.abc)</option>
+          <option value="wav">Audio: Stereo 16-Bit WAV (.wav)</option>
+          <option value="fmt0_mid">MIDI: Single-Track Format-0 (.mid)</option>
+          <option value="json">Project: Studio JSON (.json)</option>
+        </select>
+        <button id="ms-export-sheet-btn" type="button" class="button gold-btn small-btn">Export Sheet Music</button>
+        <button id="ms-share-btn" type="button" class="oct-pill" title="Create a shareable studio link">Share Link</button>
+      </div>
+    </div>
+
+    <!-- Row 5: USB / Bluetooth Hardware MIDI Controller Routing & Harmony Analysis -->
+    <div id="ms-hw-drawer" class="ms-hw-drawer">
+      <div class="ms-hw-row">
+        <span class="toolbar-label">USB / Bluetooth Hardware MIDI</span>
+        <select id="ms-midi-in" class="ms-mini-select" aria-label="MIDI controller input">
+          <option value="all" selected>All MIDI Controllers</option>
+        </select>
+        <select id="ms-midi-routing" class="ms-mini-select" aria-label="MIDI channel and hand routing">
+          <option value="armed" selected>Route: Armed Track (Full Polyphonic)</option>
+          <option value="piano">Two-Hand Piano (Auto Bass + Chords + Lead)</option>
+          <option value="split">LH Split (&lt;C4 Bass/Chords · &gt;=C4 Lead)</option>
+          <option value="omni">Omni DAW (Ch1 Lead · Ch2 Chords · Ch3 Bass · Ch10 Drums)</option>
+        </select>
+        <select id="ms-vel-curve" class="ms-mini-select" aria-label="MIDI velocity curve">
+          <option value="natural" selected>Vel: Natural</option>
+          <option value="soft">Vel: Soft Touch</option>
+          <option value="hard">Vel: Heavy</option>
+          <option value="fixed">Vel: Fixed 100</option>
+        </select>
+        <select id="ms-midi-clock" class="ms-mini-select" aria-label="External MIDI clock sync">
+          <option value="internal" selected>Clock: Internal Only</option>
+          <option value="auto">Clock: Sync External (24 PPQN)</option>
+        </select>
+        <button id="ms-midi-connect-btn" type="button" class="oct-pill">Scan MIDI Devices</button>
+        <span id="ms-draft-status" class="draft-status" role="status">Auto-saved locally in browser</span>
+      </div>
+      <p id="ms-conditioning-preview" class="ms-cond-readout">Arrangement · 116 BPM 4/4 | Key: C | Play keys, stamp chords, or import sheet music.</p>
+    </div>
+  </section>
+
+  <!-- Prominent Links to Both Paid Services (eleMusic Studio & elemusic.fm) -->
+  <section class="section-block" aria-labelledby="paid-services-heading">
+    <span class="section-kicker">From eleMusic Inc. · Explore Our Two Paid Products</span>
+    <h2 id="paid-services-heading">Ready for Mastered Studio Songs or Workplace Music Streaming?</h2>
+    <p class="hint">eleMusic Free MIDI Studio is 100% free forever with zero AI. When you need commercial studio production or multi-room business streaming, explore our two paid services:</p>
+    <div class="paid-grid">
+      <article class="paid-card paid-card-studio">
+        <div>
+          <span class="section-kicker">{{ paid_services[0].kicker }}</span>
+          <h3>{{ paid_services[0].name }}: {{ paid_services[0].headline }}</h3>
+          <p>{{ paid_services[0].summary }}</p>
+        </div>
+        <div class="paid-card-actions">
+          <a class="button gold-btn small-btn" href="{{ paid_services[0].url }}" target="_blank" rel="noopener">{{ paid_services[0].cta }} &#8599;</a>
+          <a class="button quiet small-btn" href="{{ paid_services[0].app_url }}" target="_blank" rel="noopener">{{ paid_services[0].secondary_cta }} &#8599;</a>
+          <a class="nav-link" href="{{ paid_services[0].midi_page_url }}" target="_blank" rel="noopener">MIDI-to-Song Guide</a>
+        </div>
+      </article>
+
+      <article class="paid-card">
+        <div>
+          <span class="section-kicker">{{ paid_services[1].kicker }}</span>
+          <h3>{{ paid_services[1].name }}: {{ paid_services[1].headline }}</h3>
+          <p>{{ paid_services[1].summary }}</p>
+        </div>
+        <div class="paid-card-actions">
+          <a class="button small-btn" href="{{ paid_services[1].url }}" target="_blank" rel="noopener">{{ paid_services[1].cta }} &#8599;</a>
+          <a class="button quiet small-btn" href="{{ paid_services[1].app_url }}" target="_blank" rel="noopener">{{ paid_services[1].secondary_cta }} &#8599;</a>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- Capability & Format Reference (SEO + AEO Structured Content) -->
+  <section class="section-block" aria-labelledby="capabilities-heading">
+    <span class="section-kicker">Open Standards · Zero Lock-In · Zero AI</span>
+    <h2 id="capabilities-heading">Built for Musicians, Songwriters, Teachers &amp; DAW Workflows</h2>
+    <div class="spec-grid">
+      <article class="spec-card">
+        <h3>Unrestricted .MIDI &amp; .MID Export</h3>
+        <p>Export 480 PPQ Standard MIDI Files in multi-track Format-1 (<code>.midi</code> and <code>.mid</code>), Harmony/Backing-only MIDI, or single-track Format-0 with tempo, meter, key signature, GM program numbers, and Channel 10 drums intact for Logic Pro, Ableton Live, FL Studio, Pro Tools, Reaper, and GarageBand.</p>
+      </article>
+      <article class="spec-card">
+        <h3>Sheet Music Import &amp; Engraving</h3>
+        <p>Import vector-engraved and scanned PDF scores (via on-device optical music recognition), MusicXML (<code>.musicxml</code>, <code>.mxl</code>, <code>.xml</code>), MIDI, and ABC. Edit live on a VexFlow 4.2.5 Double-Bar Piano Grand Staff and export Vector PDF, MusicXML 4.0, compressed <code>.mxl</code>, SVG, and PNG.</p>
+      </article>
+      <article class="spec-card">
+        <h3>Keyboard Button &amp; Web MIDI Control</h3>
+        <p>Turn any laptop into a two-octave velocity instrument with visible keycaps (<kbd>A</kbd>-<kbd>K</kbd>, <kbd>W</kbd>-<kbd>U</kbd>, <kbd>Z</kbd>/<kbd>X</kbd> octave, <kbd>1</kbd>-<kbd>9</kbd> chord pads), or connect USB and Bluetooth MIDI keyboards with sustain pedal, pitch bend, mod wheel, split-hand routing, and 24 PPQN clock sync.</p>
+      </article>
+      <article class="spec-card">
+        <h3>100% Deterministic Music Theory</h3>
+        <p>Every feature runs without AI, LLMs, or neural weights: Krumhansl-Schmuckler key detection, sub-bar chord inference, Lerdahl-Jackendoff + Viterbi barline and rhythm cleanup, 19 Web Audio instruments, 5-knob filter/chorus synth tone strip, arpeggiator with latch, and 16-step drum sequencer.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- AEO / Schema.org FAQ Accordion -->
+  <section class="section-block" aria-labelledby="faq-heading">
+    <span class="section-kicker">Frequently Asked Questions</span>
+    <h2 id="faq-heading">eleMusic Free MIDI Studio FAQ</h2>
+    <div class="faq-list">
+      {% for item in faq_items %}
+      <details class="faq-item" {% if loop.first %}open{% endif %}>
+        <summary>{{ item.q }}</summary>
+        <p>{{ item.a }}</p>
+      </details>
+      {% endfor %}
+    </div>
+  </section>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/app/vexflow.js?v={{ version }}"></script>
+<script src="/static/app/sheetmusic.js?v={{ version }}"></script>
+<script src="/static/app/free-studio.js?v={{ version }}"></script>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "_layout.html" %}
+{% block content %}
+<main id="main-content" class="prose-shell">
+  <article class="prose-card">
+    <span class="section-kicker">Effective November 27, 2026</span>
+    <h1>Terms of Use</h1>
+    <p>
+      Welcome to <strong>eleMusic Free MIDI Studio</strong> (<a href="https://elemusic.studio/">elemusic.studio</a>), provided free of charge by <strong>{{ company_legal }}</strong> ({{ company_address }}).
+    </p>
+
+    <h2>1. Your Music Belongs to You</h2>
+    <p>
+      You retain 100% of all rights, title, and interest in the original melodies, chord progressions, MIDI files (<code>.midi</code> / <code>.mid</code>), MusicXML files, PDF sheet music scores, and audio previews you author and export using eleMusic Free MIDI Studio. {{ company_legal }} claims zero ownership or royalty interest over your creations.
+    </p>
+
+    <h2>2. Respecting Third-Party Sheet Music &amp; MIDI</h2>
+    <p>
+      When you import existing sheet music, MusicXML, MIDI, or audio files, or create a public Share Link, you are responsible for ensuring you have the right or applicable legal exception (such as public-domain works, personal study, or your own compositions) to use and share that material. Built-in classical starter examples are public-domain compositions arranged by {{ company_legal }} and released for free use.
+    </p>
+
+    <h2>3. Open-Source Software &amp; Warranty Disclaimer</h2>
+    <p>
+      eleMusic Free MIDI Studio is open-source software licensed under the MIT License (<a href="{{ github_repo_url }}" target="_blank" rel="noopener">{{ github_repo_url }}</a>) and is provided "AS IS" without warranties of any kind, express or implied. Separate commercial terms apply if you choose to subscribe to or purchase credits on <a href="{{ paid_services[0].url }}" target="_blank" rel="noopener">eleMusic Studio</a> or <a href="{{ paid_services[1].url }}" target="_blank" rel="noopener">elemusic.fm</a>.
+    </p>
+
+    <h2>4. Contact</h2>
+    <p>
+      Questions regarding these Terms may be sent to <a href="mailto:{{ company_email }}">{{ company_email }}</a>.
+    </p>
+  </article>
+</main>
+{% endblock %}

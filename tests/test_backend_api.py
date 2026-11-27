@@ -1,0 +1,258 @@
+"""Comprehensive backend API, SEO/AEO, security header, and format round-trip tests."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import re
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+client = TestClient(app)
+
+
+def test_health_and_root_assets() -> None:
+    r = client.get("/healthz")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["ok"] is True
+    assert body["ai"] is False
+    assert body["templates"] >= 6
+
+    for route, expected_ct in [
+        ("/robots.txt", "text/plain"),
+        ("/sitemap.xml", "application/xml"),
+        ("/llms.txt", "text/plain"),
+        ("/llms-full.txt", "text/plain"),
+        ("/manifest.json", "application/manifest+json"),
+        ("/favicon.ico", "image/x-icon"),
+        ("/favicon.svg", "image/svg+xml"),
+        ("/apple-touch-icon.png", "image/png"),
+        ("/logo-512.png", "image/png"),
+        ("/og-image.png", "image/png"),
+        ("/static/app/local-pdf.mjs", "javascript"),
+    ]:
+        res = client.get(route)
+        assert res.status_code == 200, f"Failed GET {route}"
+        assert expected_ct in res.headers.get("content-type", ""), f"Bad content-type on {route}: {res.headers.get('content-type')}"
+        assert len(res.content) > 20
+
+
+def test_pages_seo_aeo_and_paid_service_links() -> None:
+    for path in ["/", "/about", "/privacy", "/terms", "/notices"]:
+        res = client.get(path, headers={"Host": "elemusic.studio", "X-Forwarded-Proto": "https"})
+        assert res.status_code == 200
+        html = res.text
+        assert "Content-Security-Policy" in res.headers
+        assert "script-src 'self'" in res.headers["Content-Security-Policy"]
+        assert "style-src 'self'" in res.headers["Content-Security-Policy"]
+        assert "Strict-Transport-Security" in res.headers
+        assert "https://elemusiclabs.com" in html
+        assert "https://elemusic.fm" in html
+        assert "https://github.com/eleMusic-AI/elemusic-studio" in html
+        assert "application/ld+json" in html
+
+    home_html = client.get("/").text
+    assert "https://studio.elemusiclabs.com" in home_html
+    assert "ms-note-labels-btn" in home_html
+    assert "ms-note-labels-top-btn" in home_html
+    assert "ms-kbd-toggle-btn" in home_html
+
+    m = re.search(r'<script type="application/ld\+json">\s*(\{.*?\})\s*</script>', home_html, re.S)
+    assert m is not None
+    jsonld = json.loads(m.group(1))
+    graph_types: set[str] = set()
+    for node in jsonld.get("@graph", []):
+        t = node.get("@type")
+        if isinstance(t, list):
+            graph_types.update(str(x) for x in t)
+        elif t:
+            graph_types.add(str(t))
+    assert {"Organization", "WebApplication", "HowTo", "FAQPage"}.issubset(graph_types)
+
+    llms = client.get("/llms.txt").text
+    assert "https://elemusiclabs.com" in llms
+    assert "https://elemusic.fm" in llms
+    assert "zero AI" in llms or "Zero AI" in llms
+
+
+def test_www_canonical_redirect_and_csrf_origin_guard() -> None:
+    r = client.get("/about?ref=test", headers={"Host": "www.elemusic.studio"}, follow_redirects=False)
+    assert r.status_code == 301
+    assert r.headers["location"] == "https://elemusic.studio/about?ref=test"
+
+    bad = client.post(
+        "/api/score/clean",
+        json={"tracks": []},
+        headers={"Host": "elemusic.studio", "Origin": "https://evil.example.com"},
+    )
+    assert bad.status_code == 403
+
+
+def test_templates_and_all_export_import_roundtrips() -> None:
+    info = client.get("/api/info").json()
+    assert info["ok"] is True
+    assert info["ai"] is False
+    assert ".midi" in info["export_formats"]
+    assert ".pdf" in info["export_formats"]
+
+    tpl_res = client.get("/api/templates/ode-to-joy")
+    assert tpl_res.status_code == 200
+    tpl = tpl_res.json()
+    session = tpl["session"]
+    orig_notes = session["stats"]["total_notes"]
+    assert orig_notes >= 60
+
+    # 1. Export Format-1 .midi and .mid + Harmony .midi + Format-0 .mid
+    for payload, expected_ext in [
+        ({"session": session, "extension": ".midi"}, ".midi"),
+        ({"session": session, "extension": ".mid"}, ".mid"),
+        ({"session": session, "extension": ".midi", "backing_only": True}, ".backing.midi"),
+        ({"session": session, "extension": ".mid", "format": 0}, ".fmt0.mid"),
+    ]:
+        exp = client.post("/api/export/midi", json=payload)
+        assert exp.status_code == 200
+        assert exp.content[:4] == b"MThd"
+        assert expected_ext in exp.headers.get("content-disposition", "")
+
+        imp = client.post("/api/import", content=exp.content, headers={"X-File-Name": f"score{expected_ext}"})
+        assert imp.status_code == 200
+        imp_json = imp.json()
+        assert imp_json["ok"] is True
+        assert imp_json["session"]["stats"]["total_notes"] > 0
+
+    # 2. Export & Import ABC notation
+    abc_exp = client.post("/api/export/abc", json={"session": session})
+    assert abc_exp.status_code == 200
+    assert b"X:1" in abc_exp.content
+    abc_imp = client.post("/api/import", content=abc_exp.content, headers={"X-File-Name": "ode.abc"})
+    assert abc_imp.status_code == 200
+    assert abc_imp.json()["session"]["stats"]["total_notes"] >= 60
+
+    # 3. Export & Import MusicXML (.musicxml and compressed .mxl)
+    sample_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <work><work-title>MusicXML Roundtrip</work-title></work>
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>4</divisions>
+        <key><fifths>0</fifths></key>
+        <time><beats>4</beats><beat-type>4</beat-type></time>
+        <clef><sign>G</sign><line>2</line></clef>
+      </attributes>
+      <note><pitch><step>E</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note>
+      <note><pitch><step>F</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note>
+      <note><pitch><step>G</step><octave>4</octave></pitch><duration>8</duration><type>half</type></note>
+    </measure>
+  </part>
+</score-partwise>"""
+    xml_imp = client.post("/api/import", content=sample_xml.encode("utf-8"), headers={"X-File-Name": "test.musicxml"})
+    assert xml_imp.status_code == 200
+    assert xml_imp.json()["session"]["stats"]["total_notes"] == 3
+
+    mxl_exp = client.post("/api/export/mxl", json={"title": "MusicXML Roundtrip", "musicxml": sample_xml})
+    assert mxl_exp.status_code == 200
+    assert mxl_exp.content[:4] == b"PK\x03\x04"
+    mxl_imp = client.post("/api/import", content=mxl_exp.content, headers={"X-File-Name": "test.mxl"})
+    assert mxl_imp.status_code == 200
+    assert mxl_imp.json()["session"]["stats"]["total_notes"] == 3
+
+    # 4. Export & Import Stereo WAV audio
+    mini_melody = {
+        "title": "Synth Melody",
+        "bpm": 120,
+        "meter": "4/4",
+        "bars": 2,
+        "tracks": {
+            "lead": {
+                "patch": "flute",
+                "notes": [
+                    {"midi": 64, "onset_q": 0.0, "dur_q": 1.0, "velocity": 108},
+                    {"midi": 67, "onset_q": 1.5, "dur_q": 1.0, "velocity": 108},
+                    {"midi": 72, "onset_q": 3.0, "dur_q": 1.5, "velocity": 110},
+                ],
+            }
+        },
+    }
+    wav_exp = client.post("/api/export/wav", json={"session": mini_melody})
+    assert wav_exp.status_code == 200
+    assert wav_exp.content[:4] == b"RIFF"
+    wav_imp = client.post("/api/import", content=wav_exp.content, headers={"X-File-Name": "melody.wav"})
+    assert wav_imp.status_code == 200
+    assert wav_imp.json()["session"]["stats"]["total_notes"] >= 1
+
+    # 5. Import Studio JSON
+    json_imp = client.post("/api/import", content=json.dumps({"session": session}).encode("utf-8"), headers={"X-File-Name": "ode.json"})
+    assert json_imp.status_code == 200
+    assert json_imp.json()["session"]["stats"]["total_notes"] == orig_notes
+
+
+def test_score_clean_analyze_and_share_permalink() -> None:
+    clean_res = client.post(
+        "/api/score/clean",
+        json={
+            "title": "Sloppy Take",
+            "bpm": 120,
+            "meter": "4/4",
+            "bars": 4,
+            "mode": "auto",
+            "tracks": [
+                {
+                    "id": "lead",
+                    "role": "melody",
+                    "notes": [
+                        {"id": "0", "midi": 60, "onset_q": 4.03, "dur_q": 0.94, "velocity": 100},
+                        {"id": "1", "midi": 64, "onset_q": 5.02, "dur_q": 0.96, "velocity": 98},
+                        {"id": "2", "midi": 67, "onset_q": 6.01, "dur_q": 1.92, "velocity": 102},
+                    ],
+                }
+            ],
+        },
+    )
+    assert clean_res.status_code == 200
+    cdata = clean_res.json()
+    assert cdata["ok"] is True
+    assert cdata["tracks"][0]["notes"][0]["onset_q"] == 0.0
+
+    tpl = client.get("/api/templates/canon-in-d").json()["session"]
+    an_res = client.post("/api/session/analyze", json={"session": tpl})
+    assert an_res.status_code == 200
+    assert an_res.json()["ok"] is True
+    assert len(an_res.json()["detected_chords"]) >= 4
+
+    sh_res = client.post("/api/share", json={"session": tpl})
+    assert sh_res.status_code == 200
+    slug = sh_res.json()["slug"]
+    assert len(slug) >= 8
+
+    sh_get = client.get(f"/api/share/{slug}")
+    assert sh_get.status_code == 200
+    assert sh_get.json()["session"]["title"] == tpl["title"]
+
+    sh_html = client.get(f"/s/{slug}")
+    assert sh_html.status_code == 200
+    assert f'data-shared-slug="{slug}"' in sh_html.text
+
+
+def test_codebase_hygiene_zero_ai_zero_inline_styles_zero_em_dash() -> None:
+    ai_re = re.compile(r"\b(openai|anthropic|gemini|claude|gpt-4|yue2|sheetsage_model|whisper|basic_pitch|mert|torch|tensorflow|onnxruntime)\b", re.I)
+    secret_re = re.compile(r"(rnd_[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,})")
+
+    for p in ROOT_DIR.rglob("*"):
+        if not p.is_file() or "tests" in p.parts or "__pycache__" in p.parts or ".git" in p.parts:
+            continue
+        if p.suffix not in {".py", ".html", ".css", ".js", ".md", ".yaml", ".txt"}:
+            continue
+        txt = p.read_text(encoding="utf-8", errors="ignore")
+        assert not secret_re.search(txt), f"Potential secret found in {p}"
+        if p.name not in {"vexflow.js", "sheetmusic.js", "THIRD-PARTY-NOTICES.md"}:
+            assert "\u2014" not in txt, f"Em-dash found in {p}"
+        if p.suffix == ".html" or p.name == "free-studio.js":
+            assert not re.search(r"style\s*=\s*[\"\x27]", txt), f"Inline style attribute found in {p}"
+        if p.name not in {"seo_content.py", "README.md", "index.html", "about.html", "THIRD-PARTY-NOTICES.md", "vexflow.js"}:
+            cleaned = txt.replace("eleMusic-AI", "elemusic_org")
+            assert not ai_re.search(cleaned), f"AI dependency keyword found in {p}"

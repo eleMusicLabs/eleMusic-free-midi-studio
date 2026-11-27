@@ -1,0 +1,374 @@
+"""SEO, AEO (llms.txt, llms-full.txt, Schema.org JSON-LD @graph, FAQ), sitemap, robots, and paid-service links."""
+from __future__ import annotations
+
+import json
+
+SITE_ORIGIN = "https://elemusic.studio"
+SITE_NAME = "eleMusic Free MIDI Studio"
+COMPANY_LEGAL = "eleMusic Inc."
+COMPANY_ADDRESS = "2108 N St #4693, Sacramento, CA 95816, USA"
+COMPANY_EMAIL = "hello@elemusiclabs.com"
+COMPANY_PHONE = "+1-970-966-5292"
+GITHUB_REPO_URL = "https://github.com/eleMusic-AI/elemusic-studio"
+
+PAID_SERVICES = (
+    {
+        "id": "elemusic-studio",
+        "name": "eleMusic Studio",
+        "kicker": "Paid Creator & Enterprise Studio",
+        "url": "https://elemusiclabs.com/?utm_source=elemusic.studio&utm_medium=referral&utm_campaign=free_midi_studio",
+        "app_url": "https://studio.elemusiclabs.com/login?utm_source=elemusic.studio&utm_medium=referral",
+        "midi_page_url": "https://elemusiclabs.com/midi-studio/?utm_source=elemusic.studio&utm_medium=referral",
+        "headline": "Turn your MIDI & sheet music into mastered 48 kHz studio songs",
+        "summary": (
+            "Ready to take your exported .midi or sheet music into full studio production? "
+            "eleMusic Studio transforms your exact notes, chords, and lyrics into mastered 48 kHz songs, "
+            "commercial brand jingles, clean style parodies, cover arrangements, 2K album art, and 24 fps music videos."
+        ),
+        "cta": "Explore eleMusic Studio",
+        "secondary_cta": "Studio Sign-In",
+    },
+    {
+        "id": "elemusic-fm",
+        "name": "elemusic.fm",
+        "kicker": "Paid Business & Healthcare Streaming",
+        "url": "https://elemusic.fm/?utm_source=elemusic.studio&utm_medium=referral&utm_campaign=free_midi_studio",
+        "app_url": "https://elemusic.fm/play?utm_source=elemusic.studio&utm_medium=referral",
+        "midi_page_url": "https://elemusic.fm/?utm_source=elemusic.studio&utm_medium=referral",
+        "headline": "Calm, licensing-clean background music for workplaces & clinics",
+        "summary": (
+            "Need effortless multi-room music for a dental practice, medical clinic, spa, or office? "
+            "elemusic.fm streams continuous 100% original calm, soft piano, light jazz, classical, and ambient stations "
+            "engineered for patient comfort with zero ASCAP/BMI/SESAC headaches."
+        ),
+        "cta": "Visit elemusic.fm",
+        "secondary_cta": "Listen to Stations",
+    },
+)
+
+FAQ_ITEMS = (
+    {
+        "q": "Is eleMusic Free MIDI Studio completely free and without AI?",
+        "a": (
+            "Yes. eleMusic Free MIDI Studio at elemusic.studio is 100% free, requires no account or login, "
+            "and contains zero AI or machine learning models. Every note, chord, rhythm cleanup, VexFlow grand staff "
+            "sheet music engraving, and .midi / PDF / MusicXML export runs deterministically using music theory and Web Audio."
+        ),
+    },
+    {
+        "q": "Can I export .midi (.mid) files and printable sheet music for free?",
+        "a": (
+            "Yes. You can export multi-track Format-1 480 PPQ .midi and .mid files (full arrangement, backing harmony only, "
+            "or Format-0 single-track) alongside print-ready Multi-Page Vector PDF sheet music, uncompressed MusicXML 4.0 "
+            "(.musicxml), compressed MuseScore/Dorico MusicXML (.mxl), Vector SVG, Concert PNG, ABC notation, and stereo WAV audio."
+        ),
+    },
+    {
+        "q": "What sheet music and MIDI formats can I import?",
+        "a": (
+            "You can import PDF sheet music (both vector-engraved PDFs and scanned sheet music via on-device optical music "
+            "recognition), uncompressed MusicXML (.musicxml / .xml), compressed MusicXML (.mxl), Standard MIDI Files (.mid and .midi), "
+            "ABC notation (.abc), PCM WAV melodies (.wav), and saved studio JSON projects."
+        ),
+    },
+    {
+        "q": "How do computer keyboard controls and USB/Bluetooth MIDI controllers work?",
+        "a": (
+            "Click the Keyboard Control button (or press keys A through K and W through U on your laptop keyboard) to play "
+            "two octaves of velocity-ready notes, Z/X to shift octaves, 1 through 9 to trigger diatonic chord pads, S for sustain, "
+            "M for metronome, and Space to play or stop. Plug in any USB or Bluetooth MIDI keyboard and click Connect MIDI "
+            "for polyphonic Web MIDI input with sustain pedal, pitch bend, mod wheel, split-hand routing, and 24 PPQN clock sync."
+        ),
+    },
+    {
+        "q": "Which DAWs and notation apps open exported .midi and MusicXML files?",
+        "a": (
+            "Exported 480 PPQ .midi and .mid files open directly in Logic Pro, Ableton Live, Pro Tools, FL Studio, Reaper, "
+            "Cubase, Studio One, GarageBand, and Bitwig with tempo, meter, key signature, track names, GM instruments, and "
+            "Channel 10 percussion preserved. Exported MusicXML 4.0 (.musicxml / .mxl) and Vector PDF scores open in MuseScore, "
+            "Dorico, Finale, Sibelius, Flat, and Noteflight."
+        ),
+    },
+    {
+        "q": "Who builds eleMusic Free MIDI Studio and what are eleMusic's paid services?",
+        "a": (
+            "eleMusic Free MIDI Studio is built as a free open-source community instrument by eleMusic Inc. "
+            "(2108 N St #4693, Sacramento, CA 95816, USA). eleMusic Inc. operates two paid commercial products: "
+            "eleMusic Studio (https://elemusiclabs.com and https://studio.elemusiclabs.com) for full studio song production, "
+            "brand jingles, clean style parodies, covers, and music videos; and elemusic.fm (https://elemusic.fm) for commercial "
+            "multi-room background music streaming in dental practices, clinics, and workplaces."
+        ),
+    },
+)
+
+
+def build_home_jsonld() -> str:
+    graph = [
+        {
+            "@type": "Organization",
+            "@id": "https://elemusic.fm/#org",
+            "name": "eleMusic",
+            "legalName": COMPANY_LEGAL,
+            "url": "https://elemusic.fm/",
+            "email": COMPANY_EMAIL,
+            "telephone": COMPANY_PHONE,
+            "address": {
+                "@type": "PostalAddress",
+                "streetAddress": "2108 N St #4693",
+                "addressLocality": "Sacramento",
+                "addressRegion": "CA",
+                "postalCode": "95816",
+                "addressCountry": "US",
+            },
+            "sameAs": [
+                "https://elemusic.studio/",
+                "https://elemusiclabs.com/",
+                "https://elemusic.fm/",
+                GITHUB_REPO_URL,
+            ],
+            "brand": [
+                {
+                    "@type": "Brand",
+                    "name": "eleMusic Free MIDI Studio",
+                    "url": "https://elemusic.studio/",
+                    "description": "Free, open-source, zero-AI browser MIDI workstation and sheet music editor.",
+                },
+                {
+                    "@type": "Brand",
+                    "name": "eleMusic Studio",
+                    "url": "https://elemusiclabs.com/",
+                    "description": "Commercial music creation studio for originals, brand jingles, parodies, covers, and media.",
+                },
+                {
+                    "@type": "Brand",
+                    "name": "elemusic.fm",
+                    "url": "https://elemusic.fm/",
+                    "description": "Commercial background music streaming for healthcare practices and workplaces.",
+                },
+            ],
+        },
+        {
+            "@type": "WebSite",
+            "@id": f"{SITE_ORIGIN}/#website",
+            "url": f"{SITE_ORIGIN}/",
+            "name": SITE_NAME,
+            "publisher": {"@id": "https://elemusic.fm/#org"},
+            "inLanguage": "en-US",
+        },
+        {
+            "@type": ["WebApplication", "SoftwareApplication"],
+            "@id": f"{SITE_ORIGIN}/#app",
+            "name": SITE_NAME,
+            "alternateName": ["eleMusic MIDI Studio", "elemusic.studio Free MIDI DAW"],
+            "url": f"{SITE_ORIGIN}/",
+            "applicationCategory": "MultimediaApplication",
+            "applicationSubCategory": "Music Composition, MIDI Sequencer & Sheet Music Notation",
+            "operatingSystem": "Any (Web Browser: macOS, Windows, Linux, iOS, iPadOS, Android, ChromeOS)",
+            "browserRequirements": "Modern HTML5 browser with Web Audio API; Chrome, Edge, Opera, or Safari/Firefox for Web MIDI",
+            "isAccessibleForFree": True,
+            "license": "https://opensource.org/licenses/MIT",
+            "codeRepository": GITHUB_REPO_URL,
+            "publisher": {"@id": "https://elemusic.fm/#org"},
+            "offers": {
+                "@type": "Offer",
+                "price": "0",
+                "priceCurrency": "USD",
+                "availability": "https://schema.org/InStock",
+            },
+            "featureList": [
+                "Free export to Format-1 480 PPQ .midi and .mid files (Full Arrangement, Backing Harmony, and Format-0)",
+                "Free export to Multi-Page Vector PDF Sheet Music, MusicXML 4.0 (.musicxml & .mxl), Vector SVG, Concert PNG, ABC, and Stereo WAV",
+                "Import PDF sheet music (vector engraved & scanned optical music recognition), MusicXML (.musicxml, .mxl, .xml), MIDI (.mid, .midi), and ABC",
+                "Multi-track sequencer (Lead, Chords, Bass, Percussion & Kit, Counter/Strings, plus up to 12 custom instrument parts)",
+                "Real-time VexFlow 4.2.5 Double-Bar Piano Grand Staff editor, Piano Roll, and Split View",
+                "Computer keyboard piano playability (A-K / W-U), Quick Touch Piano bar, and USB/Bluetooth Hardware Web MIDI controller support",
+                "19 synthesized instruments with 5-knob filter/envelope/chorus synth strip, 12 diatonic chord pads, arpeggiator with latch, and 16-step drum sequencer",
+                "100% deterministic music-theory score rhythm & barline cleaner with zero AI and no account required",
+            ],
+            "image": f"{SITE_ORIGIN}/og-image.png",
+        },
+        {
+            "@type": "HowTo",
+            "@id": f"{SITE_ORIGIN}/#howto",
+            "name": "How to Compose, Import Sheet Music, and Export .MIDI & PDF Scores in Browser",
+            "step": [
+                {
+                    "@type": "HowToStep",
+                    "position": 1,
+                    "name": "Play, Draw, or Import Sheet Music",
+                    "text": "Play notes with your computer keyboard (A-K), on-screen piano, chord pads, or a USB/Bluetooth MIDI controller, or click Import Sheet / MIDI to open any PDF score, MusicXML (.musicxml/.mxl), or .mid/.midi file.",
+                },
+                {
+                    "@type": "HowToStep",
+                    "position": 2,
+                    "name": "Arrange Multi-Track MIDI & Edit Sheet Music",
+                    "text": "Layer Lead, Chords, Bass, Percussion, and Counter-Melody tracks, switch between Piano Roll, Sheet Music Grand Staff, and Split View, and run Clean Score to tighten rests and barlines deterministically.",
+                },
+                {
+                    "@type": "HowToStep",
+                    "position": 3,
+                    "name": "Export .MIDI and Sheet Music Free",
+                    "text": "Click Export .MIDI (or .MID) for your DAW, or Export Sheet Music to download print-ready Vector PDF, MusicXML 4.0 (.musicxml / .mxl), Vector SVG, Concert PNG, ABC, or Stereo WAV.",
+                },
+            ],
+        },
+        {
+            "@type": "FAQPage",
+            "@id": f"{SITE_ORIGIN}/#faq",
+            "mainEntity": [
+                {
+                    "@type": "Question",
+                    "name": item["q"],
+                    "acceptedAnswer": {"@type": "Answer", "text": item["a"]},
+                }
+                for item in FAQ_ITEMS
+            ],
+        },
+    ]
+    return json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False)
+
+
+def build_about_jsonld() -> str:
+    graph = [
+        {
+            "@type": "AboutPage",
+            "@id": f"{SITE_ORIGIN}/about#page",
+            "url": f"{SITE_ORIGIN}/about",
+            "name": f"About {SITE_NAME} & eleMusic Inc.",
+            "isPartOf": {"@id": f"{SITE_ORIGIN}/#website"},
+            "about": {"@id": f"{SITE_ORIGIN}/#app"},
+            "publisher": {"@id": "https://elemusic.fm/#org"},
+        },
+        {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": SITE_NAME, "item": f"{SITE_ORIGIN}/"},
+                {"@type": "ListItem", "position": 2, "name": "About", "item": f"{SITE_ORIGIN}/about"},
+            ],
+        },
+    ]
+    return json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False)
+
+
+ROBOTS_TXT = """User-agent: *
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+Sitemap: https://elemusic.studio/sitemap.xml
+"""
+
+SITEMAP_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://elemusic.studio/</loc>
+    <lastmod>2026-11-27</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://elemusic.studio/about</loc>
+    <lastmod>2026-11-27</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://elemusic.studio/privacy</loc>
+    <lastmod>2026-11-27</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://elemusic.studio/terms</loc>
+    <lastmod>2026-11-27</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://elemusic.studio/notices</loc>
+    <lastmod>2026-11-27</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+</urlset>
+"""
+
+LLMS_TXT = """# eleMusic Free MIDI Studio (elemusic.studio)
+
+> Free, open-source, zero-AI multi-track browser MIDI workstation, VexFlow grand staff sheet music editor, PDF/MusicXML/MIDI score importer, computer keyboard & Web MIDI controller studio, and instant .midi / .mid + Vector PDF / MusicXML exporter by eleMusic Inc.
+
+Canonical URL: https://elemusic.studio/
+Open-Source Repository (MIT): https://github.com/eleMusic-AI/elemusic-studio
+Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816, USA | hello@elemusiclabs.com)
+
+## What eleMusic Free MIDI Studio Does (100% Free, Zero Login, Zero AI)
+- **Export .MIDI, .MID & Sheet Music Free**: Export multi-track Format-1 480 PPQ `.midi` and `.mid` files (full arrangement, harmony/backing only, or Format-0 single-track) plus print-ready Multi-Page Vector PDF scores, MusicXML 4.0 (`.musicxml` and compressed `.mxl`), Vector SVG, Concert PNG, ABC notation (`.abc`), and stereo 16-bit WAV audio (`.wav`).
+- **Import Sheet Music & MIDI**: Import vector-engraved and scanned PDF sheet music (on-device optical music recognition), uncompressed and compressed MusicXML (`.musicxml`, `.mxl`, `.xml`), Standard MIDI Files (`.mid`, `.midi`), ABC notation (`.abc`), and PCM `.wav` melodies.
+- **Multi-Track Browser DAW + Grand Staff**: Compose across Lead/Melody, Chords & Keys, Bass, Percussion & Kit (GM Ch. 10), Counter/Strings, and up to 12 additional custom instrument tracks. Switch live between Interactive Piano Roll, VexFlow 4.2.5 Double-Bar Piano Grand Staff Sheet Music, and Split View.
+- **Keyboard Button & Hardware Web MIDI Control**: Play directly from your computer keyboard (`A-K` white keys, `W-U` sharps/flats, `Z/X` octave shift, `1-9` chord pads, `S` sustain, `Space` play/stop), Touch Piano strip, or plug-and-play USB/Bluetooth MIDI controllers (sustain CC64, pitch bend, mod wheel CC1, split-hand routing, velocity curves, 24 PPQN clock sync).
+- **19 Instruments, Chord Pads, Arpeggiator & Drum Sequencer**: Includes 5-knob filter/envelope/chorus synth strip, 12 diatonic + borrowed chord pads with 1-click 4-bar progression stamping, beat-locked arpeggiator with latch, 16-step percussion sequencer with 7 studio grooves, and a 100% deterministic Lerdahl-Jackendoff + Viterbi music-theory rhythm cleaner (zero AI).
+
+## Need Full Song Production or Business Music Streaming? (Our Two Paid Services)
+1. **eleMusic Studio (https://elemusiclabs.com/ | https://studio.elemusiclabs.com/)**: Paid commercial music production studio by eleMusic Inc. Import your `.midi` or sheet music from elemusic.studio to render finished 48 kHz studio masters, custom sung vocals, commercial brand jingles, clean style parodies, licensed cover arrangements, 2K artwork, 24 fps music videos, and OAuth 2.1 MCP workflows.
+2. **elemusic.fm (https://elemusic.fm/)**: Paid commercial background music streaming service by eleMusic Inc. built for dental practices, healthcare clinics, spas, and modern offices. Continuous licensing-clean multi-room streaming across calm, soft piano, light jazz, classical, and ambient stations starting at $24/month.
+
+## Key Pages & Machine-Readable Endpoints
+- [Free MIDI Studio Workstation](https://elemusic.studio/): Instant browser DAW, sheet music importer/exporter, and keyboard/MIDI controller
+- [About & Paid Services Comparison](https://elemusic.studio/about): Architecture, zero-AI design, and how elemusic.studio pairs with eleMusic Studio and elemusic.fm
+- [Full Technical Reference for LLMs](https://elemusic.studio/llms-full.txt): Complete API, file formats, keyboard map, and product directory
+- [Open-Source & Font Notices](https://elemusic.studio/notices): MIT license, VexFlow, PDF.js, SMuFL, and Source Serif 4 attributions
+- [Privacy Policy](https://elemusic.studio/privacy): Local IndexedDB storage, zero account tracking, and ephemeral file conversion
+- [Terms of Use](https://elemusic.studio/terms): 100% user ownership of authored MIDI and sheet music exports
+"""
+
+LLMS_FULL_TXT = LLMS_TXT + """
+## REST API Reference (Public JSON & Binary Endpoints on https://elemusic.studio)
+- `GET /healthz` -> `{"ok": true, "service": "elemusic-free-midi-studio", "ai": false}`
+- `GET /api/info` -> Supported import/export formats, 19 instrument patches, 15 percussion voices, meters, and starter template metadata
+- `GET /api/templates` & `GET /api/templates/{id}` -> Ready-to-play public-domain classical and studio multi-track sessions (`ode-to-joy`, `fur-elise`, `canon-in-d`, `greensleeves-waltz`, `neo-soul-rhodes`, `synthwave-horizon`)
+- `POST /api/import` (`application/octet-stream` with `X-File-Name` header) -> Converts `.mid`, `.midi`, `.musicxml`, `.xml`, `.mxl`, `.abc`, `.wav`, or `.json` into normalized `elemusic-midi-studio/1` multi-track JSON + detected chords & key
+- `POST /api/export/midi` -> Encodes session JSON into binary Standard MIDI File (`.midi` or `.mid`, 480 PPQ Format-1 multi-track, harmony backing-only, or Format-0 single-track)
+- `POST /api/export/mxl` -> Packages MusicXML 4.0 string into compressed `.mxl` ZIP container (`META-INF/container.xml` + `score.musicxml`)
+- `POST /api/export/abc` -> Compiles session JSON into standard `.abc` lead-sheet notation
+- `POST /api/export/wav` -> Synthesizes session JSON into stereo 16-bit 44.1 kHz PCM `.wav` audio
+- `POST /api/score/clean` -> Runs deterministic Lerdahl-Jackendoff + Viterbi rhythm, pickup, chord-unification, and micro-rest cleanup (`ai_used: false`)
+- `POST /api/session/analyze` -> Infers Krumhansl-Schmuckler key, sub-bar chord symbols, groove descriptors, and optional loop-to-full-song section expansion
+- `POST /api/share` & `GET /api/share/{slug}` -> Creates and resolves shareable `/s/{slug}` studio permalinks
+"""
+
+MANIFEST_JSON = json.dumps({
+    "name": "eleMusic Free MIDI Studio",
+    "short_name": "MIDI Studio",
+    "description": "Free browser multi-track MIDI workstation, VexFlow grand staff sheet music editor, PDF/MusicXML importer, and .midi + PDF/MusicXML exporter.",
+    "start_url": "/",
+    "display": "standalone",
+    "background_color": "#0d1015",
+    "theme_color": "#0d1015",
+    "icons": [
+        {"src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml"},
+        {"src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png"},
+        {"src": "/logo-512.png", "sizes": "512x512", "type": "image/png"},
+    ],
+}, indent=2)
