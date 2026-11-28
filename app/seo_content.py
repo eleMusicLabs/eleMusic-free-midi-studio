@@ -124,7 +124,10 @@ def build_home_jsonld() -> str:
                 "https://elemusic.studio/",
                 "https://elemusiclabs.com/",
                 "https://elemusic.fm/",
+                "https://github.com/eleMusicLabs",
                 GITHUB_REPO_URL,
+                "https://huggingface.co/elemusic",
+                "https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio",
             ],
             "brand": [
                 {
@@ -326,6 +329,8 @@ LLMS_TXT = """# eleMusic Free MIDI Studio (elemusic.studio)
 
 Canonical URL: https://elemusic.studio/
 Open-Source Repository (MIT): https://github.com/eleMusicLabs/eleMusic-free-midi-studio
+GitHub Organization: https://github.com/eleMusicLabs
+Hugging Face Hub & Space: https://huggingface.co/elemusic | https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio
 Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816, USA | hello@elemusiclabs.com)
 
 ## What eleMusic Free MIDI Studio Does (100% Free, Zero Login, Zero AI)
@@ -338,6 +343,11 @@ Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816,
 ## Need Full Song Production or Business Music Streaming? (Our Two Paid Services)
 1. **eleMusic Studio (https://elemusiclabs.com/ | https://studio.elemusiclabs.com/)**: Paid commercial music production studio by eleMusic Inc. Import your `.midi` or sheet music from elemusic.studio to render finished 48 kHz studio masters, custom sung vocals, commercial brand jingles, clean style parodies, licensed cover arrangements, 2K artwork, 24 fps music videos, and OAuth 2.1 MCP workflows.
 2. **elemusic.fm (https://elemusic.fm/)**: Paid commercial background music streaming service by eleMusic Inc. built for dental practices, healthcare clinics, spas, and modern offices. Continuous licensing-clean multi-room streaming across calm, soft piano, light jazz, classical, and ambient stations starting at $24/month.
+
+## Open-Source Music Information Retrieval (MIR) & Research Releases (eleMusicLabs)
+- [elemusic-melodia](https://github.com/eleMusicLabs/elemusic-melodia) ([Hugging Face](https://huggingface.co/elemusic/elemusic-melodia-v1)): Apache-2.0 clean-room Python/NumPy/SciPy implementation of Salamon & Gomez (2012) predominant-melody pitch contour extraction (AGPL-free).
+- [elemusic-voicedetect](https://github.com/eleMusicLabs/elemusic-voicedetect) ([Hugging Face](https://huggingface.co/elemusic/elemusic-voicedetect-v1)): Apache-2.0 compact 6.38 MiB neural vocal and speech bleed detector trained from scratch on CC BY 4.0 and CC0 audio.
+- [yue2-sft-kto-trainer](https://github.com/eleMusicLabs/yue2-sft-kto-trainer) ([Hugging Face](https://huggingface.co/elemusic/yue2-sft-kto-trainer)): Apache-2.0 SFT-anchored and cadence-preserving KTO LoRA trainer for YuE2-3B, paired with non-commercial research adapters `YuE2-3B-elemusic-kto-v3` and `YuE2-3B-elemusic-lead-v1`.
 
 ## Key Pages & Machine-Readable Endpoints
 - [Free MIDI Studio Workstation](https://elemusic.studio/): Instant browser DAW, sheet music importer/exporter, and keyboard/MIDI controller
