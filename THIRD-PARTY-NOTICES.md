@@ -1,6 +1,6 @@
 # Open-Source & Font Notices
 
-`eleMusic Free MIDI Studio` (`https://elemusic.studio`) is a free, open-source, zero-AI browser MIDI workstation and sheet music editor built and maintained by **eleMusic Inc.** (`2108 N St #4693, Sacramento, CA 95816, USA`), the company behind [eleMusic Studio](https://elemusiclabs.com/) and [elemusic.fm](https://elemusic.fm/).
+`eleMusic Free MIDI Studio` (`https://elemusic.studio`) is a free, open-source, zero-AI browser MIDI workstation and sheet music editor built and maintained by **eleMusic Inc.** (`2108 N St #4693, Sacramento, CA 95816, USA`).
 
 ## 1. Browser Music Engraving, PDF OMR & Web Audio
 

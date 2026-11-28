@@ -82,6 +82,6 @@ Companion open-source audio and Music Information Retrieval (MIR) packages on [G
 
 ## About & License
 
-Built and maintained by **eleMusic Labs** ([elemusic.studio](https://elemusic.studio) · [studio.elemusiclabs.com](https://studio.elemusiclabs.com) · [elemusic.fm](https://elemusic.fm)).
+Built and maintained by **[eleMusic Labs](https://github.com/eleMusicLabs)** ([elemusic.studio](https://elemusic.studio) · [Hugging Face](https://huggingface.co/elemusic)).
 
 Released under the [MIT License](LICENSE) by **eleMusic Inc.** (`2108 N St #4693, Sacramento, CA 95816, USA`). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for VexFlow, PDF.js, SMuFL, and Source Serif 4 attributions.
