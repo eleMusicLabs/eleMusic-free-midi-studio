@@ -23,6 +23,17 @@
     }
   };
 
+  function resolveApiBase() {
+    var m = typeof document !== "undefined" && document.querySelector
+      ? document.querySelector('meta[name="elemusic-api-origin"]')
+      : null;
+    return m ? String(m.getAttribute("content") || "").replace(/\/+$/, "") : "";
+  }
+
+  function apiUrl(path) {
+    return resolveApiBase() + path;
+  }
+
   function prefRead(key, fallback) {
     try {
       var v = window.localStorage && window.localStorage.getItem(key);
@@ -5363,7 +5374,7 @@
       if (!ctrl || !window.EleSheetLive) { return; }
       var model = ctrl.buildCurrentScoreModel();
       var xmlStr = window.EleSheetLive.exportMusicXmlString(model);
-      fetch("/api/export/mxl", {
+      fetch(apiUrl("/api/export/mxl"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ musicxml: xmlStr, title: sess.title })
@@ -5381,7 +5392,7 @@
     }
 
     if (fmt === "abc") {
-      fetch("/api/export/abc", {
+      fetch(apiUrl("/api/export/abc"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ session: sess })
@@ -5399,7 +5410,7 @@
     }
 
     if (fmt === "fmt0_mid") {
-      fetch("/api/export/midi", {
+      fetch(apiUrl("/api/export/midi"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ session: sess, format: 0, extension: ".mid" })
@@ -5679,7 +5690,7 @@
     showStatusBanner("Importing " + name + "...", {});
     try {
       var rawBuf = await file.arrayBuffer();
-      var resp = await fetch("/api/import", {
+      var resp = await fetch(apiUrl("/api/import"), {
         method: "POST",
         headers: {
           "Content-Type": "application/octet-stream",
@@ -5758,7 +5769,7 @@
       if (b) { b.disabled = true; b.textContent = "Cleaning..."; }
     });
 
-    fetch("/api/score/clean", {
+    fetch(apiUrl("/api/score/clean"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -5857,7 +5868,16 @@
 
   function loadTemplateById(tplId, opts) {
     var options = opts || {};
-    return fetch("/api/templates/" + encodeURIComponent(tplId))
+    var primaryUrl = resolveApiBase()
+      ? ("static/templates/" + encodeURIComponent(tplId) + ".json")
+      : apiUrl("/api/templates/" + encodeURIComponent(tplId));
+    return fetch(primaryUrl)
+      .then(function (r) {
+        if (!r.ok && resolveApiBase()) {
+          return fetch(apiUrl("/api/templates/" + encodeURIComponent(tplId)));
+        }
+        return r;
+      })
       .then(function (r) { return r.json(); })
       .then(function (data) {
         if (!data || !data.ok || !data.session) { throw new Error("Template not found."); }
@@ -5914,17 +5934,18 @@
       return;
     }
     var sess = serializeWebMidiSession();
-    fetch("/api/share", {
+    fetch(apiUrl("/api/share"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ session: sess })
     }).then(function (r) { return r.json(); }).then(function (data) {
       if (!data || !data.ok) { throw new Error((data && data.message) || "Share failed."); }
-      var fullUrl = window.location.origin + data.path;
+      var remoteBase = resolveApiBase();
+      var fullUrl = (remoteBase || window.location.origin) + data.path;
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(fullUrl).catch(function () {});
       }
-      if (window.history && window.history.replaceState) {
+      if (!remoteBase && window.history && window.history.replaceState) {
         window.history.replaceState(null, "", data.path);
       }
       showStatusBanner("Share link copied to clipboard: " + fullUrl, { autoHideMs: 10000 });
@@ -6848,7 +6869,7 @@
     var sharedSlug = (mainEl && mainEl.getAttribute("data-shared-slug")) || "";
     openLocalDraftDb().then(function (savedSnap) {
       if (sharedSlug) {
-        fetch("/api/share/" + encodeURIComponent(sharedSlug))
+        fetch(apiUrl("/api/share/" + encodeURIComponent(sharedSlug)))
           .then(function (r) { return r.json(); })
           .then(function (data) {
             if (data && data.ok && data.session) {

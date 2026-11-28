@@ -93,10 +93,20 @@ def client_ip(request: Request) -> str:
     return (request.client.host if request.client else "unknown")[:64]
 
 
+def _is_trusted_hf_space_host(hostname: str) -> bool:
+    h = (hostname or "").lower()
+    return (h.endswith(".hf.space") or h.endswith(".static.hf.space")) and (
+        h.startswith("elemusic-") or h.startswith("elemusiclabs-")
+    )
+
+
 class SecurityMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
         host = _extract_host(request.headers.get("x-forwarded-host") or request.headers.get("host") or "")
         proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip().lower()
+        origin = request.headers.get("origin", "").strip()
+        origin_host = (urlsplit(origin).hostname or "").lower() if origin and origin != "null" else ""
+        trusted_hf_cors = request.url.path.startswith("/api/") and _is_trusted_hf_space_host(origin_host)
 
         # Canonicalize www.elemusic.studio -> https://elemusic.studio
         if host == "www.elemusic.studio":
@@ -105,21 +115,27 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                 target += f"?{request.url.query}"
             return RedirectResponse(url=target, status_code=301)
 
+        if request.method == "OPTIONS" and trusted_hf_cors:
+            preflight = Response(status_code=204)
+            preflight.headers["Access-Control-Allow-Origin"] = f"https://{origin_host}"
+            preflight.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+            preflight.headers["Access-Control-Allow-Headers"] = "Content-Type, X-File-Name"
+            preflight.headers["Access-Control-Max-Age"] = "86400"
+            preflight.headers["Vary"] = "Origin"
+            return preflight
+
         if request.method == "POST" and request.url.path.startswith("/api/"):
             if not api_limiter.allow(client_ip(request)):
                 return JSONResponse(
                     {"ok": False, "error": "rate_limited", "message": "Too many requests. Please wait a moment and try again."},
                     status_code=429,
                 )
-            origin = request.headers.get("origin", "").strip()
             if origin and origin != "null":
-                parsed_origin = urlsplit(origin)
-                origin_host = (parsed_origin.hostname or "").lower()
                 canon_host = (urlsplit(canonical_origin()).hostname or "elemusic.studio").lower()
                 allowed_hosts = {host, canon_host}
                 if host in ("localhost", "127.0.0.1", "::1", "testserver"):
                     allowed_hosts.update({"localhost", "127.0.0.1", "::1", "testserver"})
-                if origin_host and host and origin_host not in allowed_hosts:
+                if origin_host and host and origin_host not in allowed_hosts and not trusted_hf_cors:
                     return JSONResponse(
                         {"ok": False, "error": "origin_refused", "message": "Cross-origin POST requests are not allowed."},
                         status_code=403,
@@ -127,6 +143,9 @@ class SecurityMiddleware(BaseHTTPMiddleware):
 
         is_hf_space = host.endswith(".hf.space") or bool(os.environ.get("SPACE_ID"))
         response = await call_next(request)
+        if trusted_hf_cors:
+            response.headers["Access-Control-Allow-Origin"] = f"https://{origin_host}"
+            response.headers["Vary"] = "Origin"
         if is_hf_space:
             response.headers.setdefault("Content-Security-Policy", CSP_HF_SPACE_POLICY)
             response.headers.setdefault("X-Robots-Tag", "noindex")
