@@ -11,7 +11,7 @@ from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse, RedirectResponse
 
-CSP_POLICY = "; ".join([
+CSP_BASE_DIRECTIVES = [
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self'",
@@ -23,7 +23,12 @@ CSP_POLICY = "; ".join([
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+]
+
+CSP_POLICY = "; ".join([*CSP_BASE_DIRECTIVES, "frame-ancestors 'none'"])
+CSP_HF_SPACE_POLICY = "; ".join([
+    *CSP_BASE_DIRECTIVES,
+    "frame-ancestors 'self' https://huggingface.co https://*.hf.space",
 ])
 
 PERMISSIONS_POLICY = "camera=(), geolocation=(), payment=(), usb=(), microphone=(self), midi=(self)"
@@ -120,10 +125,15 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                         status_code=403,
                     )
 
+        is_hf_space = host.endswith(".hf.space") or bool(os.environ.get("SPACE_ID"))
         response = await call_next(request)
-        response.headers.setdefault("Content-Security-Policy", CSP_POLICY)
+        if is_hf_space:
+            response.headers.setdefault("Content-Security-Policy", CSP_HF_SPACE_POLICY)
+            response.headers.setdefault("X-Robots-Tag", "noindex")
+        else:
+            response.headers.setdefault("Content-Security-Policy", CSP_POLICY)
+            response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         response.headers.setdefault("Permissions-Policy", PERMISSIONS_POLICY)
         if proto == "https" or host.endswith("elemusic.studio"):

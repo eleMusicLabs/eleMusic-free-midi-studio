@@ -346,6 +346,14 @@ def test_edge_cases_multipart_musicxml_corrupt_inputs_and_backing_guards() -> No
         p_html = client.get(slug_path, headers={"Host": "elemusic.studio", "X-Forwarded-Proto": "https"}).text
         assert f"https://elemusic.studio{slug_path}#page" in p_html
 
+    # 6. Hugging Face Space iframe embed & SEO canonical protection
+    hf_resp = client.get("/", headers={"Host": "elemusic-elemusic-free-midi-studio.hf.space", "X-Forwarded-Proto": "https"})
+    assert hf_resp.status_code == 200
+    assert hf_resp.headers.get("X-Robots-Tag") == "noindex"
+    assert "X-Frame-Options" not in hf_resp.headers
+    assert "https://huggingface.co" in hf_resp.headers.get("Content-Security-Policy", "")
+    assert 'rel="canonical" href="https://elemusic.studio/"' in hf_resp.text
+
 
 def test_codebase_hygiene_zero_ai_zero_inline_styles_zero_em_dash() -> None:
     ai_re = re.compile(r"\b(openai|anthropic|gemini|claude|gpt-4|yue2|sheetsage_model|whisper|basic_pitch|mert|torch|tensorflow|onnxruntime)\b", re.I)
