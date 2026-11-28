@@ -173,6 +173,63 @@ def test_studio_desktop_and_mobile_e2e(live_server_url: str, tmp_path: Path) -> 
         page.click("#ms-clean-score-btn")
         page.wait_for_function("() => !document.getElementById('ms-clean-score-btn').disabled")
 
+        # 5b. Deep-dive regressions:
+        # - Spacebar while a toolbar button is focused toggles Play/Stop instead of re-clicking the focused button
+        page.focus("#ms-metro-btn")
+        page.keyboard.press("Space")
+        page.wait_for_timeout(120)
+        assert page.locator("#ms-metro-btn").text_content() == "Metronome: Off"
+        assert not page.locator("#web-midi-stop").is_disabled()
+        # BPM input remains editable during active playback
+        assert not page.locator("#web-midi-bpm").is_disabled()
+        page.keyboard.press("Space")
+        page.wait_for_timeout(80)
+
+        # - Bars dropdown shrinks empty bars cleanly (8 -> 4)
+        page.click("#ms-new-blank-btn")
+        page.select_option("#ms-bars-select", "4")
+        assert "Bars: 4" in (page.locator("#ms-conditioning-preview").text_content() or "")
+
+        # - Harmony .MIDI warns cleanly without downloading empty file when only Lead has notes
+        # (Freeplay is still Off from step 3, so typing 'a' step-writes onto Lead)
+        assert "Freeplay: Off" in (page.locator("#ms-freeplay-btn").text_content() or "")
+        page.keyboard.down("a")
+        page.wait_for_timeout(50)
+        page.keyboard.up("a")
+        page.wait_for_function("() => document.getElementById('web-midi-notes').textContent.includes('Notes: 1')")
+        page.click("#ms-export-backing-btn")
+        assert "before exporting Harmony .MIDI" in (page.locator("#ms-status-banner-text").text_content() or "")
+
+        # - Latch toggle releases held chord bass voice cleanly when turned off
+        page.click("#ms-freeplay-btn")  # Switch to Freeplay: On
+        assert "Freeplay: On" in (page.locator("#ms-freeplay-btn").text_content() or "")
+        page.click('[data-ms-deck="chords"]')
+        page.click("#ms-arp-latch")
+        assert "Latch: On" in (page.locator("#ms-arp-latch").text_content() or "")
+        page.keyboard.down("1")
+        page.wait_for_timeout(60)
+        page.keyboard.up("1")
+        assert not page.locator("#web-midi-stop").is_disabled()
+        page.click("#ms-arp-latch")
+        page.wait_for_timeout(60)
+        assert page.locator("#web-midi-stop").is_disabled()
+        page.click('[data-ms-deck="keys"]')
+
+        # - 16-step sequencer click preserves live/imported drum hits (fromStepGrid separation)
+        page.click('[data-ms-deck="perc"]')
+        page.click("#ms-freeplay-btn")  # Freeplay: Off -> live pad hit writes to perc
+        page.locator("#ms-drum-pads .ms-drum-pad").first.click()
+        live_perc_before = int((page.locator('[data-track-id="perc"] .ms-track-cnt').text_content() or "0"))
+        assert live_perc_before >= 1
+        page.locator("#ms-step-grid .ms-step-cell").first.click()
+        perc_with_grid = int((page.locator('[data-track-id="perc"] .ms-track-cnt').text_content() or "0"))
+        assert perc_with_grid > live_perc_before
+        page.click("#ms-perc-clear-grid")
+        perc_after_clear_grid = int((page.locator('[data-track-id="perc"] .ms-track-cnt').text_content() or "0"))
+        assert perc_after_clear_grid == live_perc_before
+        page.click("#ms-freeplay-btn")  # Back to Freeplay: On
+        page.click('[data-ms-deck="keys"]')
+
         # 6. Reload Ode to Joy and verify real browser downloads (.MIDI, .MID, Vector PDF, MusicXML)
         page.click("#ms-load-template-btn")
         page.wait_for_function(

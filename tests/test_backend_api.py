@@ -242,6 +242,110 @@ def test_score_clean_analyze_and_share_permalink() -> None:
     assert sh_html.status_code == 200
     assert f'data-shared-slug="{slug}"' in sh_html.text
 
+    missing_share = client.get("/s/nonexistent-slug-99999")
+    assert missing_share.status_code == 404
+    assert "noindex" in missing_share.headers.get("X-Robots-Tag", "")
+
+
+def test_edge_cases_multipart_musicxml_corrupt_inputs_and_backing_guards() -> None:
+    # 1. Multi-part MusicXML with work-title, composer, and lyrics (regression for PATCH_DISPLAY_NAMES + lyric dict leak)
+    multi_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <work><work-title>Chamber Trio</work-title></work>
+  <identification><creator type="composer">Clara Schumann</creator></identification>
+  <part-list>
+    <score-part id="P1"><part-name>Violin</part-name></score-part>
+    <score-part id="P2"><part-name>Cello</part-name></score-part>
+    <score-part id="P3"><part-name>Flute</part-name></score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>4</divisions><key><fifths>-1</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+      <note><pitch><step>F</step><octave>4</octave></pitch><duration>4</duration><lyric number="1"><text>Sing</text></lyric></note>
+      <note><pitch><step>A</step><octave>4</octave></pitch><duration>4</duration><lyric number="1"><text>clear</text></lyric></note>
+    </measure>
+  </part>
+  <part id="P2">
+    <measure number="1">
+      <attributes><divisions>4</divisions></attributes>
+      <note><pitch><step>F</step><octave>2</octave></pitch><duration>8</duration></note>
+    </measure>
+  </part>
+  <part id="P3">
+    <measure number="1">
+      <attributes><divisions>4</divisions></attributes>
+      <note><pitch><step>C</step><octave>5</octave></pitch><duration>8</duration></note>
+    </measure>
+  </part>
+</score-partwise>"""
+    r_xml = client.post("/api/import", content=multi_xml.encode("utf-8"), headers={"X-File-Name": "trio.musicxml"})
+    assert r_xml.status_code == 200
+    sess = r_xml.json()["session"]
+    assert sess["title"] == "Chamber Trio"
+    assert sess["composer"] == "Clara Schumann"
+    assert "Sing clear" in sess["vocal_meta"]["lyrics"]
+    assert "{" not in sess["vocal_meta"]["lyrics"]
+    assert sess["stats"]["total_notes"] == 4
+
+    # 2. Malformed / truncated WAV, MXL, and ABC /0 division return clean 400 (never 500)
+    bad_wav = client.post("/api/import", content=b"RIFF\x10\x00\x00\x00WAVEfmt ", headers={"X-File-Name": "trunc.wav"})
+    assert bad_wav.status_code == 400
+    bad_mxl = client.post("/api/import", content=b"PK\x03\x04corrupted", headers={"X-File-Name": "corrupt.mxl"})
+    assert bad_mxl.status_code == 400
+    zero_div_abc = b'X:1\nT:Test Tune\nC:Anon\nQ: "Allegro" 1/4=132\nM:4/4\nL:1/8\nK:F\nF/0 A2 B2 =B2 |\n'
+    abc_res = client.post("/api/import", content=zero_div_abc, headers={"X-File-Name": "edge.abc"})
+    assert abc_res.status_code == 200
+    abc_sess = abc_res.json()["session"]
+    assert abc_sess["title"] == "Test Tune"
+    assert abc_sess["composer"] == "Anon"
+    assert abc_sess["bpm"] == 132
+
+    # 3. Pentatonic key preservation + ABC accidentals against key signature
+    pent_exp = client.post(
+        "/api/export/abc",
+        json={
+            "session": {
+                "title": "Pent Test",
+                "key": "pent",
+                "bpm": 110,
+                "meter": "4/4",
+                "bars": 2,
+                "tracks": {"lead": {"notes": [{"midi": 60, "onset_q": 0, "dur_q": 1.0}]}},
+            }
+        },
+    )
+    assert pent_exp.status_code == 200
+    assert b"K:C\n" in pent_exp.content
+
+    f_nat_exp = client.post(
+        "/api/export/abc",
+        json={
+            "session": {
+                "title": "G Major Natural F",
+                "key": "G",
+                "bpm": 110,
+                "meter": "4/4",
+                "bars": 1,
+                "tracks": {"lead": {"notes": [{"midi": 65, "onset_q": 0, "dur_q": 1.0}]}},
+            }
+        },
+    )
+    assert f_nat_exp.status_code == 200
+    assert b"=F" in f_nat_exp.content or b"=f" in f_nat_exp.content
+
+    # 4. Harmony .MIDI backing_only: 400 when lead-only with no chords, 200 when chord_overrides exist
+    lead_only = {"title": "Solo", "bpm": 120, "meter": "4/4", "bars": 2, "tracks": {"lead": {"notes": [{"midi": 60, "onset_q": 0, "dur_q": 1}]}}}
+    assert client.post("/api/export/midi", json={"session": lead_only, "backing_only": True}).status_code == 400
+    with_chords = dict(lead_only, chord_overrides=[{"bar": 0, "symbol": "Am7"}, {"bar": 1, "symbol": "Fmaj7"}])
+    backing_ok = client.post("/api/export/midi", json={"session": with_chords, "backing_only": True})
+    assert backing_ok.status_code == 200
+    assert len(backing_ok.content) > 80
+
+    # 5. Legal pages have per-page WebPage JSON-LD matching their own URL
+    for slug_path in ["/privacy", "/terms", "/notices"]:
+        p_html = client.get(slug_path, headers={"Host": "elemusic.studio", "X-Forwarded-Proto": "https"}).text
+        assert f"https://elemusic.studio{slug_path}#page" in p_html
+
 
 def test_codebase_hygiene_zero_ai_zero_inline_styles_zero_em_dash() -> None:
     ai_re = re.compile(r"\b(openai|anthropic|gemini|claude|gpt-4|yue2|sheetsage_model|whisper|basic_pitch|mert|torch|tensorflow|onnxruntime)\b", re.I)
@@ -250,11 +354,11 @@ def test_codebase_hygiene_zero_ai_zero_inline_styles_zero_em_dash() -> None:
     for p in ROOT_DIR.rglob("*"):
         if not p.is_file() or "tests" in p.parts or "__pycache__" in p.parts or ".git" in p.parts:
             continue
-        if p.suffix not in {".py", ".html", ".css", ".js", ".md", ".yaml", ".txt"}:
+        if p.suffix not in {".py", ".html", ".css", ".js", ".mjs", ".md", ".yaml", ".txt"}:
             continue
         txt = p.read_text(encoding="utf-8", errors="ignore")
         assert not secret_re.search(txt), f"Potential secret found in {p}"
-        if p.name not in {"vexflow.js", "sheetmusic.js", "THIRD-PARTY-NOTICES.md"}:
+        if p.name not in {"vexflow.js", "THIRD-PARTY-NOTICES.md"}:
             assert "\u2014" not in txt, f"Em-dash found in {p}"
         if p.suffix == ".html" or p.name == "free-studio.js":
             assert not re.search(r"style\s*=\s*[\"\x27]", txt), f"Inline style attribute found in {p}"

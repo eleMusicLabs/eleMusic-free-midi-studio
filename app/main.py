@@ -14,6 +14,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 
 from . import __version__
 from . import audio_dsp as ADSP
@@ -37,7 +38,7 @@ app = FastAPI(
     title="eleMusic Free MIDI Studio",
     description="Free, open-source, zero-AI browser multi-track MIDI workstation & sheet music editor by eleMusic Inc.",
     version=__version__,
-    docs_url="/api/docs",
+    docs_url=None,
     redoc_url=None,
 )
 app.add_middleware(security.SecurityMiddleware)
@@ -108,13 +109,21 @@ async def home_page(request: Request) -> Response:
 @app.api_route("/s/{share_slug}", methods=["GET", "HEAD"], response_class=HTMLResponse)
 async def shared_studio_page(share_slug: str, request: Request) -> Response:
     clean_slug = re.sub(r"[^0-9a-f]", "", share_slug.lower())[:24]
-    ctx = _page_context(request, path="/", shared_slug=clean_slug)
+    found_session = await run_in_threadpool(SHARES.load_shared_session, clean_slug) if clean_slug else None
+    status_code = 200 if found_session is not None else 404
+    ctx = _page_context(request, path=f"/s/{clean_slug}" if found_session else "/", shared_slug=clean_slug if found_session else "")
     ctx["jsonld"] = SEO.build_home_jsonld()
-    ctx["page_title"] = "Shared Arrangement | eleMusic Free MIDI Studio"
+    ctx["page_title"] = (
+        f"{found_session['title']} | Shared Arrangement | eleMusic Free MIDI Studio"
+        if found_session
+        else "Shared Arrangement Not Found | eleMusic Free MIDI Studio"
+    )
     ctx["page_description"] = (
         "Open, play, edit, and export this shared multi-track arrangement as .midi, .mid, Vector PDF sheet music, or MusicXML in eleMusic Free MIDI Studio."
     )
-    return templates.TemplateResponse(request, "index.html", ctx)
+    resp = templates.TemplateResponse(request, "index.html", ctx, status_code=status_code)
+    resp.headers["X-Robots-Tag"] = "noindex"
+    return resp
 
 
 @app.api_route("/about", methods=["GET", "HEAD"], response_class=HTMLResponse)
@@ -132,7 +141,7 @@ async def about_page(request: Request) -> Response:
 @app.api_route("/privacy", methods=["GET", "HEAD"], response_class=HTMLResponse)
 async def privacy_page(request: Request) -> Response:
     ctx = _page_context(request, path="/privacy")
-    ctx["jsonld"] = SEO.build_about_jsonld()
+    ctx["jsonld"] = SEO.build_page_jsonld(path="/privacy", name="Privacy Policy | eleMusic Free MIDI Studio", breadcrumb_label="Privacy Policy")
     ctx["page_title"] = "Privacy Policy | eleMusic Free MIDI Studio"
     ctx["page_description"] = "Privacy Policy for eleMusic Free MIDI Studio (elemusic.studio), operated by eleMusic Inc."
     return templates.TemplateResponse(request, "privacy.html", ctx)
@@ -141,7 +150,7 @@ async def privacy_page(request: Request) -> Response:
 @app.api_route("/terms", methods=["GET", "HEAD"], response_class=HTMLResponse)
 async def terms_page(request: Request) -> Response:
     ctx = _page_context(request, path="/terms")
-    ctx["jsonld"] = SEO.build_about_jsonld()
+    ctx["jsonld"] = SEO.build_page_jsonld(path="/terms", name="Terms of Use | eleMusic Free MIDI Studio", breadcrumb_label="Terms of Use")
     ctx["page_title"] = "Terms of Use | eleMusic Free MIDI Studio"
     ctx["page_description"] = "Terms of Use for eleMusic Free MIDI Studio (elemusic.studio), operated by eleMusic Inc."
     return templates.TemplateResponse(request, "terms.html", ctx)
@@ -150,7 +159,7 @@ async def terms_page(request: Request) -> Response:
 @app.api_route("/notices", methods=["GET", "HEAD"], response_class=HTMLResponse)
 async def notices_page(request: Request) -> Response:
     ctx = _page_context(request, path="/notices")
-    ctx["jsonld"] = SEO.build_about_jsonld()
+    ctx["jsonld"] = SEO.build_page_jsonld(path="/notices", name="Open-Source & Font Notices | eleMusic Free MIDI Studio", breadcrumb_label="Notices")
     ctx["page_title"] = "Open-Source & Font Notices | eleMusic Free MIDI Studio"
     ctx["page_description"] = "Open-source software and music font attributions for eleMusic Free MIDI Studio."
     return templates.TemplateResponse(request, "notices.html", ctx)
@@ -259,7 +268,7 @@ async def api_import_file(request: Request) -> JSONResponse:
     stem = Path(base_name).stem[:80] or "Imported Score"
     ext = Path(base_name).suffix.lower()
 
-    try:
+    def _do_import() -> dict:
         if raw[:4] == b"MThd" or ext in (".mid", ".midi"):
             session = ME.import_midi_to_session(raw, fallback_title=stem)
             summary = {
@@ -281,7 +290,7 @@ async def api_import_file(request: Request) -> JSONResponse:
             session, summary = ME.sheet_abc_to_midi_studio_session(abc_text, fallback_title=parsed_abc.get("title") or stem)
         elif ext == ".wav" or (raw[:4] == b"RIFF" and raw[8:12] == b"WAVE"):
             session, summary = ADSP.import_wav_bytes_to_session(raw, fallback_title=stem)
-        elif ext in (".json", ".elemusic-midi", ".elemusic-score"):
+        else:
             doc = json.loads(raw.decode("utf-8"))
             if isinstance(doc, dict) and isinstance(doc.get("session"), dict):
                 doc = doc["session"]
@@ -295,27 +304,37 @@ async def api_import_file(request: Request) -> JSONResponse:
                 "bars": session["bars"],
                 "total_notes": session["stats"]["total_notes"],
             }
-        elif raw.lstrip().startswith(b"%PDF-"):
-            return JSONResponse({
-                "ok": False,
-                "error": "use_browser_pdf_reader",
-                "message": "PDF sheet music (engraved and scanned) is transcribed directly in your browser. Use the Import Sheet / MIDI button.",
-            }, status_code=400)
-        else:
-            return JSONResponse({
-                "ok": False,
-                "error": "unsupported_format",
-                "message": "Choose a PDF (.pdf), MusicXML (.musicxml / .mxl / .xml), MIDI (.mid / .midi), ABC (.abc), WAV (.wav), or Studio JSON file.",
-            }, status_code=415)
-
         chords_ev, _ = ME.extract_session_harmony(session)
-        return JSONResponse({
+        return {
             "ok": True,
             "session": session,
             "summary": summary,
             "detected_chords": [{"onset_q": float(w), "symbol": sym} for w, sym in chords_ev],
-        })
-    except (ME.MidiStudioError, ValueError) as exc:
+        }
+
+    if raw.lstrip().startswith(b"%PDF-"):
+        return JSONResponse({
+            "ok": False,
+            "error": "use_browser_pdf_reader",
+            "message": "PDF sheet music (engraved and scanned) is transcribed directly in your browser. Use the Import Sheet / MIDI button.",
+        }, status_code=400)
+    is_supported = (
+        raw[:4] in (b"MThd", b"PK\x03\x04")
+        or (raw[:4] == b"RIFF" and raw[8:12] == b"WAVE")
+        or raw.lstrip()[:5] in (b"<?xml", b"<scor")
+        or ext in (".mid", ".midi", ".mxl", ".musicxml", ".xml", ".abc", ".wav", ".json", ".elemusic-midi", ".elemusic-score")
+    )
+    if not is_supported:
+        return JSONResponse({
+            "ok": False,
+            "error": "unsupported_format",
+            "message": "Choose a PDF (.pdf), MusicXML (.musicxml / .mxl / .xml), MIDI (.mid / .midi), ABC (.abc), WAV (.wav), or Studio JSON file.",
+        }, status_code=415)
+
+    try:
+        payload = await run_in_threadpool(_do_import)
+        return JSONResponse(payload)
+    except (ME.MidiStudioError, ValueError, TypeError, OverflowError, LookupError, EOFError) as exc:
         return JSONResponse({"ok": False, "error": "import_failed", "message": str(exc)}, status_code=400)
 
 
@@ -325,21 +344,23 @@ async def api_export_midi(request: Request) -> Response:
         doc = await _read_bounded_json(request)
         raw_sess = doc.get("session") if isinstance(doc.get("session"), dict) else doc
         backing_only = bool(doc.get("backing_only", False))
-        fmt_type = int(doc.get("format", 1))
+        fmt_type = ME._safe_int(doc.get("format"), 1)
         ext_choice = ".midi" if str(doc.get("extension") or ".midi").strip().lower() == ".midi" else ".mid"
         expand_loop = bool(doc.get("expand_loop", False))
 
-        session = ME.normalize_session(raw_sess)
-        if expand_loop:
-            session = ME.expand_short_loop_session(session)
-        if session["stats"]["total_notes"] <= 0 and not session.get("chord_overrides"):
-            return JSONResponse({"ok": False, "error": "empty_session", "message": "Play, draw, or import notes before exporting MIDI."}, status_code=400)
+        def _do_export_midi() -> tuple[bytes, dict]:
+            session = ME.normalize_session(raw_sess)
+            if expand_loop:
+                session = ME.expand_short_loop_session(session)
+            if session["stats"]["total_notes"] <= 0 and not session.get("chord_overrides"):
+                raise ME.MidiStudioError("Play, draw, or import notes before exporting MIDI.")
+            if backing_only:
+                session = ME.ensure_backing_tracks_populated(session)
+            if fmt_type == 0:
+                return ME.export_session_to_format0_midi_bytes(session, backing_only=backing_only), session
+            return ME.export_session_to_midi_bytes(session, route_a_safe=False, backing_only=backing_only), session
 
-        if fmt_type == 0:
-            midi_bytes = ME.export_session_to_format0_midi_bytes(session, backing_only=backing_only)
-        else:
-            midi_bytes = ME.export_session_to_midi_bytes(session, route_a_safe=False, backing_only=backing_only)
-
+        midi_bytes, session = await run_in_threadpool(_do_export_midi)
         slug = _safe_slug(session["title"])
         suffix = ".backing" if backing_only else (".fmt0" if fmt_type == 0 else "")
         filename = f"{slug}-{session['bpm']}bpm{suffix}{ext_choice}"
@@ -351,7 +372,7 @@ async def api_export_midi(request: Request) -> Response:
                 "Cache-Control": "no-store",
             },
         )
-    except (ME.MidiStudioError, ValueError) as exc:
+    except (ME.MidiStudioError, ValueError, TypeError, OverflowError) as exc:
         return JSONResponse({"ok": False, "error": "export_failed", "message": str(exc)}, status_code=400)
 
 
@@ -364,7 +385,7 @@ async def api_export_mxl(request: Request) -> Response:
             return JSONResponse({"ok": False, "error": "invalid_musicxml", "message": "Valid partwise MusicXML text is required."}, status_code=400)
         title = str(doc.get("title") or "midi-studio")
         slug = _safe_slug(title)
-        mxl_bytes = ME.pack_musicxml_to_mxl_bytes(xml_text, inner_filename=f"{slug}.musicxml")
+        mxl_bytes = await run_in_threadpool(ME.pack_musicxml_to_mxl_bytes, xml_text, inner_filename=f"{slug}.musicxml")
         return Response(
             content=mxl_bytes,
             media_type="application/vnd.recordare.musicxml",
@@ -373,7 +394,7 @@ async def api_export_mxl(request: Request) -> Response:
                 "Cache-Control": "no-store",
             },
         )
-    except (ME.MidiStudioError, ValueError) as exc:
+    except (ME.MidiStudioError, ValueError, TypeError) as exc:
         return JSONResponse({"ok": False, "error": "export_failed", "message": str(exc)}, status_code=400)
 
 
@@ -382,9 +403,12 @@ async def api_export_abc(request: Request) -> Response:
     try:
         doc = await _read_bounded_json(request)
         raw_sess = doc.get("session") if isinstance(doc.get("session"), dict) else doc
-        session = ME.normalize_session(raw_sess)
-        abc_text = ME.export_session_to_abc(session)
-        slug = _safe_slug(session["title"])
+
+        def _do_abc() -> tuple[str, str]:
+            session = ME.normalize_session(raw_sess)
+            return ME.export_session_to_abc(session), _safe_slug(session["title"])
+
+        abc_text, slug = await run_in_threadpool(_do_abc)
         return Response(
             content=abc_text.encode("utf-8"),
             media_type="text/vnd.abc; charset=utf-8",
@@ -393,7 +417,7 @@ async def api_export_abc(request: Request) -> Response:
                 "Cache-Control": "no-store",
             },
         )
-    except (ME.MidiStudioError, ValueError) as exc:
+    except (ME.MidiStudioError, ValueError, TypeError, OverflowError) as exc:
         return JSONResponse({"ok": False, "error": "export_failed", "message": str(exc)}, status_code=400)
 
 
@@ -403,10 +427,14 @@ async def api_export_wav(request: Request) -> Response:
         doc = await _read_bounded_json(request)
         raw_sess = doc.get("session") if isinstance(doc.get("session"), dict) else doc
         backing_only = bool(doc.get("backing_only", False))
-        session = ME.normalize_session(raw_sess)
-        if session["stats"]["total_notes"] <= 0:
-            return JSONResponse({"ok": False, "error": "empty_session", "message": "Play or draw notes before exporting WAV audio."}, status_code=400)
-        wav_bytes = ME.synthesize_session_wav_bytes(session, backing_only=backing_only)
+
+        def _do_wav() -> tuple[bytes, dict]:
+            session = ME.normalize_session(raw_sess)
+            if session["stats"]["total_notes"] <= 0 and not (backing_only and session.get("chord_overrides")):
+                raise ME.MidiStudioError("Play or draw notes before exporting WAV audio.")
+            return ME.synthesize_session_wav_bytes(session, backing_only=backing_only), session
+
+        wav_bytes, session = await run_in_threadpool(_do_wav)
         slug = _safe_slug(session["title"])
         suffix = "-backing" if backing_only else ""
         return Response(
@@ -417,7 +445,7 @@ async def api_export_wav(request: Request) -> Response:
                 "Cache-Control": "no-store",
             },
         )
-    except (ME.MidiStudioError, ValueError) as exc:
+    except (ME.MidiStudioError, ValueError, TypeError, OverflowError) as exc:
         return JSONResponse({"ok": False, "error": "export_failed", "message": str(exc)}, status_code=400)
 
 
@@ -429,17 +457,19 @@ async def api_score_clean(request: Request) -> JSONResponse:
         tracks = doc.get("tracks")
         if not isinstance(tracks, list):
             return JSONResponse({"ok": False, "error": "invalid_tracks", "message": "Tracks array is required."}, status_code=400)
-        res = SC.clean_score_symbolic(
-            tracks=tracks,
-            bpm=int(doc.get("bpm") or 120),
-            meter=str(doc.get("meter") or "4/4"),
-            bars=int(doc.get("bars") or 8),
-            key=str(doc.get("key") or "auto"),
-            mode=str(doc.get("mode") or "auto"),
-            title=str(doc.get("title") or "Studio Arrangement"),
+        res = await run_in_threadpool(
+            lambda: SC.clean_score_symbolic(
+                tracks=tracks,
+                bpm=max(36, min(260, ME._safe_int(doc.get("bpm"), 120))),
+                meter=str(doc.get("meter") or "4/4"),
+                bars=max(1, min(512, ME._safe_int(doc.get("bars"), 8))),
+                key=str(doc.get("key") or "auto"),
+                mode=str(doc.get("mode") or "auto"),
+                title=str(doc.get("title") or "Studio Arrangement"),
+            )
         )
         return JSONResponse(res)
-    except (ME.MidiStudioError, ValueError) as exc:
+    except (ME.MidiStudioError, ValueError, TypeError, OverflowError) as exc:
         return JSONResponse({"ok": False, "error": "clean_failed", "message": str(exc)}, status_code=400)
 
 
@@ -449,21 +479,25 @@ async def api_session_analyze(request: Request) -> JSONResponse:
         doc = await _read_bounded_json(request)
         raw_sess = doc.get("session") if isinstance(doc.get("session"), dict) else doc
         expand = bool(doc.get("expand_loop", False))
-        session = ME.normalize_session(raw_sess)
-        if expand:
-            session = ME.expand_short_loop_session(session)
-        chords_ev, ext_colors = ME.extract_session_harmony(session)
-        analysis = ME.analyze_arrangement(session)
-        return JSONResponse({
-            "ok": True,
-            "session": session,
-            "key": session["key"],
-            "key_full": ME.key_to_score_language(session["key"]),
-            "detected_chords": [{"onset_q": float(w), "symbol": sym} for w, sym in chords_ev],
-            "extension_colors": ext_colors,
-            "analysis": analysis,
-        })
-    except (ME.MidiStudioError, ValueError) as exc:
+
+        def _do_analyze() -> dict:
+            session = ME.normalize_session(raw_sess)
+            if expand:
+                session = ME.expand_short_loop_session(session)
+            chords_ev, ext_colors = ME.extract_session_harmony(session)
+            analysis = ME.analyze_arrangement(session)
+            return {
+                "ok": True,
+                "session": session,
+                "key": session["key"],
+                "key_full": "C pentatonic" if session["key"] == "pent" else ME.key_to_score_language(session["key"]),
+                "detected_chords": [{"onset_q": float(w), "symbol": sym} for w, sym in chords_ev],
+                "extension_colors": ext_colors,
+                "analysis": analysis,
+            }
+
+        return JSONResponse(await run_in_threadpool(_do_analyze))
+    except (ME.MidiStudioError, ValueError, TypeError, OverflowError) as exc:
         return JSONResponse({"ok": False, "error": "analyze_failed", "message": str(exc)}, status_code=400)
 
 
@@ -472,7 +506,7 @@ async def api_create_share(request: Request) -> JSONResponse:
     try:
         doc = await _read_bounded_json(request)
         raw_sess = doc.get("session") if isinstance(doc.get("session"), dict) else doc
-        saved = SHARES.save_shared_session(raw_sess)
+        saved = await run_in_threadpool(SHARES.save_shared_session, raw_sess)
         slug = saved["slug"]
         return JSONResponse({
             "ok": True,
@@ -480,16 +514,16 @@ async def api_create_share(request: Request) -> JSONResponse:
             "path": f"/s/{slug}",
             "url": f"{security.canonical_origin()}/s/{slug}",
         })
-    except (ME.MidiStudioError, ValueError) as exc:
+    except (ME.MidiStudioError, ValueError, TypeError, OverflowError) as exc:
         return JSONResponse({"ok": False, "error": "share_failed", "message": str(exc)}, status_code=400)
 
 
 @app.get("/api/share/{share_slug}")
 async def api_get_share(share_slug: str) -> JSONResponse:
-    session = SHARES.load_shared_session(share_slug)
+    session = await run_in_threadpool(SHARES.load_shared_session, share_slug)
     if session is None:
         return JSONResponse({"ok": False, "error": "not_found", "message": "Shared arrangement was not found or has expired."}, status_code=404)
-    chords_ev, _ = ME.extract_session_harmony(session)
+    chords_ev, _ = await run_in_threadpool(ME.extract_session_harmony, session)
     return JSONResponse({
         "ok": True,
         "slug": share_slug,

@@ -1,6 +1,7 @@
 """Lightweight SQLite-backed shareable composition store for eleMusic Free MIDI Studio."""
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -15,6 +16,7 @@ MAX_SHARE_BYTES = 512 * 1024
 MAX_ROWS = 5000
 TTL_SECONDS = 90 * 86400
 _LOCK = threading.Lock()
+_INITIALIZED_DBS: set[str] = set()
 
 
 def _db_path() -> Path:
@@ -28,17 +30,22 @@ def _db_path() -> Path:
 
 
 def _connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(str(_db_path()), timeout=5.0)
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS shared_sessions (
-            slug TEXT PRIMARY KEY,
-            title TEXT NOT NULL,
-            payload_json TEXT NOT NULL,
-            created_ts INTEGER NOT NULL
+    db_file = str(_db_path())
+    conn = sqlite3.connect(db_file, timeout=5.0)
+    if db_file not in _INITIALIZED_DBS:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS shared_sessions (
+                slug TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                created_ts INTEGER NOT NULL
+            )
+            """
         )
-        """
-    )
+        conn.commit()
+        _INITIALIZED_DBS.add(db_file)
     return conn
 
 
@@ -53,8 +60,8 @@ def save_shared_session(raw_session: dict) -> dict:
     now_ts = int(time.time())
     cutoff = now_ts - TTL_SECONDS
 
-    with _LOCK:
-        with _connect() as conn:
+    try:
+        with _LOCK, contextlib.closing(_connect()) as conn, conn:
             conn.execute("DELETE FROM shared_sessions WHERE created_ts < ?", (cutoff,))
             conn.execute(
                 """
@@ -74,6 +81,8 @@ def save_shared_session(raw_session: dict) -> dict:
                     """,
                     (cnt - MAX_ROWS,),
                 )
+    except sqlite3.Error as exc:
+        raise ME.MidiStudioError(f"Could not save share link right now: {exc}") from exc
     return {"slug": digest, "title": session["title"], "bars": session["bars"], "total_notes": session["stats"]["total_notes"]}
 
 
@@ -81,12 +90,15 @@ def load_shared_session(slug: str) -> dict | None:
     clean = str(slug or "").strip().lower()
     if not clean or len(clean) > 24 or not all(c in "0123456789abcdef" for c in clean):
         return None
-    with _LOCK:
-        with _connect() as conn:
+    cutoff = int(time.time()) - TTL_SECONDS
+    try:
+        with _LOCK, contextlib.closing(_connect()) as conn:
             row = conn.execute(
-                "SELECT payload_json, created_ts FROM shared_sessions WHERE slug = ?",
-                (clean,),
+                "SELECT payload_json, created_ts FROM shared_sessions WHERE slug = ? AND created_ts >= ?",
+                (clean, cutoff),
             ).fetchone()
+    except sqlite3.Error:
+        return None
     if not row:
         return None
     try:

@@ -647,6 +647,7 @@
 
   function getMsBars() {
     var minBars = getSelectedMsBars();
+    if (webMidi.userShrankBars) { return minBars; }
     var qpb = quartersPerBar(getMsMeter());
     var minTotalQ = minBars * qpb;
     var maxBars = minBars;
@@ -654,6 +655,7 @@
       var tr = webMidi.tracks[tid];
       if (!tr) { return; }
       (tr.notes || []).forEach(function (n) {
+        if (n.fromStepGrid) { return; }
         var onQ = n.onset_q !== undefined ? n.onset_q : (n.rawOnsetQ || 0);
         var duQ = n.dur_q !== undefined ? n.dur_q : (n.rawDurQ || 0.25);
         if (onQ >= minTotalQ - 0.02) {
@@ -746,6 +748,7 @@
     var snap = {
       title: (dom.byId("ms-title") && dom.byId("ms-title").value) || "Studio Arrangement",
       composer: (dom.byId("ms-composer") && dom.byId("ms-composer").value) || "",
+      tempoMarking: (dom.byId("ms-tempo-marking") && dom.byId("ms-tempo-marking").value) || "auto",
       lyrics: (dom.byId("ms-vocal-lyrics") && dom.byId("ms-vocal-lyrics").value) || "",
       bpm: getMsBpm(),
       meter: getMsMeter(),
@@ -776,11 +779,25 @@
   function restoreSnapshot(snap, skipDraftMark) {
     if (!snap) { return; }
     if (!skipDraftMark) { markMidiDraftChanged(); }
+    webMidi.userShrankBars = false;
     if (snap.title !== undefined && dom.byId("ms-title")) { dom.byId("ms-title").value = snap.title; }
     if (snap.composer !== undefined && dom.byId("ms-composer")) { dom.byId("ms-composer").value = snap.composer; }
+    if (snap.tempoMarking !== undefined && dom.byId("ms-tempo-marking")) {
+      dom.byId("ms-tempo-marking").value = snap.tempoMarking || "auto";
+      if (webSheetCtrl) { webSheetCtrl.setTempoPreset(snap.tempoMarking || "auto"); }
+    }
     if (snap.lyrics !== undefined && dom.byId("ms-vocal-lyrics")) { dom.byId("ms-vocal-lyrics").value = snap.lyrics; }
     if (snap.bpm && dom.byId("web-midi-bpm")) { dom.byId("web-midi-bpm").value = String(snap.bpm); }
-    if (snap.meter && dom.byId("ms-meter-only")) { dom.byId("ms-meter-only").value = snap.meter; }
+    if (snap.meter && dom.byId("ms-meter-only")) {
+      var mSel = dom.byId("ms-meter-only");
+      var hasMOpt = Array.prototype.some.call(mSel.children || [], function (o) { return o.value === snap.meter; });
+      if (!hasMOpt) {
+        var newOpt = dom.make("option", "", snap.meter);
+        newOpt.setAttribute("value", snap.meter);
+        mSel.appendChild(newOpt);
+      }
+      mSel.value = snap.meter;
+    }
     if (snap.key && dom.byId("web-midi-key")) { dom.byId("web-midi-key").value = snap.key; }
     if (snap.bars) { setMsBarsValue(snap.bars); }
     webMidi.tracks = makeEmptyTrackMap();
@@ -797,8 +814,11 @@
     webMidi.chordOverrides = JSON.parse(JSON.stringify(snap.chordOverrides || {}));
     webMidi.subBarChords = JSON.parse(JSON.stringify(snap.subBarChords || []));
     if (!webMidi.tracks[webMidi.armedTrack]) { webMidi.armedTrack = "lead"; }
-    syncWebSynthStripUI(getTrack(webMidi.armedTrack));
-    renderTrackRack();
+    if (webSheetCtrl && webSheetCtrl.state) {
+      webSheetCtrl.state.selectedRef = null;
+      webSheetCtrl.invalidate();
+    }
+    selectArmedTrack(webMidi.armedTrack, true);
     renderWebPianoKeys();
     renderChordPads();
     renderStepSequencerGrid();
@@ -910,18 +930,20 @@
       n.rawOnsetQ = rawOn;
       n.rawDurQ = rawDur;
       var qOn = rawOn;
-      var minDur = n.fromGrid ? 0.0625 : 0.08;
+      var minDur = n.fromStepGrid ? 0.0625 : 0.08;
       var qDur = Math.max(minDur, rawDur);
-      if (step > 0 && !n.fromGrid) {
+      if (step > 0 && !n.fromStepGrid) {
         var baseRawOn = Math.max(0, rawOn - strumOff);
         var snapped = Math.round(baseRawOn / step) * step;
         qOn = baseRawOn + (snapped - baseRawOn) * strength + strumOff;
-        var fullRawDur = rawDur + strumOff;
-        var snappedFullDur = Math.max(step * 0.5, Math.round(fullRawDur / step) * step);
-        var fullQuantDur = fullRawDur + (snappedFullDur - fullRawDur) * (strength * 0.75);
-        qDur = Math.max(0.08, fullQuantDur - strumOff);
+        if (!n.sheetExplicitDur) {
+          var fullRawDur = rawDur + strumOff;
+          var snappedFullDur = Math.max(step * 0.5, Math.round(fullRawDur / step) * step);
+          var fullQuantDur = fullRawDur + (snappedFullDur - fullRawDur) * (strength * 0.75);
+          qDur = Math.max(0.08, fullQuantDur - strumOff);
+        }
       }
-      if (swingPct > 50.5 && (step === 0.25 || step === 0.5) && !n.fromGrid) {
+      if (swingPct > 50.5 && (step === 0.25 || step === 0.5) && !n.fromStepGrid) {
         var baseQOn = Math.max(0, qOn - strumOff);
         var subIdx = Math.round(baseQOn / step);
         if (Math.abs(baseQOn - subIdx * step) < step * 0.24 && subIdx % 2 === 1) {
@@ -989,6 +1011,26 @@
     return tid === "perc" || p === "studio_perc" || p === "drum_kit";
   }
 
+  var percNoiseBuf = null;
+  function getPercNoiseBuffer(ctx) {
+    if (percNoiseBuf && percNoiseBuf.sampleRate === ctx.sampleRate) { return percNoiseBuf; }
+    try {
+      var sr = ctx.sampleRate || 44100;
+      var len = Math.floor(sr * 0.65);
+      var buf = ctx.createBuffer(1, len, sr);
+      var ch = buf.getChannelData(0);
+      var seed = 0x1234567;
+      for (var i = 0; i < len; i++) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        ch[i] = (seed / 2147483648.0) - 1.0;
+      }
+      percNoiseBuf = buf;
+      return buf;
+    } catch (_e) {
+      return null;
+    }
+  }
+
   function playPercussionVoice(midi, velocity, volScale, startAtSec) {
     var ctx = getAudioCtx();
     if (!ctx || !isFinite(midi)) { return null; }
@@ -1008,14 +1050,14 @@
         var kDur = isTimp ? 0.65 : 0.28;
         osc1.type = "sine";
         osc2.type = "triangle";
-        osc1.frequency.setValueAtTime(isTimp ? 132 : 148, now);
-        osc1.frequency.exponentialRampToValueAtTime(isTimp ? 64 : 44, now + (isTimp ? 0.28 : 0.11));
-        osc2.frequency.setValueAtTime(isTimp ? 198 : 92, now);
+        osc1.frequency.setValueAtTime(isTimp ? 132 : 154, now);
+        osc1.frequency.exponentialRampToValueAtTime(isTimp ? 64 : 46, now + (isTimp ? 0.28 : 0.10));
+        osc2.frequency.setValueAtTime(isTimp ? 198 : 96, now);
         osc2.frequency.exponentialRampToValueAtTime(42, now + 0.08);
         flt.type = "lowpass";
-        flt.frequency.setValueAtTime(isTimp ? 640 : 380, now);
+        flt.frequency.setValueAtTime(isTimp ? 640 : 420, now);
         master.gain.setValueAtTime(0.0001, now);
-        master.gain.linearRampToValueAtTime(Math.max(0.001, 0.75 * vel), now + 0.003);
+        master.gain.linearRampToValueAtTime(Math.max(0.001, 0.80 * vel), now + 0.003);
         master.gain.exponentialRampToValueAtTime(0.0001, now + kDur);
         osc1.connect(flt); osc2.connect(flt); flt.connect(master); master.connect(out);
         osc1.start(now); osc2.start(now);
@@ -1023,18 +1065,71 @@
         return { osc1: osc1, osc2: osc2, master: master, endAt: now + kDur + 0.05 };
       }
 
-      var isShaker = midi === 82 || midi === 69 || midi === 54 || midi === 42;
-      var isWood = midi === 75 || midi === 37 || midi === 63;
-      osc1.type = isWood ? "triangle" : "square";
-      osc2.type = isShaker ? "sawtooth" : "sine";
-      var fBase = midi === 75 ? 2150 : midi === 37 ? 940 : midi === 63 ? 310 : midi === 81 ? 3400 : isShaker ? 5200 : 240;
+      var nBuf = getPercNoiseBuffer(ctx);
+      var isSnareOrClap = midi === 38 || midi === 40 || midi === 39;
+      var isHatOrShaker = midi === 42 || midi === 44 || midi === 46 || midi === 49 || midi === 54 || midi === 69 || midi === 82;
+      if (nBuf && (isSnareOrClap || isHatOrShaker)) {
+        var nSrc = ctx.createBufferSource();
+        nSrc.buffer = nBuf;
+        var nFlt = ctx.createBiquadFilter();
+        var nGain = ctx.createGain();
+        var nDur = midi === 49 ? 0.55 : midi === 46 ? 0.30 : midi === 54 ? 0.16 : midi === 38 || midi === 40 ? 0.19 : midi === 39 ? 0.15 : midi === 69 ? 0.11 : 0.075;
+        if (isSnareOrClap) {
+          nFlt.type = "bandpass";
+          nFlt.frequency.setValueAtTime(midi === 39 ? 1350 : 2100, now);
+          nFlt.Q.setValueAtTime(midi === 39 ? 1.9 : 0.9, now);
+          nGain.gain.setValueAtTime(0.0001, now);
+          if (midi === 39) {
+            nGain.gain.linearRampToValueAtTime(0.50 * vel, now + 0.002);
+            nGain.gain.linearRampToValueAtTime(0.12 * vel, now + 0.011);
+            nGain.gain.linearRampToValueAtTime(0.55 * vel, now + 0.014);
+            nGain.gain.linearRampToValueAtTime(0.14 * vel, now + 0.024);
+            nGain.gain.linearRampToValueAtTime(0.62 * vel, now + 0.027);
+          } else {
+            nGain.gain.linearRampToValueAtTime(0.58 * vel, now + 0.002);
+          }
+          nGain.gain.exponentialRampToValueAtTime(0.0001, now + nDur);
+        } else {
+          nFlt.type = midi === 82 || midi === 69 ? "bandpass" : "highpass";
+          nFlt.frequency.setValueAtTime(midi === 82 ? 5800 : midi === 69 ? 4400 : midi === 54 ? 6600 : 7400, now);
+          nFlt.Q.setValueAtTime(midi === 82 || midi === 69 ? 1.8 : 0.8, now);
+          nGain.gain.setValueAtTime(0.0001, now);
+          nGain.gain.linearRampToValueAtTime((midi === 42 ? 0.42 : 0.48) * vel, now + (midi === 82 ? 0.008 : 0.002));
+          nGain.gain.exponentialRampToValueAtTime(0.0001, now + nDur);
+        }
+        nSrc.connect(nFlt); nFlt.connect(nGain); nGain.connect(out);
+        nSrc.start(now); nSrc.stop(now + nDur + 0.02);
+
+        if (midi === 38 || midi === 40 || midi === 54) {
+          osc1.type = "triangle"; osc2.type = "sine";
+          osc1.frequency.setValueAtTime(midi === 54 ? 3150 : 196, now);
+          osc1.frequency.exponentialRampToValueAtTime(midi === 54 ? 2800 : 128, now + 0.07);
+          osc2.frequency.setValueAtTime(midi === 54 ? 4720 : 330, now);
+          master.gain.setValueAtTime(0.0001, now);
+          master.gain.linearRampToValueAtTime((midi === 54 ? 0.16 : 0.36) * vel, now + 0.002);
+          master.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+          osc1.connect(master); osc2.connect(master); master.connect(out);
+          osc1.start(now); osc2.start(now);
+          osc1.stop(now + 0.10); osc2.stop(now + 0.10);
+        }
+        return { osc1: nSrc, osc2: nSrc, master: nGain, endAt: now + nDur + 0.03 };
+      }
+
+      var isWood = midi === 75 || midi === 37 || midi === 63 || midi === 64;
+      osc1.type = midi === 81 ? "sine" : (isWood ? "triangle" : "square");
+      osc2.type = "sine";
+      var fBase = midi === 75 ? 2350 : midi === 37 ? 1180 : midi === 63 ? 330 : midi === 64 ? 215 : midi === 81 ? 3520 : 240;
       osc1.frequency.setValueAtTime(fBase, now);
-      osc2.frequency.setValueAtTime(fBase * (isShaker ? 1.41 : 1.58), now);
-      flt.type = isShaker ? "highpass" : "bandpass";
-      flt.frequency.setValueAtTime(isShaker ? 4200 : fBase, now);
-      var dur = midi === 81 ? 0.45 : isShaker ? 0.09 : 0.16;
+      if (midi === 63 || midi === 64) {
+        osc1.frequency.exponentialRampToValueAtTime(fBase * 0.76, now + 0.14);
+      }
+      osc2.frequency.setValueAtTime(fBase * (midi === 81 ? 1.51 : 1.58), now);
+      flt.type = "bandpass";
+      flt.frequency.setValueAtTime(fBase * 1.15, now);
+      flt.Q.setValueAtTime(midi === 75 ? 4.5 : 1.6, now);
+      var dur = midi === 81 ? 0.45 : (midi === 63 || midi === 64) ? 0.22 : 0.11;
       master.gain.setValueAtTime(0.0001, now);
-      master.gain.linearRampToValueAtTime(Math.max(0.001, 0.45 * vel), now + 0.002);
+      master.gain.linearRampToValueAtTime(Math.max(0.001, 0.56 * vel), now + 0.002);
       master.gain.exponentialRampToValueAtTime(0.0001, now + dur);
       osc1.connect(flt); osc2.connect(flt); flt.connect(master); master.connect(out);
       osc1.start(now); osc2.start(now);
@@ -1120,31 +1215,40 @@
 
       osc1.frequency.setValueAtTime(freq * ratio1, now);
       osc2.frequency.setValueAtTime(freq * ratio2, now);
-      var syn = synthCfg || SYNTH_MACROS.default;
-      var synCut = isFinite(syn.cutoff) ? Number(syn.cutoff) : 92;
-      var synRes = isFinite(syn.reso) ? Number(syn.reso) : 8;
-      var synAtt = isFinite(syn.attack) ? Number(syn.attack) : 6;
-      var synRel = isFinite(syn.release) ? Number(syn.release) : 24;
-      var synDet = isFinite(syn.detune) ? Number(syn.detune) : 8;
-      var isCustomTone = syn.macro !== "default" || synCut < 90 || synRes > 10 || synAtt > 8 || synRel > 28 || synDet > 10;
+      var defSyn = makeDefaultSynth(patch);
+      var syn = synthCfg || defSyn;
+      var synCut = isFinite(syn.cutoff) ? Number(syn.cutoff) : defSyn.cutoff;
+      var synRes = isFinite(syn.reso) ? Number(syn.reso) : defSyn.reso;
+      var synAtt = isFinite(syn.attack) ? Number(syn.attack) : defSyn.attack;
+      var synRel = isFinite(syn.release) ? Number(syn.release) : defSyn.release;
+      var synDet = isFinite(syn.detune) ? Number(syn.detune) : defSyn.detune;
+      var isCustomTone = syn.macro !== defSyn.macro || Math.abs(synCut - defSyn.cutoff) >= 1 ||
+        Math.abs(synRes - defSyn.reso) >= 1 || Math.abs(synAtt - defSyn.attack) >= 1 ||
+        Math.abs(synRel - defSyn.release) >= 1 || Math.abs(synDet - defSyn.detune) >= 1;
       if (isCustomTone) {
-        var baseCut = 180 * Math.pow(13500 / 180, Math.max(0, Math.min(100, synCut)) / 100);
-        var effCut = Math.min(16000, baseCut + vel * (syn.macro === "plucky_arp" || syn.macro === "acid_reso" ? 2600 : 700));
-        var effQ = 0.7 + (Math.max(0, Math.min(100, synRes)) / 100) * 11.5;
-        if (filter.frequency.cancelScheduledValues) { filter.frequency.cancelScheduledValues(now); }
-        filter.frequency.setValueAtTime(Math.max(80, effCut), now);
-        if (syn.macro === "plucky_arp" || syn.macro === "acid_reso") {
-          filter.frequency.exponentialRampToValueAtTime(Math.max(160, baseCut * 0.42), now + 0.24);
+        if (Math.abs(synCut - defSyn.cutoff) >= 1 || syn.macro !== defSyn.macro) {
+          var baseCut = 180 * Math.pow(13500 / 180, Math.max(0, Math.min(100, synCut)) / 100);
+          var effCut = Math.min(16000, baseCut + vel * (syn.macro === "plucky_arp" || syn.macro === "acid_reso" ? 2600 : 700));
+          if (filter.frequency.cancelScheduledValues) { filter.frequency.cancelScheduledValues(now); }
+          filter.frequency.setValueAtTime(Math.max(80, effCut), now);
+          if (syn.macro === "plucky_arp" || syn.macro === "acid_reso") {
+            filter.frequency.exponentialRampToValueAtTime(Math.max(160, baseCut * 0.42), now + 0.24);
+          }
         }
-        filter.Q.setValueAtTime(effQ, now);
+        if (Math.abs(synRes - defSyn.reso) >= 1 || syn.macro !== defSyn.macro) {
+          filter.Q.setValueAtTime(0.7 + (Math.max(0, Math.min(100, synRes)) / 100) * 11.5, now);
+        }
         if (synDet > 0 && osc1.detune && osc2.detune) {
           var cents = (synDet / 100) * 28;
           osc1.detune.setValueAtTime(-cents * 0.5, now);
           osc2.detune.setValueAtTime(cents * 0.5, now);
         }
-        attSec = 0.002 + Math.pow(Math.max(0, Math.min(100, synAtt)) / 100, 2.0) * 0.58;
-        relSec = 0.04 + Math.pow(Math.max(0, Math.min(100, synRel)) / 100, 1.8) * 1.65;
-        peakMul = 0.52;
+        if (Math.abs(synAtt - defSyn.attack) >= 1 || syn.macro !== defSyn.macro) {
+          attSec = 0.002 + Math.pow(Math.max(0, Math.min(100, synAtt)) / 100, 2.0) * 0.58;
+        }
+        if (Math.abs(synRel - defSyn.release) >= 1 || syn.macro !== defSyn.macro) {
+          relSec = 0.04 + Math.pow(Math.max(0, Math.min(100, synRel)) / 100, 1.8) * 1.65;
+        }
       }
 
       var peakGain = Math.max(0.001, peakMul * vel);
@@ -1192,7 +1296,12 @@
 
   function playTrackVoice(tid, midi, velocity, startAtSec, durationSec) {
     var tr = getTrack(tid);
-    return playSynthVoice(midi, velocity, startAtSec, durationSec, tr ? tr.patch : "piano", tr ? tr.volume : 1.0, tr ? tr.synth : null, tid);
+    if (tr) {
+      var anySolo = allTrackIds().some(function (id) { return webMidi.tracks[id] && webMidi.tracks[id].solo; });
+      if (tr.mute || (anySolo && !tr.solo)) { return null; }
+    }
+    var volVal = tr && tr.volume !== undefined ? Number(tr.volume) : 1.0;
+    return playSynthVoice(midi, velocity, startAtSec, durationSec, tr ? tr.patch : "piano", volVal, tr ? tr.synth : null, tid);
   }
 
   function updateActiveWebSynthVoicesLive() {
@@ -1781,15 +1890,16 @@
       }
       notesEl.textContent = labelTxt ? (labelTxt + DOT + "Notes: " + count) : ("Notes: " + count);
     }
-    var hasNotes = count > 0 || Object.keys(webMidi.chordOverrides || {}).length > 0;
-    ["web-midi-play", "web-midi-clear", "ms-clear-track-btn"].forEach(function (id) {
-      if (dom.byId(id)) { dom.byId(id).disabled = !hasNotes; }
-    });
+    var hasAnyContent = count > 0 || Object.keys(webMidi.chordOverrides || {}).length > 0;
+    var armedCount = (getTrack(webMidi.armedTrack).notes || []).length;
+    if (dom.byId("web-midi-play")) { dom.byId("web-midi-play").disabled = count === 0; }
+    if (dom.byId("web-midi-clear")) { dom.byId("web-midi-clear").disabled = !hasAnyContent; }
+    if (dom.byId("ms-clear-track-btn")) {
+      var stepHasAny = webMidi.armedTrack === "perc" && hasActiveStepGridCells();
+      dom.byId("ms-clear-track-btn").disabled = armedCount === 0 && !stepHasAny;
+    }
     if (dom.byId("web-midi-undo")) { dom.byId("web-midi-undo").disabled = webMidi.undoStack.length === 0; }
     if (dom.byId("ms-redo-btn")) { dom.byId("ms-redo-btn").disabled = webMidi.redoStack.length === 0; }
-    if (dom.byId("web-midi-bpm")) {
-      dom.byId("web-midi-bpm").disabled = Boolean(webMidi.recording || webMidi.vocalRecording || webMidi.playingBack);
-    }
     if (dom.byId("web-midi-stop")) {
       var hasHeld = webMidi.activeRecNotes.size || webMidi.sustainedNotes.size || webMidi.activeVoices.size ||
         webMidi.physHeldSources.size || webMidi.latchedNotes.length || webMidi.freeArpPad;
@@ -1898,8 +2008,13 @@
           v.osc1.stop(tRel + rel + 0.02); v.osc2.stop(tRel + rel + 0.02);
           if (v.lfo) { v.lfo.stop(tRel + rel + 0.02); }
         } else {
-          if (v.master.gain.cancelScheduledValues) { v.master.gain.cancelScheduledValues(now); }
-          v.master.gain.setValueAtTime(Math.max(0.0001, v.master.gain.value || 0.1), now);
+          var curG = Math.max(0.0001, Number(v.master.gain.value) || Math.min(0.08, Number(v.peakGain) || 0.08));
+          if (v.master.gain.cancelAndHoldAtTime) {
+            v.master.gain.cancelAndHoldAtTime(now);
+          } else {
+            if (v.master.gain.cancelScheduledValues) { v.master.gain.cancelScheduledValues(now); }
+            v.master.gain.setValueAtTime(curG, now);
+          }
           v.master.gain.exponentialRampToValueAtTime(0.0001, now + rel);
           v.osc1.stop(now + rel + 0.02); v.osc2.stop(now + rel + 0.02);
           if (v.lfo) { v.lfo.stop(now + rel + 0.02); }
@@ -1946,13 +2061,14 @@
     var lockChoice = (dom.byId("ms-scale-lock") && dom.byId("ms-scale-lock").value) || "dots";
     if (lockChoice !== "snap") { return rawMidi; }
     var keyVal = (dom.byId("web-midi-key") && dom.byId("web-midi-key").value) || "auto";
-    var pcs = SCALE_PCS[keyVal === "auto" ? "C" : keyVal];
+    var effKey = keyVal === "auto" ? detectWebMidiKeyCode() : keyVal;
+    var pcs = SCALE_PCS[effKey] || SCALE_PCS.C;
     if (!pcs || !pcs.length) { return rawMidi; }
     var pc = ((rawMidi % 12) + 12) % 12;
     if (pcs.indexOf(pc) >= 0) { return rawMidi; }
     for (var d = 1; d <= 6; d++) {
       if (pcs.indexOf((pc - d + 12) % 12) >= 0) { return rawMidi - d; }
-      if (pcs.indexOf((pc + d) % 12) % 12 >= 0 && pcs.indexOf((pc + d) % 12) >= 0) { return rawMidi + d; }
+      if (pcs.indexOf((pc + d) % 12) >= 0) { return rawMidi + d; }
     }
     return rawMidi;
   }
@@ -1962,7 +2078,8 @@
     if (assist === "off") { return [snappedMidi]; }
     if (assist === "oct") { return [snappedMidi, Math.min(108, snappedMidi + 12)]; }
     var keyVal = (dom.byId("web-midi-key") && dom.byId("web-midi-key").value) || "auto";
-    var pcs = SCALE_PCS[keyVal === "auto" ? "C" : keyVal] || [0, 2, 4, 5, 7, 9, 11];
+    var effKey = keyVal === "auto" ? detectWebMidiKeyCode() : keyVal;
+    var pcs = SCALE_PCS[effKey === "pent" ? "C" : effKey] || SCALE_PCS.C;
     var ladder = [];
     for (var oct = 1; oct <= 8; oct++) {
       pcs.forEach(function (p) { ladder.push(oct * 12 + p); });
@@ -2344,12 +2461,46 @@
       }
     }
     if (!tr.synth) { tr.synth = makeDefaultSynth(tr.patch); }
-    if (dom.byId("ms-synth-macro")) { dom.byId("ms-synth-macro").value = tr.synth.macro || "default"; }
+    var macroSel = dom.byId("ms-synth-macro");
+    if (macroSel) {
+      var mVal = tr.synth.macro || "default";
+      if (mVal === "custom" && !Array.prototype.some.call(macroSel.children || [], function (o) { return o.value === "custom"; })) {
+        var cOpt = dom.make("option", "", "Custom Tone");
+        cOpt.setAttribute("value", "custom");
+        macroSel.appendChild(cOpt);
+      }
+      macroSel.value = mVal;
+    }
     if (dom.byId("ms-synth-cutoff")) { dom.byId("ms-synth-cutoff").value = String(tr.synth.cutoff); }
     if (dom.byId("ms-synth-reso")) { dom.byId("ms-synth-reso").value = String(tr.synth.reso); }
     if (dom.byId("ms-synth-attack")) { dom.byId("ms-synth-attack").value = String(tr.synth.attack); }
     if (dom.byId("ms-synth-release")) { dom.byId("ms-synth-release").value = String(tr.synth.release); }
     if (dom.byId("ms-synth-detune")) { dom.byId("ms-synth-detune").value = String(tr.synth.detune); }
+  }
+
+  function silenceMutedOrUnsoloedVoices() {
+    var anySolo = allTrackIds().some(function (id) { return webMidi.tracks[id] && webMidi.tracks[id].solo; });
+    function isSilenced(tid) {
+      var tr = webMidi.tracks[tid];
+      if (!tr) { return false; }
+      var vol = tr.volume !== undefined ? Number(tr.volume) : 1;
+      return Boolean(tr.mute || vol <= 0.001 || (anySolo && !tr.solo));
+    }
+    if (webMidi.playOscs && webMidi.playOscs.length) {
+      webMidi.playOscs = webMidi.playOscs.filter(function (v) {
+        if (v && v.trackId && isSilenced(v.trackId)) {
+          try { v.osc1.stop(); v.osc2.stop(); if (v.lfo) { v.lfo.stop(); } } catch (_e) {}
+          return false;
+        }
+        return true;
+      });
+    }
+    webMidi.activeVoices.forEach(function (v, vk) {
+      if (v && v.trackId && isSilenced(v.trackId)) {
+        try { v.osc1.stop(); v.osc2.stop(); if (v.lfo) { v.lfo.stop(); } } catch (_e2) {}
+        webMidi.activeVoices.delete(vk);
+      }
+    });
   }
 
   function selectArmedTrack(tid, fromDeck) {
@@ -2408,8 +2559,10 @@
       mBtn.addEventListener("click", function (ev) {
         ev.stopPropagation();
         tr.mute = !tr.mute;
+        silenceMutedOrUnsoloedVoices();
         markMidiDraftChanged();
         renderTrackRack();
+        updateConditioningPreview();
         drawWebPianoRoll();
       });
 
@@ -2420,8 +2573,10 @@
       sBtn.addEventListener("click", function (ev) {
         ev.stopPropagation();
         tr.solo = !tr.solo;
+        silenceMutedOrUnsoloedVoices();
         markMidiDraftChanged();
         renderTrackRack();
+        updateConditioningPreview();
         drawWebPianoRoll();
       });
 
@@ -2477,15 +2632,39 @@
     night_drive: [5, 3, 0, 7],
     borrowed_lift: [0, 4, 8, 0]
   };
+  var PROGRESSION_PRESETS_MINOR = {
+    pop_anthem: [0, 5, 2, 6],
+    cinema_lift: [0, 3, 5, 4],
+    neo_soul: [3, 6, 0, 5],
+    royal_road: [3, 6, 2, 5],
+    night_drive: [0, 5, 2, 6],
+    borrowed_lift: [0, 7, 8, 0]
+  };
 
   function applyWebChordInversion(notes, invCode) {
-    var out = notes.slice();
+    var out = notes.slice().sort(function (a, b) { return a - b; });
     if (out.length < 2 || invCode === "root") { return out; }
+    var isPowerOct = out.length === 3 && (out[2] - out[0]) === 12;
+    if (isPowerOct) {
+      if (invCode === "inv1") { return [out[1], out[0] + 12, out[1] + 12]; }
+      if (invCode === "inv2") { return [out[1] - 12, out[0], out[1]]; }
+      if (invCode === "drop2") { return [out[0] - 12, out[1], out[2]]; }
+      return out;
+    }
     if (invCode === "inv1") { out[0] += 12; return out.sort(function (a, b) { return a - b; }); }
     if (invCode === "inv2" && out.length >= 3) { out[0] += 12; out[1] += 12; return out.sort(function (a, b) { return a - b; }); }
     if (invCode === "drop2" && out.length >= 3) {
-      var sorted = out.slice().sort(function (a, b) { return a - b; });
-      sorted[sorted.length - 2] -= 12;
+      var sorted = out.slice();
+      if (sorted.length >= 5) {
+        sorted[1] += 12;
+      } else {
+        var dropCand = sorted[sorted.length - 2] - 12;
+        if (Math.abs(sorted[0] - dropCand) <= 1) {
+          sorted[1] += 12;
+        } else {
+          sorted[sorted.length - 2] = dropCand;
+        }
+      }
       return sorted.sort(function (a, b) { return a - b; });
     }
     return out;
@@ -2499,6 +2678,10 @@
     var rootPc = KEY_ROOT_PC[effKey] !== undefined ? KEY_ROOT_PC[effKey] : 0;
     var ext = (dom.byId("ms-chord-ext") && dom.byId("ms-chord-ext").value) || "7th";
     var inv = (dom.byId("ms-chord-inv") && dom.byId("ms-chord-inv").value) || "root";
+    var useFlats = currentWebPreferFlats() || ["F", "Bb", "Eb", "Ab", "Db", "Gb", "Cb", "Dm", "Gm", "Cm", "Fm", "Bbm", "Ebm", "Abm"].indexOf(effKey) >= 0;
+    var spellNames = useFlats
+      ? ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
+      : ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 
     var specs = isMinor
       ? [
@@ -2520,12 +2703,12 @@
 
     return specs.map(function (sp, idx) {
       var cPc = (rootPc + sp.off) % 12;
-      var rootName = NOTE_NAMES[cPc];
+      var rootName = spellNames[cPc];
       var iv = [0, 4, 7], suf = "";
       if (ext === "power") { iv = [0, 7, 12]; suf = "5"; }
       else if (sp.q === "m") {
         iv = ext === "9th" ? [0, 3, 7, 10, 14] : ext === "7th" ? [0, 3, 7, 10] : ext === "sus" ? [0, 5, 7] : [0, 3, 7];
-        suf = ext === "9th" ? "m9" : ext === "7th" ? "m7" : ext === "sus" ? "7sus4" : "m";
+        suf = ext === "9th" ? "m9" : ext === "7th" ? "m7" : ext === "sus" ? "sus4" : "m";
       } else if (sp.q === "dom") {
         iv = ext === "9th" ? [0, 4, 7, 10, 14] : ext === "7th" ? [0, 4, 7, 10] : ext === "sus" ? [0, 5, 7, 10] : [0, 4, 7];
         suf = ext === "9th" ? "9" : ext === "7th" ? "7" : ext === "sus" ? "7sus4" : "";
@@ -2541,7 +2724,7 @@
       return {
         roman: sp.rom, symbol: rootName + suf, bassMidi: 36 + cPc, midis: midis,
         borrowed: Boolean(sp.borrowed), hotkey: CHORD_PAD_HOTKEYS[idx] || "",
-        noteNames: midis.map(function (m) { return NOTE_NAMES[m % 12]; }).join(" ")
+        noteNames: midis.map(function (m) { return spellNames[((m % 12) + 12) % 12]; }).join(" ")
       };
     });
   }
@@ -2635,37 +2818,42 @@
         var dQ = Math.max(0.0625, stepQ * timing.gate);
         if (globalArp === "chord") {
           padObj.midis.forEach(function (m) {
-            webMidi.tracks.chords.notes.push({ midi: m, rawVel: 90, velocity: 90, rawOnsetQ: onQ, rawDurQ: dQ, onset_q: onQ, dur_q: dQ, fromGrid: true });
+            webMidi.tracks.chords.notes.push({ midi: m, rawVel: 90, velocity: 90, rawOnsetQ: onQ, rawDurQ: dQ, onset_q: onQ, dur_q: dQ });
           });
         } else {
           var item = seq[s % seq.length];
-          webMidi.tracks.chords.notes.push({ midi: item.midi, rawVel: 90, velocity: 90, rawOnsetQ: onQ, rawDurQ: dQ, onset_q: onQ, dur_q: dQ, fromGrid: true });
+          webMidi.tracks.chords.notes.push({ midi: item.midi, rawVel: 90, velocity: 90, rawOnsetQ: onQ, rawDurQ: dQ, onset_q: onQ, dur_q: dQ });
         }
       }
     } else if (feel === "comp") {
       [0, 1.5, 2.5, 3.0].filter(function (b) { return b < qpb; }).forEach(function (off, cIdx) {
         var dQC = cIdx === 1 ? 0.75 : 0.45;
         padObj.midis.forEach(function (m) {
-          webMidi.tracks.chords.notes.push({ midi: m, rawVel: 92, velocity: 92, rawOnsetQ: startQ + off, rawDurQ: dQC, onset_q: startQ + off, dur_q: dQC, fromGrid: true });
+          webMidi.tracks.chords.notes.push({ midi: m, rawVel: 92, velocity: 92, rawOnsetQ: startQ + off, rawDurQ: dQC, onset_q: startQ + off, dur_q: dQC });
         });
       });
     } else {
       padObj.midis.forEach(function (m, idx) {
         var strumQ = feel === "strum" ? idx * 0.05 : 0;
         var durB = Math.max(0.25, qpb - strumQ - 0.04);
-        webMidi.tracks.chords.notes.push({ midi: m, rawVel: 88, velocity: 88, rawOnsetQ: startQ + strumQ, rawDurQ: durB, onset_q: startQ + strumQ, dur_q: durB, fromGrid: true });
+        webMidi.tracks.chords.notes.push({ midi: m, rawVel: 88, velocity: 88, rawOnsetQ: startQ + strumQ, rawDurQ: durB, onset_q: startQ + strumQ, dur_q: durB, strumOffsetQ: strumQ });
       });
     }
+    webMidi.tracks.chords.notes.sort(function (a, c) { return a.onset_q - c.onset_q || bPitchCmp(a, c); });
 
     webMidi.tracks.bass.notes = (webMidi.tracks.bass.notes || []).filter(function (n) {
       return n.onset_q < startQ - 0.02 || n.onset_q >= endQ - 0.02;
     });
-    webMidi.tracks.bass.notes.push({ midi: padObj.bassMidi, rawVel: 96, velocity: 96, rawOnsetQ: startQ, rawDurQ: qpb * 0.48, onset_q: startQ, dur_q: qpb * 0.48, fromGrid: true });
+    webMidi.tracks.bass.notes.push({ midi: padObj.bassMidi, rawVel: 96, velocity: 96, rawOnsetQ: startQ, rawDurQ: qpb * 0.48, onset_q: startQ, dur_q: qpb * 0.48 });
     if (qpb >= 4) {
-      webMidi.tracks.bass.notes.push({ midi: padObj.bassMidi, rawVel: 90, velocity: 90, rawOnsetQ: startQ + qpb * 0.5, rawDurQ: qpb * 0.46, onset_q: startQ + qpb * 0.5, dur_q: qpb * 0.46, fromGrid: true });
+      webMidi.tracks.bass.notes.push({ midi: padObj.bassMidi, rawVel: 90, velocity: 90, rawOnsetQ: startQ + qpb * 0.5, rawDurQ: qpb * 0.46, onset_q: startQ + qpb * 0.5, dur_q: qpb * 0.46 });
     }
+    webMidi.tracks.bass.notes.sort(function (a, c) { return a.onset_q - c.onset_q; });
+    webMidi.subBarChords = (webMidi.subBarChords || []).filter(function (sc) { return sc.bar !== barIdx; });
     webMidi.chordOverrides[barIdx] = padObj.symbol;
   }
+
+  function bPitchCmp(a, c) { return (a.midi || 0) - (c.midi || 0); }
 
   function stampChordAtNextBar(padObj) {
     unlockAudioCtx();
@@ -2695,19 +2883,28 @@
   function stampWebProgressionPreset() {
     unlockAudioCtx();
     pushUndoSnapshot();
+    var scaleVal = (dom.byId("web-midi-key") && dom.byId("web-midi-key").value) || "auto";
+    var effKey = scaleVal === "auto" ? detectWebMidiKeyCode() : scaleVal;
+    var isMinor = effKey.length >= 2 && effKey.charAt(effKey.length - 1) === "m";
     var bank = buildDiatonicChordBank();
     var presetId = (dom.byId("ms-prog-preset") && dom.byId("ms-prog-preset").value) || "pop_anthem";
-    var idxs = PROGRESSION_PRESETS[presetId] || PROGRESSION_PRESETS.pop_anthem;
+    var mapTable = isMinor ? PROGRESSION_PRESETS_MINOR : PROGRESSION_PRESETS;
+    var idxs = mapTable[presetId] || mapTable.pop_anthem;
     var bars = getMsBars();
     var qpb = quartersPerBar(getMsMeter());
     var baseBar = Math.min(bars - 1, Math.max(0, Math.floor((webMidi.playheadQ || 0) / qpb)));
+    if (baseBar + idxs.length > bars) {
+      webMidi.userShrankBars = false;
+      setMsBarsValue(baseBar + idxs.length);
+      bars = getMsBars();
+    }
     var syms = [];
     idxs.forEach(function (padIdx, offset) {
       var p = bank[padIdx] || bank[0];
-      stampWebSingleChordBarAt(p, (baseBar + offset) % bars);
+      stampWebSingleChordBarAt(p, baseBar + offset);
       syms.push(p.symbol);
     });
-    setWebPlayheadQ(((baseBar + 4) % bars) * qpb, { skipDraw: true });
+    setWebPlayheadQ(((baseBar + idxs.length) % bars) * qpb, { skipDraw: true });
     var ctx = getAudioCtx();
     if (ctx && bank[idxs[0]]) {
       bank[idxs[0]].midis.forEach(function (m, i) { playTrackVoice("chords", m, 88, ctx.currentTime + i * 0.02, 0.40); });
@@ -2794,6 +2991,32 @@
     box.addEventListener("lostpointercapture", releasePtr);
   }
 
+  function updatePadScroll() {
+    var box = dom.byId("ms-chord-pads");
+    var prev = dom.byId("ms-pads-prev");
+    var next = dom.byId("ms-pads-next");
+    var pos = dom.byId("ms-pads-position");
+    if (!box) { return; }
+    var maxScroll = Math.max(0, (box.scrollWidth || 0) - (box.clientWidth || 0));
+    var canScroll = maxScroll > 4;
+    if (prev) { prev.hidden = !canScroll; prev.disabled = !canScroll || box.scrollLeft <= 2; }
+    if (next) { next.hidden = !canScroll; next.disabled = !canScroll || box.scrollLeft >= maxScroll - 2; }
+    if (pos) {
+      pos.hidden = !canScroll;
+      if (canScroll) { pos.value = String(Math.round((box.scrollLeft / maxScroll) * 100)); }
+    }
+  }
+
+  function refreshFreeArpPadIfActive() {
+    if (!webMidi.freeArpPad) { return; }
+    var idx = webMidi.freeArpPad.index;
+    var padObj = (webMidi.currentChordBank || [])[idx];
+    var card = document.querySelector('.ms-chord-pad[data-pad-idx="' + idx + '"]');
+    if (padObj) {
+      triggerChordPadDown(padObj, card, webMidi.freeArpPad.source, { padIdx: idx, refresh: true });
+    }
+  }
+
   function renderChordPads() {
     var box = dom.byId("ms-chord-pads");
     if (!box) { return; }
@@ -2831,16 +3054,24 @@
       box.appendChild(card);
     });
     bindWebChordPadsGlissando();
+    updatePadScroll();
   }
 
   /* ---- 16-Step Percussion Sequencer & 12 Velocity Drum Pads ---- */
+
+  function hasActiveStepGridCells() {
+    return STEP_GRID_ROWS.some(function (row) {
+      var cells = (webMidi.stepGrid && webMidi.stepGrid[row.id]) || [];
+      return cells.some(function (v) { return Number(v) > 0; });
+    });
+  }
 
   function syncStepGridToPercTrack() {
     var bars = getMsBars();
     var qpb = quartersPerBar(getMsMeter());
     var stepQ = qpb / 16.0;
     var swingPct = Number((dom.byId("ms-swing") && dom.byId("ms-swing").value) || 50);
-    var liveNotes = (webMidi.tracks.perc.notes || []).filter(function (n) { return !n.fromGrid; });
+    var liveNotes = (webMidi.tracks.perc.notes || []).filter(function (n) { return !n.fromStepGrid; });
     var gridNotes = [];
     for (var b = 0; b < bars; b++) {
       var barBaseQ = b * qpb;
@@ -2853,7 +3084,7 @@
           var swingOff = (s % 2 === 1 && swingPct > 50.5) ? ((swingPct - 50) / 50) * stepQ * 0.6 : 0;
           var onQ = Number((barBaseQ + s * stepQ + swingOff).toFixed(4));
           var dQ = Number((stepQ * 0.85).toFixed(4));
-          gridNotes.push({ midi: row.midi, rawVel: vel, velocity: vel, rawOnsetQ: onQ, rawDurQ: dQ, onset_q: onQ, dur_q: dQ, fromGrid: true });
+          gridNotes.push({ midi: row.midi, rawVel: vel, velocity: vel, rawOnsetQ: onQ, rawDurQ: dQ, onset_q: onQ, dur_q: dQ, fromStepGrid: true });
         }
       });
     }
@@ -3096,6 +3327,15 @@
     document.querySelectorAll(".web-layout-btn").forEach(function (b) {
       b.classList.toggle("on", b.getAttribute("data-layout") === webMidi.layout);
     });
+    webMidi.activeVoices.forEach(function (_v, vk) {
+      var sp = String(vk).split(":");
+      if (sp.length > 1) { markWebKeyActive(Number(sp[1]), true); }
+    });
+    webMidi.physHeldSources.forEach(function (entry) {
+      (entry.notes || []).forEach(function (m) { markWebKeyActive(m, true); });
+    });
+    webMidi.latchedNotes.forEach(function (it) { markWebKeyActive(it.midi, true); });
+    webMidi.arpKeyGlowUntil.forEach(function (_offAt, m) { markWebKeyArpLit(m, true); });
     syncNoteNamesButtons();
     syncKeyboardControlButton();
     drawWebWheelsCanvas();
@@ -3697,7 +3937,8 @@
         var newNote = {
           midi: spec.midi, rawVel: 98, velocity: 98,
           rawOnsetQ: spec.onsetQ, rawDurQ: spec.durQ, onset_q: spec.onsetQ, dur_q: spec.durQ,
-          staffOverride: spec.clef, accPref: spec.accPref || null
+          staffOverride: spec.clef, accPref: spec.accPref || null,
+          sheetExplicitDur: Boolean(webSheetCtrl && webSheetCtrl.state && webSheetCtrl.state.drawDurQ > 0)
         };
         tr.notes.push(newNote);
         recomputeTrackQuantize(tr.id);
@@ -3711,6 +3952,7 @@
       },
       notifyNotesChanged: function (lastMidi, liveDragging) {
         if (!liveDragging) {
+          markMidiDraftChanged();
           renderTrackRack();
           syncWebMidiReadout(lastMidi);
           updateConditioningPreview();
@@ -3723,6 +3965,7 @@
             recomputeTrackQuantize(tid);
           }
         });
+        markMidiDraftChanged();
         renderTrackRack();
         syncWebMidiReadout(null);
         updateConditioningPreview();
@@ -3792,7 +4035,7 @@
           sections: Object.assign({}, webMidi.sections),
           barChords: barChords,
           tracks: tracksOut,
-          drumNotes: webMidi.activeDeck === "perc" ? webMidi.tracks.perc.notes : null,
+          drumNotes: (webMidi.tracks.perc && webMidi.tracks.perc.notes && webMidi.tracks.perc.notes.length) ? webMidi.tracks.perc.notes : null,
           liveDrum: webMidi.liveDrums.size > 0,
           playheadQ: webMidi.playheadQ || 0,
           playing: Boolean(webMidi.playingBack),
@@ -3882,10 +4125,13 @@
       if (pt.y <= g.headerH) {
         pushUndoSnapshot();
         var bank = buildDiatonicChordBank();
-        var syms = [""].concat(bank.map(function (b) { return b.symbol; }));
+        var syms = [""];
+        bank.forEach(function (b) { if (syms.indexOf(b.symbol) < 0) { syms.push(b.symbol); } });
         var curOv = webMidi.chordOverrides[barIdx] || "";
-        var nextSym = syms[(syms.indexOf(curOv) + 1) % syms.length];
+        var curSymIdx = syms.indexOf(curOv);
+        var nextSym = syms[(curSymIdx + 1) % syms.length];
         if (nextSym) { webMidi.chordOverrides[barIdx] = nextSym; } else { delete webMidi.chordOverrides[barIdx]; }
+        syncWebMidiReadout(null);
         updateConditioningPreview();
         drawWebPianoRoll();
         return;
@@ -3898,22 +4144,25 @@
       });
 
       if (webMidi.rollTool === "erase" || ev.altKey) {
+        if (c.setPointerCapture && ev.pointerId !== undefined) { try { c.setPointerCapture(ev.pointerId); } catch (_eEr) {} }
+        var erasedFirst = false;
         if (hit) {
           pushUndoSnapshot();
+          erasedFirst = true;
           tr.notes = tr.notes.filter(function (n) { return n !== hit; });
           renderTrackRack();
           syncWebMidiReadout(null);
           updateConditioningPreview();
           drawWebPianoRoll();
         }
-        dragOp = { action: "erase" };
+        dragOp = { action: "erase", undoPushed: erasedFirst };
         return;
       }
 
       pushUndoSnapshot();
       if (c.setPointerCapture && ev.pointerId !== undefined) { try { c.setPointerCapture(ev.pointerId); } catch (_e2) {} }
       if (hit) {
-        var nearRight = qPos >= hit.onset_q + hit.dur_q - Math.max(0.08, hit.dur_q * 0.28);
+        var nearRight = qPos >= hit.onset_q + hit.dur_q - Math.min(0.14, Math.max(0.03, hit.dur_q * 0.32));
         dragOp = { action: nearRight ? "resize" : "move", note: hit, startQ: qPos, origOn: hit.onset_q };
         playTrackVoice(webMidi.armedTrack, hit.midi, hit.velocity || 96, undefined, 0.18);
       } else {
@@ -3949,9 +4198,12 @@
           return n.midi === midi && qPos >= n.onset_q - 0.05 && qPos <= n.onset_q + n.dur_q + 0.06;
         });
         if (hit) {
+          if (!dragOp.undoPushed) { pushUndoSnapshot(); dragOp.undoPushed = true; }
           tr.notes = tr.notes.filter(function (n) { return n !== hit; });
+          markMidiDraftChanged();
           renderTrackRack();
           syncWebMidiReadout(null);
+          updateConditioningPreview();
           drawWebPianoRoll();
         }
         return;
@@ -3962,12 +4214,13 @@
         var d = Math.max(step, Math.round((qPos - dragOp.note.onset_q + step * 0.4) / step) * step);
         dragOp.note.rawDurQ = d;
         dragOp.note.dur_q = d;
-        dragOp.note.fromGrid = false;
+        dragOp.note.fromStepGrid = false;
+        dragOp.note.sheetExplicitDur = true;
       } else {
         var nextOn = Math.max(0, Math.round((dragOp.origOn + (qPos - dragOp.startQ)) / step) * step);
         dragOp.note.rawOnsetQ = nextOn;
         dragOp.note.onset_q = nextOn;
-        dragOp.note.fromGrid = false;
+        dragOp.note.fromStepGrid = false;
         if (dragOp.note.midi !== midi) {
           dragOp.note.midi = midi;
           playTrackVoice(webMidi.armedTrack, midi, 88, undefined, 0.12);
@@ -3982,6 +4235,7 @@
       dragOp = null;
       if (!wasScrub) {
         recomputeTrackQuantize(webMidi.armedTrack);
+        markMidiDraftChanged();
         updateConditioningPreview();
       }
       drawWebPianoRoll();
@@ -3989,6 +4243,7 @@
     c.addEventListener("pointerup", finishRollDrag);
     c.addEventListener("pointercancel", finishRollDrag);
     c.addEventListener("lostpointercapture", finishRollDrag);
+    window.addEventListener("pointerup", finishRollDrag);
   }
 
   /* ---- Transport: Play, Record, Stop, Rewind ---- */
@@ -4009,12 +4264,15 @@
     webMidi.chordStampBar = Math.min(bars - 1, Math.max(0, Math.floor(clamped / qpb)));
     ensureWebPlayheadVisible(clamped);
     if (webMidi.playingBack && !options.fromPlayback && webAudioCtx) {
-      webMidi.playOscs.forEach(function (v) { try { v.osc1.stop(); v.osc2.stop(); } catch (_e) {} });
+      webMidi.playOscs.forEach(function (v) { try { v.osc1.stop(); v.osc2.stop(); if (v.lfo) { v.lfo.stop(); } } catch (_e) {} });
       webMidi.playOscs = [];
       silenceAllWebMidiVoices();
       webMidi.playOriginQ = clamped;
       webMidi.schedCursorQ = clamped;
       webMidi.playStartTime = webAudioCtx.currentTime + 0.02;
+      webMidi.metroPlayOrigin = clamped;
+      webMidi.metroPlayStart = webMidi.playStartTime;
+      webMidi.metroTransScheduledIdx = -1;
       var seekSecPerQ = 60 / getMsBpm();
       pumpWebArrangementWindow(webAudioCtx, webMidi.playStartTime, clamped, clamped, clamped + 0.35 / seekSecPerQ, null);
       webMidi.schedCursorQ = clamped + 0.35 / seekSecPerQ;
@@ -4058,7 +4316,8 @@
     prioOrder.forEach(function (tid, pIdx) {
       if (tid === skipTrackId) { return; }
       var tr = webMidi.tracks[tid];
-      if (!tr || tr.mute || (anySolo && !tr.solo) || Number(tr.volume || 1) <= 0.001) { return; }
+      var volVal = tr && tr.volume !== undefined ? Number(tr.volume) : 1;
+      if (!tr || tr.mute || (anySolo && !tr.solo) || volVal <= 0.001) { return; }
       (tr.notes || []).forEach(function (n) {
         var onQ = Number(n.onset_q);
         if (isFinite(onQ) && onQ >= fromQ - 0.0001 && onQ < clampToQ) {
@@ -4076,7 +4335,7 @@
       if (curCnt >= 18) { return; }
       bucketCounts[bucketKey] = curCnt + 1;
       var when = Math.max(ctx.currentTime + 0.004, passStartAudioTime + (item.onQ - passOriginQ) * secPerQ);
-      var dur = Math.max(item.note.fromGrid ? 0.045 : 0.055, Math.min(10.0, (Number(item.note.dur_q) || 0.25) * secPerQ));
+      var dur = Math.max((item.note.fromStepGrid || item.note.fromGrid) ? 0.045 : 0.055, Math.min(10.0, (Number(item.note.dur_q) || 0.25) * secPerQ));
       var v = playTrackVoice(item.tid, item.note.midi, item.note.velocity || 92, when, dur);
       if (v) { webMidi.playOscs.push(v); }
     });
@@ -4399,6 +4658,7 @@
     }
     stopWebMidiPlaybackOnly();
     recomputeTrackQuantize("vocal");
+    markMidiDraftChanged();
     if (dom.byId("ms-vocal-rec-btn")) { dom.byId("ms-vocal-rec-btn").disabled = false; }
     if (dom.byId("ms-vocal-stop-btn")) { dom.byId("ms-vocal-stop-btn").disabled = true; }
     if (dom.byId("ms-vocal-badge")) {
@@ -4417,11 +4677,16 @@
       showStatusBanner("Microphone input is not available in this browser.", { warn: true });
       return;
     }
+    if (webMidi.recording) { stopWebMidiRec(); }
+    if (webMidi.playingBack) { stopWebMidiPlaybackOnly(); }
     var ctx = unlockAudioCtx();
     if (!ctx) { return; }
     navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (stream) {
       pushUndoSnapshot();
-      var startQ = webMidi.vocalPunchIn ? (webMidi.playheadQ || 0) : 0;
+      webMidi.transportBpm = getMsBpm();
+      var qpb = quartersPerBar(getMsMeter());
+      var totalQ = Math.max(qpb, getMsBars() * qpb);
+      var startQ = webMidi.vocalPunchIn ? Math.min(totalQ - 0.125, Math.max(0, webMidi.playheadQ || 0)) : 0;
       if (!webMidi.vocalPunchIn) { webMidi.tracks.vocal.notes = []; }
       else { webMidi.tracks.vocal.notes = webMidi.tracks.vocal.notes.filter(function (n) { return n.onset_q < startQ - 0.02; }); }
 
@@ -4431,6 +4696,7 @@
       src.connect(analyser);
       var pcm = new Float32Array(analyser.fftSize);
       var recStartSec = ctx.currentTime + 0.05;
+      var vocalSchedCursorQ = startQ;
       webMidi.vocalStream = stream;
       webMidi.vocalAnalyser = analyser;
       webMidi.vocalRecording = true;
@@ -4442,8 +4708,11 @@
         dom.byId("ms-vocal-badge").textContent = "Listening (Sing or hum)...";
         dom.byId("ms-vocal-badge").className = "rec-badge rec";
       }
+      syncWebMidiReadout(null);
 
-      pumpWebArrangementWindow(ctx, recStartSec, startQ, startQ, getMsBars() * quartersPerBar(getMsMeter()), "vocal");
+      var initLookQ = 0.35 / (60 / getMsBpm());
+      pumpWebArrangementWindow(ctx, recStartSec, startQ, startQ, Math.min(totalQ, startQ + initLookQ), "vocal");
+      vocalSchedCursorQ = Math.min(totalQ, startQ + initLookQ);
 
       function pollMic() {
         if (!webMidi.vocalRecording || !webAudioCtx) { return; }
@@ -4451,8 +4720,20 @@
         drawVocalMicCanvas(pcm);
         var det = detectPitchHz(pcm, webAudioCtx.sampleRate || 48000);
         var secPerQ = 60 / getMsBpm();
+        var liveTotalQ = Math.max(qpb, getMsBars() * qpb);
         var curQ = startQ + Math.max(0, (webAudioCtx.currentTime - recStartSec) / secPerQ);
+        if (curQ >= liveTotalQ) {
+          stopVocalMicCapture();
+          return;
+        }
+        var horizonQ = Math.min(liveTotalQ, curQ + 0.35 / secPerQ);
+        if (horizonQ > vocalSchedCursorQ) {
+          pumpWebArrangementWindow(webAudioCtx, recStartSec, startQ, vocalSchedCursorQ, horizonQ, "vocal");
+          vocalSchedCursorQ = horizonQ;
+        }
         webMidi.playheadQ = curQ;
+        ensureWebPlayheadVisible(curQ);
+        if (dom.byId("web-midi-timer")) { dom.byId("web-midi-timer").textContent = formatRecClock(curQ * secPerQ); }
 
         if (det.hz >= 80 && det.hz <= 980 && det.aperiodicity < 0.24) {
           var midi = Math.max(36, Math.min(88, Math.round(det.midiFloat)));
@@ -4595,6 +4876,8 @@
                   if (webMidi.extClockTickCount >= 48 && webMidi.extClockTickCount % 24 === 0) {
                     var estBpm = Math.max(45, Math.min(200, Math.round(60000 / (webMidi.extClockDeltaMs * 24))));
                     if (dom.byId("web-midi-bpm")) { dom.byId("web-midi-bpm").value = String(estBpm); }
+                    reanchorLiveTransportBpm(estBpm);
+                    updateConditioningPreview();
                   }
                 }
               }
@@ -4636,9 +4919,8 @@
               var trCut = getTrack(resolveIncomingTargetTrack(60, ch));
               if (trCut && trCut.synth) {
                 trCut.synth.cutoff = Math.round((vel / 127) * 100);
-                if (trCut === getTrack(webMidi.armedTrack) && dom.byId("ms-synth-cutoff")) {
-                  dom.byId("ms-synth-cutoff").value = String(trCut.synth.cutoff);
-                }
+                trCut.synth.macro = "custom";
+                if (trCut === getTrack(webMidi.armedTrack)) { syncWebSynthStripUI(trCut); }
                 updateActiveWebSynthVoicesLive();
               }
             }
@@ -4691,6 +4973,7 @@
   function normalizeWebKeyCode(rawKey) {
     var k = String(rawKey || "").trim();
     if (!k || k === "auto") { return "auto"; }
+    if (k === "pent") { return "pent"; }
     var aliases = { Gb: "F#", "C#": "Db", Abm: "G#m", "D#m": "Ebm", "A#m": "Bbm", Cb: "B" };
     if (aliases[k]) { k = aliases[k]; }
     var m = k.match(/^([A-G][#b]?)\s*(major|maj|minor|min|m)?$/i);
@@ -4703,16 +4986,35 @@
     return k;
   }
 
+  function serializeNoteItem(n) {
+    var out = {
+      midi: n.midi, pitch: n.midi,
+      onset_q: n.onset_q, start_q: n.onset_q,
+      dur_q: n.dur_q,
+      velocity: n.velocity || 96, vel: n.velocity || 96
+    };
+    if (n.staffOverride) { out.staffOverride = n.staffOverride; }
+    if (n.accPref) { out.accPref = n.accPref; }
+    if (n.voice) { out.voice = n.voice; }
+    if (n.articulation) { out.articulation = n.articulation; }
+    if (n.fromStepGrid) { out.fromStepGrid = true; }
+    if (n.sheetExplicitDur) { out.sheetExplicitDur = true; }
+    return out;
+  }
+
   function serializeWebMidiSession() {
     recomputeAllQuantizedNotes();
     var bpm = getMsBpm();
     var meter = getMsMeter();
     var bars = getMsBars();
     var rawKeyVal = (dom.byId("web-midi-key") && dom.byId("web-midi-key").value) || "auto";
-    var resolvedKeyCode = (rawKeyVal === "auto" || rawKeyVal === "pent") ? detectWebMidiKeyCode() : normalizeWebKeyCode(rawKeyVal);
+    var resolvedKeyCode = rawKeyVal === "pent"
+      ? "pent"
+      : (rawKeyVal === "auto" ? detectWebMidiKeyCode() : normalizeWebKeyCode(rawKeyVal));
     if (!KEY_FULL_NAME[resolvedKeyCode]) { resolvedKeyCode = "C"; }
     var title = (dom.byId("ms-title") && dom.byId("ms-title").value.trim()) || "Studio Arrangement";
     var composer = (dom.byId("ms-composer") && dom.byId("ms-composer").value.trim()) || "";
+    var tempoMarking = (dom.byId("ms-tempo-marking") && dom.byId("ms-tempo-marking").value) || "auto";
 
     var sectionsArr = Object.keys(webMidi.sections)
       .map(function (b) { return { bar: Number(b), label: webMidi.sections[b] }; })
@@ -4726,31 +5028,37 @@
     var tracksPayload = {};
     CORE_TRACK_DEFS.forEach(function (d) {
       var tr = webMidi.tracks[d.id];
-      tracksPayload[d.id] = {
+      var vol = tr.volume !== undefined ? Number(tr.volume) : 1;
+      var entry = {
         display_name: tr.displayName || undefined,
         patch: tr.patch,
         preset: tr.patch,
-        volume: tr.volume,
-        pan: tr.pan || 0,
-        active: !Boolean(tr.mute || tr.volume <= 0.001 || (soloActive && !tr.solo)),
-        muted: Boolean(tr.mute || tr.volume <= 0.001 || (soloActive && !tr.solo)),
+        volume: vol,
+        pan: tr.pan !== undefined ? Number(tr.pan) : 0,
+        active: !Boolean(tr.mute || vol <= 0.001 || (soloActive && !tr.solo)),
+        muted: Boolean(tr.mute),
         solo: Boolean(tr.solo),
-        notes: (tr.notes || []).map(function (n) {
-          return { midi: n.midi, pitch: n.midi, onset_q: n.onset_q, start_q: n.onset_q, dur_q: n.dur_q, velocity: n.velocity || 96, vel: n.velocity || 96 };
-        })
+        synth: tr.synth ? Object.assign({}, tr.synth) : undefined,
+        notes: (tr.notes || []).map(serializeNoteItem)
       };
+      if (d.id === "perc") {
+        entry.pattern = JSON.parse(JSON.stringify(webMidi.stepGrid));
+      }
+      tracksPayload[d.id] = entry;
     });
 
     var customPartsPayload = webMidi.customPartIds.map(function (cid) {
       var tr = webMidi.tracks[cid];
+      var vol = tr.volume !== undefined ? Number(tr.volume) : 0.95;
       return {
         id: tr.id, name: tr.name, role: tr.role || "counter",
-        patch: tr.patch, preset: tr.patch, volume: tr.volume, pan: tr.pan || 0.18,
-        active: !Boolean(tr.mute || tr.volume <= 0.001 || (soloActive && !tr.solo)),
-        muted: Boolean(tr.mute || tr.volume <= 0.001 || (soloActive && !tr.solo)),
-        notes: (tr.notes || []).map(function (n) {
-          return { midi: n.midi, pitch: n.midi, onset_q: n.onset_q, start_q: n.onset_q, dur_q: n.dur_q, velocity: n.velocity || 96, vel: n.velocity || 96 };
-        })
+        patch: tr.patch, preset: tr.patch, volume: vol,
+        pan: tr.pan !== undefined ? Number(tr.pan) : 0,
+        active: !Boolean(tr.mute || vol <= 0.001 || (soloActive && !tr.solo)),
+        muted: Boolean(tr.mute),
+        solo: Boolean(tr.solo),
+        synth: tr.synth ? Object.assign({}, tr.synth) : undefined,
+        notes: (tr.notes || []).map(serializeNoteItem)
       };
     });
 
@@ -4758,16 +5066,44 @@
       schema: "elemusic-midi-studio/1",
       title: title,
       composer: composer,
+      tempo_marking: tempoMarking,
       bpm: bpm,
       meter: meter,
       key: resolvedKeyCode,
       key_code: resolvedKeyCode,
       bars: bars,
+      quantize: {
+        grid: (dom.byId("ms-q-grid") && dom.byId("ms-q-grid").value) || "16",
+        strength: Number((dom.byId("ms-q-strength") && dom.byId("ms-q-strength").value) || 100),
+        swing: Number((dom.byId("ms-swing") && dom.byId("ms-swing").value) || 50),
+        legato_lead: Boolean(dom.byId("ms-legato-btn") && dom.byId("ms-legato-btn").classList.contains("on")),
+        humanize: Boolean(dom.byId("ms-humanize-btn") && dom.byId("ms-humanize-btn").classList.contains("on"))
+      },
       sections: sectionsArr.length ? sectionsArr : [{ bar: 0, label: "verse" }],
       chord_overrides: chordOvArr,
       vocal_meta: { lyrics: (dom.byId("ms-vocal-lyrics") && dom.byId("ms-vocal-lyrics").value) || "" },
       tracks: tracksPayload,
       custom_parts: customPartsPayload
+    };
+  }
+
+  function chordSymbolToBackingMidis(sym) {
+    var m = String(sym || "").trim().match(/^([A-G])([#b]?)(.*)$/);
+    if (!m) { return null; }
+    var baseMap = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    var pc = (baseMap[m[1]] + (m[2] === "#" ? 1 : (m[2] === "b" ? 11 : 0))) % 12;
+    var rest = m[3].split("/")[0].toLowerCase();
+    var iv = [0, 4, 7];
+    if (rest.indexOf("m7b5") === 0 || rest.indexOf("dim") === 0) { iv = [0, 3, 6]; }
+    else if (rest.indexOf("maj7") === 0) { iv = [0, 4, 7, 11]; }
+    else if (rest.indexOf("m7") === 0) { iv = [0, 3, 7, 10]; }
+    else if (rest.indexOf("m") === 0 && rest.indexOf("maj") !== 0) { iv = [0, 3, 7]; }
+    else if (rest.indexOf("7") >= 0) { iv = [0, 4, 7, 10]; }
+    else if (rest.indexOf("sus4") >= 0) { iv = [0, 5, 7]; }
+    else if (rest.indexOf("5") === 0) { iv = [0, 7, 12]; }
+    return {
+      bassMidi: 36 + pc,
+      chordMidis: iv.map(function (x) { return 48 + pc + x; })
     };
   }
 
@@ -4816,6 +5152,7 @@
       studio_origin: "elemusic_free_midi_studio",
       title: sess.title,
       composer: sess.composer || "",
+      tempo_marking: sess.tempo_marking || "auto",
       bpm: sess.bpm,
       key_code: sess.key_code,
       meter: sess.meter,
@@ -4852,11 +5189,12 @@
     CORE_TRACK_DEFS.forEach(function (d) {
       if (backingOnly && (d.id === "lead" || d.id === "vocal")) { return; }
       var tr = sess.tracks[d.id];
-      if (!tr || tr.muted || !tr.notes.length) { return; }
+      if (!tr || tr.muted || tr.active === false || !tr.notes.length) { return; }
+      var isPerc = d.id === "perc" || tr.patch === "studio_perc" || tr.patch === "drum_kit";
       exportList.push({
         id: d.id,
-        name: d.id === "perc" ? "drums" : d.id,
-        ch: { lead: 0, chords: 1, bass: 2, counter: 3, vocal: 4, perc: 9 }[d.id],
+        name: d.id === "perc" ? "drums" : (tr.display_name || d.id),
+        ch: isPerc ? 9 : { lead: 0, chords: 1, bass: 2, counter: 3, vocal: 4, perc: 9 }[d.id],
         patch: tr.patch,
         notes: tr.notes,
         partMeta: null
@@ -4865,14 +5203,38 @@
 
     sess.custom_parts.forEach(function (cp, idx) {
       if (backingOnly && cp.role === "melody") { return; }
-      if (cp.muted || !cp.notes.length) { return; }
-      var ch = [5, 6, 7, 8, 10, 11, 12, 13, 14, 15][idx % 10];
+      if (cp.muted || cp.active === false || !cp.notes.length) { return; }
+      var isPercCp = cp.patch === "studio_perc" || cp.patch === "drum_kit";
+      var chPool = [5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
+      var ch = isPercCp ? 9 : chPool[idx % chPool.length];
       exportList.push({
-        id: cp.id, name: cp.name, ch: ch, port: Math.floor(idx / 10),
+        id: cp.id, name: cp.name, ch: ch, port: isPercCp ? 0 : Math.floor(idx / chPool.length),
         patch: cp.patch, notes: cp.notes,
         partMeta: JSON.stringify({ id: cp.id, name: cp.name, preset: cp.patch, role: cp.role })
       });
     });
+
+    if (backingOnly && exportList.length === 0) {
+      var synChords = [], synBass = [];
+      (sess.chord_overrides || []).forEach(function (ov) {
+        if (!ov || !ov.symbol) { return; }
+        var voiced = chordSymbolToBackingMidis(ov.symbol);
+        if (!voiced) { return; }
+        var stQ = Math.max(0, Number(ov.bar || 0) * qpbExp + Number(ov.beat_q || 0));
+        var duQ = Math.max(0.5, qpbExp - Number(ov.beat_q || 0));
+        voiced.chordMidis.forEach(function (m) {
+          synChords.push({ pitch: m, start_q: stQ, dur_q: duQ * 0.94, vel: 88 });
+        });
+        synBass.push({ pitch: voiced.bassMidi, start_q: stQ, dur_q: duQ * 0.90, vel: 94 });
+      });
+      if (synChords.length) {
+        exportList.push({ id: "chords", name: "chords", ch: 1, patch: "rhodes", notes: synChords, partMeta: null });
+      }
+      if (synBass.length) {
+        exportList.push({ id: "bass", name: "bass", ch: 2, patch: "upright_bass", notes: synBass, partMeta: null });
+      }
+      if (exportList.length === 0) { return null; }
+    }
 
     exportList.forEach(function (item) {
       var evs = [{ tick: 0, order: 0, bytes: metaText(0x03, item.name) }];
@@ -4913,8 +5275,8 @@
     }
     var sess = serializeWebMidiSession();
     var blob = serializeSessionToFormat1MidiBlob(sess, Boolean(backingOnly));
-    if (blob.size <= 40 && backingOnly) {
-      showStatusBanner("Add Chords, Bass, or Percussion notes before exporting Harmony .MIDI.", { warn: true });
+    if (!blob || (blob.size <= 40 && backingOnly)) {
+      showStatusBanner("Add Chords, Bass, Percussion, or Chord Pads before exporting Harmony .MIDI.", { warn: true });
       return;
     }
     var cleanExt = ext === ".mid" ? ".mid" : ".midi";
@@ -4937,13 +5299,15 @@
     var totalSamples = Math.ceil(durSec * sr);
     var left = new Float32Array(totalSamples);
     var right = new Float32Array(totalSamples);
+    var anySolo = allTrackIds().some(function (id) { return webMidi.tracks[id] && webMidi.tracks[id].solo; });
 
     allTrackIds().forEach(function (tid) {
       var tr = webMidi.tracks[tid];
-      if (!tr || tr.mute || !(tr.notes || []).length) { return; }
-      var pan = tr.pan || (tid === "chords" ? -0.15 : tid === "counter" ? 0.18 : 0);
-      var gainL = Math.cos(((pan + 1) * Math.PI) / 4) * (tr.volume || 1);
-      var gainR = Math.sin(((pan + 1) * Math.PI) / 4) * (tr.volume || 1);
+      var vol = tr && tr.volume !== undefined ? Number(tr.volume) : 1;
+      if (!tr || tr.mute || (anySolo && !tr.solo) || vol <= 0.001 || !(tr.notes || []).length) { return; }
+      var pan = tr.pan !== undefined ? Number(tr.pan) : (tid === "chords" ? -0.15 : tid === "counter" ? 0.18 : 0);
+      var gainL = Math.cos(((pan + 1) * Math.PI) / 4) * vol;
+      var gainR = Math.sin(((pan + 1) * Math.PI) / 4) * vol;
 
       tr.notes.forEach(function (n) {
         var s0 = Math.max(0, Math.floor(n.onset_q * secPerQ * sr));
@@ -5093,11 +5457,14 @@
     var onQ = n.onset_q !== undefined ? Number(n.onset_q) : Number(n.start_q || 0);
     var durQ = Math.max(0.0625, n.dur_q !== undefined ? Number(n.dur_q) : 0.25);
     var vel = Math.max(1, Math.min(127, Number(n.velocity !== undefined ? n.velocity : (n.vel || 96))));
-    var out = { midi: midi, rawVel: vel, velocity: vel, rawOnsetQ: onQ, rawDurQ: durQ, onset_q: onQ, dur_q: durQ, fromGrid: true };
+    var out = { midi: midi, rawVel: vel, velocity: vel, rawOnsetQ: onQ, rawDurQ: durQ, onset_q: onQ, dur_q: durQ };
+    if (n.fromStepGrid) { out.fromStepGrid = true; }
+    if (n.sheetExplicitDur) { out.sheetExplicitDur = true; }
     if (n.staff || n.staffOverride) {
       out.staff = n.staff || n.staffOverride;
       out.staffOverride = n.staffOverride || n.staff;
     }
+    if (n.accPref) { out.accPref = String(n.accPref); }
     if (n.voice) { out.voice = Number(n.voice); }
     if (n.articulation) { out.articulation = String(n.articulation); }
     return out;
@@ -5108,10 +5475,16 @@
     var options = opts || {};
     if (!options.skipUndo) { pushUndoSnapshot(); }
     if (options.suppressDraft) { midiDraft.suppressMark = true; }
+    webMidi.userShrankBars = false;
 
     try {
       if (dom.byId("ms-title")) { dom.byId("ms-title").value = sess.title || "Imported Arrangement"; }
       if (dom.byId("ms-composer")) { dom.byId("ms-composer").value = sess.composer || ""; }
+      if (dom.byId("ms-tempo-marking")) {
+        var tmVal = sess.tempo_marking || "auto";
+        dom.byId("ms-tempo-marking").value = tmVal;
+        if (webSheetCtrl) { webSheetCtrl.setTempoPreset(tmVal); }
+      }
       if (dom.byId("web-midi-bpm")) {
         dom.byId("web-midi-bpm").value = String(Math.max(36, Math.min(260, Math.round(Number(sess.bpm || 120)))));
       }
@@ -5131,6 +5504,13 @@
         var kCode = normalizeWebKeyCode(sess.key_code || sess.key || "auto");
         var hasK = Array.prototype.some.call(keySel.children || [], function (o) { return o.value === kCode; });
         keySel.value = hasK ? kCode : "auto";
+      }
+      if (sess.quantize && typeof sess.quantize === "object") {
+        if (sess.quantize.grid !== undefined && dom.byId("ms-q-grid")) { dom.byId("ms-q-grid").value = String(sess.quantize.grid); }
+        if (sess.quantize.strength !== undefined && dom.byId("ms-q-strength")) { dom.byId("ms-q-strength").value = String(sess.quantize.strength); }
+        if (sess.quantize.swing !== undefined && dom.byId("ms-swing")) { dom.byId("ms-swing").value = String(sess.quantize.swing); }
+        if (sess.quantize.legato_lead !== undefined && dom.byId("ms-legato-btn")) { dom.byId("ms-legato-btn").classList.toggle("on", Boolean(sess.quantize.legato_lead)); }
+        if (sess.quantize.humanize !== undefined && dom.byId("ms-humanize-btn")) { dom.byId("ms-humanize-btn").classList.toggle("on", Boolean(sess.quantize.humanize)); }
       }
 
       webMidi.tracks = makeEmptyTrackMap();
@@ -5154,10 +5534,21 @@
             webMidi.tracks[d.id].patch = normalizeWebPatchName(rawEntry.patch || rawEntry.preset, d.patch);
             webMidi.tracks[d.id].synth = makeDefaultSynth(webMidi.tracks[d.id].patch);
           }
+          if (rawEntry.synth && typeof rawEntry.synth === "object") {
+            webMidi.tracks[d.id].synth = Object.assign(makeDefaultSynth(webMidi.tracks[d.id].patch), rawEntry.synth);
+          }
           if (rawEntry.volume !== undefined) { webMidi.tracks[d.id].volume = Number(rawEntry.volume); }
           if (rawEntry.pan !== undefined) { webMidi.tracks[d.id].pan = Number(rawEntry.pan); }
-          if (rawEntry.active === false || rawEntry.mute || rawEntry.muted) {
+          if (rawEntry.solo !== undefined) { webMidi.tracks[d.id].solo = Boolean(rawEntry.solo); }
+          if (rawEntry.mute || rawEntry.muted || (rawEntry.active === false && list.length > 0 && !rawEntry.solo)) {
             webMidi.tracks[d.id].mute = Boolean(rawEntry.mute || rawEntry.muted || (rawEntry.active === false && list.length > 0));
+          }
+          if (d.id === "perc" && rawEntry.pattern && typeof rawEntry.pattern === "object") {
+            STEP_GRID_ROWS.forEach(function (r) {
+              if (Array.isArray(rawEntry.pattern[r.id])) {
+                webMidi.stepGrid[r.id] = rawEntry.pattern[r.id].slice(0, 16).map(function (v) { return Number(v) || 0; });
+              }
+            });
           }
         }
         webMidi.tracks[d.id].notes = list.map(mapImportedNoteObj);
@@ -5165,16 +5556,20 @@
 
       (sess.custom_parts || []).slice(0, 12).forEach(function (cp, idx) {
         var cid = cp.id || ("part_" + (idx + 1));
-        webMidi.customPartSeq = Math.max(webMidi.customPartSeq, idx + 1);
+        var mId = /^part_(\d+)$/.exec(cid);
+        webMidi.customPartSeq = Math.max(webMidi.customPartSeq, mId ? Number(mId[1]) : (idx + 1));
         var tpl = EXTRA_PART_TEMPLATES[idx % EXTRA_PART_TEMPLATES.length];
         var cpPatch = normalizeWebPatchName(cp.patch || cp.preset, tpl.patch || "strings");
+        var cpSynth = (cp.synth && typeof cp.synth === "object")
+          ? Object.assign(makeDefaultSynth(cpPatch), cp.synth)
+          : makeDefaultSynth(cpPatch);
         webMidi.tracks[cid] = {
           id: cid, name: cleanTrackName(cp.name) || ("Part " + (idx + 1)), short: cleanTrackName(cp.name) || ("Part " + (idx + 1)),
           tone: tpl.tone, color: tpl.color, patch: cpPatch, role: cp.role || "counter", defaultOct: 4,
           volume: cp.volume !== undefined ? Number(cp.volume) : 0.95,
           pan: cp.pan !== undefined ? Number(cp.pan) : 0,
-          mute: Boolean(cp.mute || cp.muted), solo: false, custom: true,
-          synth: makeDefaultSynth(cpPatch),
+          mute: Boolean(cp.mute || cp.muted), solo: Boolean(cp.solo), custom: true,
+          synth: cpSynth,
           notes: (cp.notes || []).map(mapImportedNoteObj)
         };
         webMidi.customPartIds.push(cid);
@@ -5208,7 +5603,7 @@
 
       var nonVocalFirst = ["lead", "chords", "bass", "counter"].concat(webMidi.customPartIds).concat(["vocal", "perc"]);
       var firstPop = nonVocalFirst.filter(function (tid) { return webMidi.tracks[tid] && (webMidi.tracks[tid].notes || []).length > 0; })[0];
-      if (firstPop) { selectArmedTrack(firstPop, true); }
+      selectArmedTrack(firstPop || "lead", true);
 
       webMidi.rollViewStartBar = 0;
       if (dom.byId("ms-roll-zoom")) { dom.byId("ms-roll-zoom").value = getMsBars() > 16 ? "16" : "fit"; }
@@ -5219,7 +5614,10 @@
       renderStepSequencerGrid();
       syncWebMidiReadout(null);
       updateConditioningPreview();
-      if (webSheetCtrl) { webSheetCtrl.invalidate(); }
+      if (webSheetCtrl) {
+        if (webSheetCtrl.state) { webSheetCtrl.state.selectedRef = null; }
+        webSheetCtrl.invalidate();
+      }
       drawWebPianoRoll(0);
     } finally {
       midiDraft.suppressMark = false;
@@ -5253,10 +5651,12 @@
         });
         parsedPdf.title = stem;
         if (parsedPdf.pdfReview && parsedPdf.pdfReview.signatures && parsedPdf.pdfReview.signatures.length) {
-          var fifths = parsedPdf.pdfReview.signatures[0].fifths;
+          var sig0 = parsedPdf.pdfReview.signatures[0];
+          var fifths = sig0.fifths;
           var majList = ["Cb", "Gb", "Db", "Ab", "Eb", "Bb", "F", "C", "G", "D", "A", "E", "B", "F#", "C#"];
+          var minList = ["Abm", "Ebm", "Bbm", "Fm", "Cm", "Gm", "Dm", "Am", "Em", "Bm", "F#m", "C#m", "G#m", "D#m", "A#m"];
           if (Number.isInteger(fifths) && fifths >= -7 && fifths <= 7) {
-            parsedPdf.key = majList[fifths + 7] || "auto";
+            parsedPdf.key = (sig0.mode === "minor" ? minList[fifths + 7] : majList[fifths + 7]) || "auto";
           }
         }
         applyImportedWebSession(parsedPdf);
@@ -5317,10 +5717,7 @@
 
   function runDeterministicScoreClean() {
     flushActiveWebMidiNotes();
-    var scopeSel = dom.byId("ms-sheet-scope");
-    var sheetVisible = dom.byId("ms-sheet-pane") && !dom.byId("ms-sheet-pane").hidden;
-    var armedOnly = Boolean(sheetVisible && scopeSel && scopeSel.value === "armed");
-    var targetTids = armedOnly ? [webMidi.armedTrack || "lead"] : allTrackIds();
+    var targetTids = allTrackIds();
 
     var tracksPayload = [];
     var totalPitched = 0;
@@ -5392,17 +5789,46 @@
       (data.tracks || []).forEach(function (trOut) {
         var trDest = webMidi.tracks[trOut.id];
         if (!trDest) { return; }
-        trDest.notes = (trOut.notes || []).map(function (n) {
+        var stepGridNotes = trOut.id === "perc"
+          ? (trDest.notes || []).filter(function (ex) { return ex.fromStepGrid; })
+          : [];
+        var cleanedNotes = (trOut.notes || []).map(function (n) {
           var onQ = Number(n.onset_q || 0);
           var duQ = Math.max(0.08, Number(n.dur_q || 0.25));
           var vel = Number(n.velocity || 96);
           return {
             midi: Number(n.midi || 60), onset_q: onQ, dur_q: duQ,
             rawOnsetQ: onQ, rawDurQ: duQ, velocity: vel, rawVel: vel,
-            fromGrid: true, staffOverride: n.staffOverride || null, accPref: n.accPref || null
+            staffOverride: n.staffOverride || null, accPref: n.accPref || null
           };
         });
+        trDest.notes = stepGridNotes.length
+          ? cleanedNotes.filter(function (cn) { return !stepGridNotes.some(function (sn) { return sn.midi === cn.midi && Math.abs(sn.onset_q - cn.onset_q) < 0.03; }); }).concat(stepGridNotes).sort(function (a, c) { return a.onset_q - c.onset_q; })
+          : cleanedNotes;
       });
+
+      var shiftQ = Number((data.stats && data.stats.global_shift_q) || 0);
+      if (shiftQ > 0) {
+        var qpbShift = Math.max(1, quartersPerBar(getMsMeter()));
+        var barShift = Math.round(shiftQ / qpbShift);
+        if (barShift > 0) {
+          var nextOv = {};
+          Object.keys(webMidi.chordOverrides || {}).forEach(function (bKey) {
+            var nb = Number(bKey) - barShift;
+            if (nb >= 0) { nextOv[nb] = webMidi.chordOverrides[bKey]; }
+          });
+          webMidi.chordOverrides = nextOv;
+          webMidi.subBarChords = (webMidi.subBarChords || []).map(function (sc) {
+            return { bar: sc.bar - barShift, beat_q: sc.beat_q, symbol: sc.symbol };
+          }).filter(function (sc) { return sc.bar >= 0; });
+          var nextSec = {};
+          Object.keys(webMidi.sections || {}).forEach(function (sKey) {
+            var ns = Math.max(0, Number(sKey) - barShift);
+            nextSec[ns] = webMidi.sections[sKey];
+          });
+          webMidi.sections = Object.keys(nextSec).length ? nextSec : { 0: "verse" };
+        }
+      }
 
       if (data.bpm && dom.byId("web-midi-bpm") && Number(data.bpm) !== getMsBpm()) {
         dom.byId("web-midi-bpm").value = String(Math.round(Number(data.bpm)));
@@ -5412,7 +5838,10 @@
       renderTrackRack();
       syncWebMidiReadout(null);
       updateConditioningPreview();
-      if (webSheetCtrl) { webSheetCtrl.invalidate(); }
+      if (webSheetCtrl) {
+        if (webSheetCtrl.state) { webSheetCtrl.state.selectedRef = null; }
+        webSheetCtrl.invalidate();
+      }
       drawWebPianoRoll(0);
       showStatusBanner("Score Cleaned (100% deterministic): " + (data.summary || "Aligned barlines and note lengths."), { showUndoClean: true });
     }).catch(function () {
@@ -5444,8 +5873,10 @@
 
   function resetToBlankCanvas() {
     stopWebMidiPlaybackOnly();
+    if (webMidi.vocalRecording) { stopVocalMicCapture(); }
     if (webMidi.recording) { stopWebMidiRec(); }
     pushUndoSnapshot();
+    webMidi.userShrankBars = false;
     if (dom.byId("ms-title")) { dom.byId("ms-title").value = "Untitled Arrangement"; }
     if (dom.byId("ms-composer")) { dom.byId("ms-composer").value = ""; }
     if (dom.byId("web-midi-bpm")) { dom.byId("web-midi-bpm").value = "120"; }
@@ -5626,13 +6057,15 @@
           return;
         }
         pushUndoSnapshot();
-        var tpl = EXTRA_PART_TEMPLATES[webMidi.customPartSeq % EXTRA_PART_TEMPLATES.length];
-        webMidi.customPartSeq += 1;
-        var cid = "part_" + webMidi.customPartSeq;
+        var slotNum = 1;
+        while (webMidi.tracks["part_" + slotNum]) { slotNum += 1; }
+        webMidi.customPartSeq = Math.max(webMidi.customPartSeq, slotNum);
+        var tpl = EXTRA_PART_TEMPLATES[(slotNum - 1) % EXTRA_PART_TEMPLATES.length];
+        var cid = "part_" + slotNum;
         webMidi.tracks[cid] = {
           id: cid, name: tpl.name, short: tpl.name, tone: tpl.tone, color: tpl.color,
           patch: tpl.patch, role: tpl.role, defaultOct: tpl.defaultOct,
-          volume: 0.95, pan: (webMidi.customPartSeq % 2 === 0 ? -0.22 : 0.22),
+          volume: 0.95, pan: (slotNum % 2 === 0 ? -0.22 : 0.22),
           mute: false, solo: false, notes: [], custom: true, synth: makeDefaultSynth(tpl.patch)
         };
         webMidi.customPartIds.push(cid);
@@ -5664,18 +6097,22 @@
         }
         if (ctx) { playTrackVoice(webMidi.armedTrack, webMidi.baseOctave * 12 + 12, 102, ctx.currentTime + 0.01, 0.30); }
         updateConditioningPreview();
+        drawWebPianoRoll();
       });
     }
     if (dom.byId("ms-part-role")) {
       dom.byId("ms-part-role").addEventListener("change", function () {
         var tr = getTrack(webMidi.armedTrack);
-        if (tr && tr.custom) { tr.role = dom.byId("ms-part-role").value; updateConditioningPreview(); }
+        if (tr && tr.custom) { tr.role = dom.byId("ms-part-role").value; updateConditioningPreview(); drawWebPianoRoll(); }
       });
     }
     if (dom.byId("ms-track-vol")) {
       dom.byId("ms-track-vol").addEventListener("input", function () {
         var tr = getTrack(webMidi.armedTrack);
-        if (tr) { tr.volume = Number(dom.byId("ms-track-vol").value || 100) / 100; }
+        if (tr) {
+          tr.volume = Number(dom.byId("ms-track-vol").value || 0) / 100;
+          if (tr.volume <= 0.001) { silenceMutedOrUnsoloedVoices(); }
+        }
       });
     }
     var renamingTrack = null;
@@ -5694,7 +6131,10 @@
           tr.displayName = tr.name = tr.short = nm;
           renderTrackRack();
           renderWebPianoKeys();
+          syncWebSynthStripUI(tr);
           updateConditioningPreview();
+          if (webSheetCtrl) { webSheetCtrl.invalidate(); }
+          drawWebPianoRoll();
         }
       }
     }
@@ -5724,8 +6164,12 @@
       dom.byId("ms-synth-macro").addEventListener("change", function () {
         var tr = getTrack(webMidi.armedTrack);
         var m = dom.byId("ms-synth-macro").value || "default";
-        var p = SYNTH_MACROS[m] || SYNTH_MACROS.default;
-        tr.synth = { macro: m, cutoff: p.cutoff, reso: p.reso, attack: p.attack, release: p.release, detune: p.detune };
+        if (m === "default") {
+          tr.synth = makeDefaultSynth(tr.patch);
+        } else if (SYNTH_MACROS[m]) {
+          var p = SYNTH_MACROS[m];
+          tr.synth = { macro: m, cutoff: p.cutoff, reso: p.reso, attack: p.attack, release: p.release, detune: p.detune };
+        }
         syncWebSynthStripUI(tr);
         updateActiveWebSynthVoicesLive();
       });
@@ -5737,6 +6181,8 @@
         var tr = getTrack(webMidi.armedTrack);
         if (!tr.synth) { tr.synth = makeDefaultSynth(tr.patch); }
         tr.synth[pair[1]] = Number(el.value || 0);
+        tr.synth.macro = "custom";
+        syncWebSynthStripUI(tr);
         updateActiveWebSynthVoicesLive();
       });
     });
@@ -5837,8 +6283,35 @@
 
     /* Chord Pads, Drum Grooves, Arpeggiator & Metronome */
     ["ms-chord-ext", "ms-chord-inv", "ms-chord-style"].forEach(function (id) {
-      if (dom.byId(id)) { dom.byId(id).addEventListener("change", renderChordPads); }
+      if (dom.byId(id)) {
+        dom.byId(id).addEventListener("change", function () {
+          renderChordPads();
+          refreshFreeArpPadIfActive();
+        });
+      }
     });
+    var padsBox = dom.byId("ms-chord-pads");
+    if (padsBox) {
+      padsBox.addEventListener("scroll", updatePadScroll);
+      window.addEventListener("resize", updatePadScroll);
+      if (dom.byId("ms-pads-prev")) {
+        dom.byId("ms-pads-prev").addEventListener("click", function () {
+          padsBox.scrollBy({ left: -Math.max(180, Math.round(padsBox.clientWidth * 0.65)), behavior: "smooth" });
+        });
+      }
+      if (dom.byId("ms-pads-next")) {
+        dom.byId("ms-pads-next").addEventListener("click", function () {
+          padsBox.scrollBy({ left: Math.max(180, Math.round(padsBox.clientWidth * 0.65)), behavior: "smooth" });
+        });
+      }
+      if (dom.byId("ms-pads-position")) {
+        dom.byId("ms-pads-position").addEventListener("input", function () {
+          var maxS = Math.max(0, padsBox.scrollWidth - padsBox.clientWidth);
+          padsBox.scrollLeft = (Number(dom.byId("ms-pads-position").value || 0) / 100) * maxS;
+          updatePadScroll();
+        });
+      }
+    }
     if (dom.byId("ms-prog-stamp-btn")) { dom.byId("ms-prog-stamp-btn").addEventListener("click", stampWebProgressionPreset); }
     if (dom.byId("ms-perc-apply-btn")) {
       dom.byId("ms-perc-apply-btn").addEventListener("click", function () {
@@ -5857,10 +6330,11 @@
       dom.byId("ms-perc-clear-grid").addEventListener("click", function () {
         pushUndoSnapshot();
         webMidi.stepGrid = makeEmptyStepGrid();
-        webMidi.tracks.perc.notes = (webMidi.tracks.perc.notes || []).filter(function (n) { return !n.fromGrid; });
+        webMidi.tracks.perc.notes = (webMidi.tracks.perc.notes || []).filter(function (n) { return !n.fromStepGrid; });
         renderStepSequencerGrid();
         renderTrackRack();
         syncWebMidiReadout(null);
+        updateConditioningPreview();
         drawWebPianoRoll();
       });
     }
@@ -5873,20 +6347,60 @@
         b.classList.toggle("on", webMidi.arpLatch);
         b.setAttribute("aria-pressed", String(webMidi.arpLatch));
         b.textContent = webMidi.arpLatch ? "Latch: On" : "Latch";
-        if (!webMidi.arpLatch) {
+        if (webMidi.arpLatch) {
+          webMidi.physHeldSources.forEach(function (entry) {
+            (entry.notes || []).forEach(function (m) {
+              if (!webMidi.latchedNotes.some(function (x) { return x.midi === m && x.tid === entry.tid; })) {
+                webMidi.latchedNotes.push({
+                  midi: m, velocity: entry.velocity || 96, tid: entry.tid,
+                  syncopated: entry.syncopated, bassMidi: entry.bassMidi || null
+                });
+              }
+              markWebKeyActive(m, true);
+            });
+          });
+        } else {
           cancelWebArpVoices();
-          webMidi.latchedNotes.forEach(function (it) { rawWebNoteOff(it.midi, false, it.tid); markWebKeyActive(it.midi, false); });
+          var latchOffBatch = { undoPushed: false, dirtyTracks: new Set() };
+          webMidi.latchedNotes.forEach(function (it) {
+            rawWebNoteOff(it.midi, false, it.tid, latchOffBatch);
+            if (it.bassMidi) { rawWebNoteOff(it.bassMidi, false, "bass", latchOffBatch); }
+            markWebKeyActive(it.midi, false);
+          });
+          if (latchOffBatch.dirtyTracks.size > 0) {
+            latchOffBatch.dirtyTracks.forEach(recomputeTrackQuantize);
+            renderTrackRack();
+            updateConditioningPreview();
+          }
           webMidi.latchedNotes = [];
           webMidi.latchedPadIdx = -1;
           document.querySelectorAll(".ms-chord-pad").forEach(function (c) { setWebPadLatched(c, false); });
+          syncWebMidiReadout(null);
+          drawWebPianoRoll();
         }
       });
     }
     if (dom.byId("ms-arp-order")) {
       dom.byId("ms-arp-order").addEventListener("change", function () {
         syncWebChordFeelControl();
-        if (getWebArpOrder() === "off") { stopFreeWebArpPad(); cancelWebArpVoices(); }
-        else { ensureWebMasterArpClock(); }
+        if (getWebArpOrder() === "off") {
+          stopFreeWebArpPad();
+          cancelWebArpVoices();
+        } else {
+          webMidi.activeVoices.forEach(function (_v, vk) {
+            var sp = String(vk).split(":");
+            if (sp.length > 1) { rawWebNoteOff(Number(sp[1]), true, sp[0]); }
+          });
+          ensureWebMasterArpClock();
+        }
+      });
+    }
+    if (dom.byId("ms-arp-rate")) {
+      dom.byId("ms-arp-rate").addEventListener("change", function () {
+        if (webMidi.arpClockActive) {
+          cancelWebArpVoices(true);
+          ensureWebMasterArpClock();
+        }
       });
     }
 
@@ -5951,7 +6465,7 @@
         unlockAudioCtx();
         webMidi.baseOctave = Math.max(1, webMidi.baseOctave - 1);
         renderWebPianoKeys();
-        playTrackVoice(webMidi.armedTrack, webMidi.baseOctave * 12 + 12, 78, undefined, 0.16);
+        drawWebPianoRoll();
       });
     }
     if (dom.byId("web-midi-oct-up")) {
@@ -5959,7 +6473,7 @@
         unlockAudioCtx();
         webMidi.baseOctave = Math.min(6, webMidi.baseOctave + 1);
         renderWebPianoKeys();
-        playTrackVoice(webMidi.armedTrack, webMidi.baseOctave * 12 + 12, 78, undefined, 0.16);
+        drawWebPianoRoll();
       });
     }
     if (dom.byId("web-midi-sustain")) {
@@ -5983,15 +6497,35 @@
       if (dom.byId(id)) {
         dom.byId(id).addEventListener("change", function () {
           recomputeAllQuantizedNotes();
-          drawWebPianoRoll();
+          if (id === "ms-swing" && hasActiveStepGridCells()) {
+            syncStepGridToPercTrack();
+          } else {
+            drawWebPianoRoll();
+          }
         });
       }
     });
     ["ms-meter-only", "ms-bars-select", "web-midi-key"].forEach(function (id) {
       if (dom.byId(id)) {
         dom.byId(id).addEventListener("change", function () {
+          if (id === "ms-bars-select") {
+            webMidi.userShrankBars = true;
+            var maxBarQ = getMsBars() * quartersPerBar(getMsMeter());
+            if (webMidi.tracks.perc && webMidi.tracks.perc.notes) {
+              webMidi.tracks.perc.notes = webMidi.tracks.perc.notes.filter(function (n) {
+                return !n.fromStepGrid || n.onset_q < maxBarQ - 0.01;
+              });
+            }
+            if ((webMidi.playheadQ || 0) >= maxBarQ) {
+              setWebPlayheadQ(0, { wrapToZero: true, skipDraw: true });
+            }
+          }
+          if ((id === "ms-bars-select" || id === "ms-meter-only") && hasActiveStepGridCells()) {
+            syncStepGridToPercTrack();
+          }
           renderWebPianoKeys();
           renderChordPads();
+          if (id === "web-midi-key") { refreshFreeArpPadIfActive(); }
           updateConditioningPreview();
           if (webSheetCtrl) { webSheetCtrl.invalidate(); }
           drawWebPianoRoll();
@@ -6005,7 +6539,9 @@
       b.addEventListener("click", function () {
         b.classList.toggle("on");
         if (id === "ms-loop-btn") { b.textContent = "Loop: " + (b.classList.contains("on") ? "On" : "Off"); }
-        recomputeAllQuantizedNotes();
+        if (id === "ms-legato-btn" || id === "ms-humanize-btn") {
+          recomputeAllQuantizedNotes();
+        }
         drawWebPianoRoll();
       });
     });
@@ -6169,7 +6705,7 @@
     }
 
     /* Computer Keyboard Piano, Chord Hotkeys, Octave Z/X, Note Names N, Metronome M & Undo/Redo */
-    var held = new Set();
+    var held = new Map();
     var heldPadKeys = new Set();
     window.addEventListener("keydown", function (ev) {
       var tag = (ev.target && ev.target.tagName) || "";
@@ -6195,9 +6731,9 @@
         ev.preventDefault();
         return;
       }
-      if (ev.key === " " && tag !== "BUTTON") {
+      if (ev.key === " ") {
         ev.preventDefault();
-        if (webMidi.playingBack || webMidi.recording) {
+        if (webMidi.playingBack || webMidi.recording || webMidi.vocalRecording) {
           if (dom.byId("web-midi-stop")) { dom.byId("web-midi-stop").click(); }
         } else {
           playWebMidiRec();
@@ -6238,9 +6774,11 @@
       }
 
       if (KBD_MAP[k] !== undefined && !held.has(k)) {
-        held.add(k);
+        var playedMidi = webMidi.baseOctave * 12 + 12 + KBD_MAP[k];
+        var playedTid = webMidi.armedTrack || "lead";
+        held.set(k, { midi: playedMidi, tid: playedTid });
         unlockAudioCtx();
-        webNoteOn(webMidi.baseOctave * 12 + 12 + KBD_MAP[k], 100, undefined, "kbd_" + k);
+        webNoteOn(playedMidi, 100, playedTid, "kbd_" + k);
       }
     });
 
@@ -6253,19 +6791,29 @@
         syncWebChordPadCardActive(padIdx);
       }
       if (KBD_MAP[k] !== undefined && held.has(k)) {
+        var entry = held.get(k);
         held.delete(k);
-        webNoteOff(webMidi.baseOctave * 12 + 12 + KBD_MAP[k], false, undefined, "kbd_" + k);
+        webNoteOff(entry.midi, false, entry.tid, "kbd_" + k);
       }
     });
 
     window.addEventListener("blur", function () {
-      held.forEach(function (k) { webNoteOff(webMidi.baseOctave * 12 + 12 + KBD_MAP[k], false, undefined, "kbd_" + k); });
+      held.forEach(function (entry, k) { webNoteOff(entry.midi, false, entry.tid, "kbd_" + k); });
       held.clear();
       heldPadKeys.forEach(function (k) {
         var pIdx = CHORD_PAD_HOTKEYS.indexOf(k);
         if (pIdx >= 0) { releaseChordPadUp("hkpad_" + pIdx); syncWebChordPadCardActive(pIdx); }
       });
       heldPadKeys.clear();
+      webMidi.activePointers.forEach(function (m, pid) { webNoteOff(m, false, undefined, "ptr_" + pid); });
+      webMidi.activePointers.clear();
+      webMidi.activeChordPointers.forEach(function (idx, pid) {
+        if (idx >= 0) { releaseChordPadUp("pad_ptr_" + pid); syncWebChordPadCardActive(idx); }
+      });
+      webMidi.activeChordPointers.clear();
+      webMidi.liveDrums.forEach(function (m) { rawWebNoteOff(m, false, "perc"); });
+      webMidi.liveDrums.clear();
+      document.querySelectorAll(".ms-drum-pad.active").forEach(function (pad) { pad.classList.remove("active"); });
       stopFreeWebArpPad();
     });
 
@@ -6317,14 +6865,22 @@
         return;
       }
 
-      var hasSavedNotes = false;
-      if (savedSnap && savedSnap.tracks) {
-        Object.keys(savedSnap.tracks).forEach(function (tid) {
-          var t = savedSnap.tracks[tid];
-          if (t && Array.isArray(t.notes) && t.notes.length > 0) { hasSavedNotes = true; }
-        });
+      var hasSavedDraft = false;
+      if (savedSnap && typeof savedSnap === "object") {
+        if (savedSnap.tracks) {
+          Object.keys(savedSnap.tracks).forEach(function (tid) {
+            var t = savedSnap.tracks[tid];
+            if (t && Array.isArray(t.notes) && t.notes.length > 0) { hasSavedDraft = true; }
+          });
+        }
+        if (savedSnap.lyrics || savedSnap.composer ||
+            (savedSnap.customPartIds && savedSnap.customPartIds.length > 0) ||
+            (savedSnap.chordOverrides && Object.keys(savedSnap.chordOverrides).length > 0) ||
+            (savedSnap.title && savedSnap.title !== "Ode to Joy (Studio Arrangement)" && savedSnap.title !== "Studio Arrangement" && savedSnap.title !== "Untitled Arrangement")) {
+          hasSavedDraft = true;
+        }
       }
-      if (hasSavedNotes) {
+      if (hasSavedDraft) {
         restoreSnapshot(savedSnap, true);
         showDraftStatus("Restored local draft");
       } else {

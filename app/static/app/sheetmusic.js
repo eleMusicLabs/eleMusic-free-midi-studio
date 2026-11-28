@@ -20,6 +20,9 @@
     E:     { vf: "E",   fifths: 4,  minor: false, rel: "E",  label: "E Major",       alters: [1, 1, 0, 1, 1, 0, 0], flats: false },
     B:     { vf: "B",   fifths: 5,  minor: false, rel: "B",  label: "B Major",       alters: [1, 1, 0, 1, 1, 1, 0], flats: false },
     "F#":  { vf: "F#",  fifths: 6,  minor: false, rel: "F#", label: "F# Major",      alters: [1, 1, 1, 1, 1, 1, 0], flats: false },
+    "C#":  { vf: "C#",  fifths: 7,  minor: false, rel: "C#", label: "C# Major",      alters: [1, 1, 1, 1, 1, 1, 1], flats: false },
+    Gb:    { vf: "Gb",  fifths: -6, minor: false, rel: "Gb", label: "Gb Major",      alters: [-1, -1, -1, 0, -1, -1, -1], flats: true },
+    Cb:    { vf: "Cb",  fifths: -7, minor: false, rel: "Cb", label: "Cb Major",      alters: [-1, -1, -1, -1, -1, -1, -1], flats: true },
     Db:    { vf: "Db",  fifths: -5, minor: false, rel: "Db", label: "Db Major",      alters: [0, -1, -1, 0, -1, -1, -1], flats: true },
     Ab:    { vf: "Ab",  fifths: -4, minor: false, rel: "Ab", label: "Ab Major",      alters: [0, -1, -1, 0, 0, -1, -1], flats: true },
     Eb:    { vf: "Eb",  fifths: -3, minor: false, rel: "Eb", label: "Eb Major",      alters: [0, 0, -1, 0, 0, -1, -1], flats: true },
@@ -31,6 +34,9 @@
     "F#m": { vf: "F#m", fifths: 3,  minor: true,  tonicPc: 6,  leadStep: 2, leadAlt: 1, label: "F# Minor",  alters: [1, 0, 0, 1, 1, 0, 0], flats: false },
     "C#m": { vf: "C#m", fifths: 4,  minor: true,  tonicPc: 1,  leadStep: 6, leadAlt: 1, label: "C# Minor",  alters: [1, 1, 0, 1, 1, 0, 0], flats: false },
     "G#m": { vf: "G#m", fifths: 5,  minor: true,  tonicPc: 8,  leadStep: 3, leadAlt: 2, label: "G# Minor",  alters: [1, 1, 0, 1, 1, 1, 0], flats: false },
+    "D#m": { vf: "D#m", fifths: 6,  minor: true,  tonicPc: 3,  leadStep: 1, leadAlt: 2, label: "D# Minor",  alters: [1, 1, 1, 1, 1, 1, 0], flats: false },
+    "A#m": { vf: "A#m", fifths: 7,  minor: true,  tonicPc: 10, leadStep: 5, leadAlt: 2, label: "A# Minor",  alters: [1, 1, 1, 1, 1, 1, 1], flats: false },
+    Abm:   { vf: "Abm", fifths: -7, minor: true,  tonicPc: 8,  leadStep: 4, leadAlt: 0, label: "Ab Minor",  alters: [-1, -1, -1, -1, -1, -1, -1], flats: true },
     Ebm:   { vf: "Ebm", fifths: -6, minor: true,  tonicPc: 3,  leadStep: 1, leadAlt: 0, label: "Eb Minor",  alters: [0, -1, -1, 0, -1, -1, -1], flats: true },
     Bbm:   { vf: "Bbm", fifths: -5, minor: true,  tonicPc: 10, leadStep: 5, leadAlt: 0, label: "Bb Minor",  alters: [0, -1, -1, 0, -1, -1, -1], flats: true },
     Fm:    { vf: "Fm",  fifths: -4, minor: true,  tonicPc: 5,  leadStep: 2, leadAlt: 0, label: "F Minor",   alters: [0, -1, -1, 0, 0, -1, -1], flats: true },
@@ -1754,7 +1760,7 @@
      3. Pure Standalone Vector SVG
      ============================================================================================== */
 
-  var winAnsiSpecials = "€\u0000‚ƒ„…†‡ˆ‰Š‹Œ\u0000Ž\u0000\u0000‘’“”•– - ˜™š›œ\u0000žŸ";
+  var winAnsiSpecials = "€\u0000‚ƒ„…†‡ˆ‰Š‹Œ\u0000Ž\u0000\u0000‘’“”•\u2013\u2014˜™š›œ\u0000žŸ";
   function pdfByte(ch) {
     var cp = ch.codePointAt(0);
     if ((cp >= 32 && cp <= 126) || (cp >= 160 && cp <= 255)) return cp;
@@ -2080,6 +2086,7 @@
       showHeader: true,
       measureOnly: true
     });
+    if (measured && measured.width > svgW) { svgW = measured.width; }
     var svgH = measured ? measured.height : 600;
     var elements = [];
     var pathBuf = [];
@@ -2773,6 +2780,9 @@
         }
       }
       if (!bestMeasure) { return null; }
+      if (ly < bestMeasure.trebleTopY - 40 || ly > bestMeasure.bassBottomY + 46) {
+        return null;
+      }
 
       var midGapY = (bestMeasure.trebleBottomY + bestMeasure.bassTopY) * 0.5;
       var clef = ly < midGapY ? "treble" : "bass";
@@ -2783,7 +2793,7 @@
 
       var tickInBar = inverseTickFromX(bestMeasure.anchors, lx, eng.scoreModel.meter.barTicks);
       var rawBeatQ = bestMeasure.barIndex * eng.scoreModel.meter.qPerBar + (tickInBar / TPQ);
-      var inScrubBand = ly >= bestMeasure.trebleTopY - 32 && ly <= bestMeasure.trebleTopY - 6;
+      var inScrubBand = ly >= bestMeasure.trebleTopY - 40 && ly <= bestMeasure.trebleTopY - 6;
 
       return {
         measure: bestMeasure,
@@ -2828,8 +2838,10 @@
         /* 2. Erase tool or Right-Click / Option-Click */
         if (tool === "erase" || ev.button === 2 || ev.altKey) {
           if (ev.preventDefault) { ev.preventDefault(); }
+          var didErase = false;
           if (hitWrap) {
             host.pushUndo();
+            didErase = true;
             host.deleteNote(hitWrap.hit.trackId, hitWrap.hit.noteRef);
             if (state.selectedRef && state.selectedRef.noteRef === hitWrap.hit.noteRef) {
               state.selectedRef = null;
@@ -2838,12 +2850,16 @@
             state.cacheKey = "";
             host.notifyNotesChanged(null);
           }
-          state.dragOp = { action: "erase" };
+          state.dragOp = { action: "erase", undoPushed: didErase };
+          if (c.setPointerCapture && ev.pointerId !== undefined) {
+            try { c.setPointerCapture(ev.pointerId); } catch (_eEr) {}
+          }
           return;
         }
 
         /* 3. Scrub tool, Shift+Click, or click in top measure number / chord strip */
         if (tool === "scrub" || ev.shiftKey || (!hitWrap && loc && loc.inScrubBand)) {
+          state.selectedRef = null;
           if (loc) {
             var snapSub = 0.25;
             host.setPlayheadQ(Math.max(0, Math.round(loc.beatQ / snapSub) * snapSub));
@@ -2851,6 +2867,16 @@
             if (c.setPointerCapture && ev.pointerId !== undefined) {
               try { c.setPointerCapture(ev.pointerId); } catch (_e) {}
             }
+          } else {
+            render();
+          }
+          return;
+        }
+
+        if (!hitWrap && !loc) {
+          if (state.selectedRef) {
+            state.selectedRef = null;
+            render();
           }
           return;
         }
@@ -2957,7 +2983,14 @@
         if (state.dragOp.action === "erase") {
           var eraseHit = findHitNoteAt(pt.x, pt.y);
           if (eraseHit) {
+            if (!state.dragOp.undoPushed) {
+              host.pushUndo();
+              state.dragOp.undoPushed = true;
+            }
             host.deleteNote(eraseHit.hit.trackId, eraseHit.hit.noteRef);
+            if (state.selectedRef && state.selectedRef.noteRef === eraseHit.hit.noteRef) {
+              state.selectedRef = null;
+            }
             state.cacheKey = "";
             host.notifyNotesChanged(null);
           }
@@ -3071,6 +3104,11 @@
     function handleSelectedNoteKey(ev) {
       if (state.viewKind === "roll" || !state.selectedRef || !state.selectedRef.noteRef) { return false; }
       var k = ev.key;
+      if (k === "Escape") {
+        state.selectedRef = null;
+        render();
+        return true;
+      }
       var n = state.selectedRef.noteRef;
       var gridQ = host.getQuantizeStepQ ? (host.getQuantizeStepQ() || 0.25) : 0.25;
       if (k === "Delete" || k === "Backspace") {
@@ -3106,13 +3144,39 @@
     function applyDurationToSelected(durBeats, isDotted) {
       state.drawDurQ = durBeats;
       state.drawDotted = Boolean(isDotted);
-      if (state.selectedRef && state.selectedRef.noteRef && durBeats > 0) {
-        host.pushUndo();
-        var eff = durBeats * (isDotted ? 1.5 : 1.0);
-        state.selectedRef.noteRef.rawDurQ = eff;
-        state.selectedRef.noteRef.dur_q = eff;
-        state.cacheKey = "";
-        host.finalizeEdit();
+      if (state.selectedRef && state.selectedRef.noteRef) {
+        var n = state.selectedRef.noteRef;
+        var baseDur = durBeats > 0 ? durBeats : 0;
+        if (baseDur > 0) {
+          host.pushUndo();
+          var eff = baseDur * (isDotted ? 1.5 : 1.0);
+          n.rawDurQ = eff;
+          n.dur_q = eff;
+          n.sheetExplicitDur = true;
+          state.cacheKey = "";
+          host.finalizeEdit();
+        } else if (n.dur_q > 0) {
+          var stdList = [4, 2, 1, 0.5, 0.25];
+          var curD = Number(n.dur_q) || 0.25;
+          var bestBase = 0;
+          for (var si = 0; si < stdList.length; si++) {
+            if (Math.abs(curD - stdList[si]) < 0.04 || Math.abs(curD - stdList[si] * 1.5) < 0.04) {
+              bestBase = stdList[si];
+              break;
+            }
+          }
+          if (bestBase > 0) {
+            var nextEff = bestBase * (isDotted ? 1.5 : 1.0);
+            if (Math.abs(nextEff - curD) > 0.02) {
+              host.pushUndo();
+              n.rawDurQ = nextEff;
+              n.dur_q = nextEff;
+              n.sheetExplicitDur = true;
+              state.cacheKey = "";
+              host.finalizeEdit();
+            }
+          }
+        }
       }
     }
 
@@ -3121,14 +3185,21 @@
       if (state.selectedRef && state.selectedRef.noteRef) {
         host.pushUndo();
         var n = state.selectedRef.noteRef;
+        var prevPref = n.accPref || "";
         n.accPref = accCode || null;
         if (accCode === "#" || accCode === "b" || accCode === "n") {
           var cur = Number(n.midi) || 60;
           var pc = ((cur % 12) + 12) % 12;
           var isBlack = [1, 3, 6, 8, 10].indexOf(pc) >= 0;
-          if (accCode === "n" && isBlack) { n.midi = cur - 1; }
-          else if (accCode === "#" && !isBlack) { n.midi = Math.min(108, cur + 1); }
-          else if (accCode === "b" && !isBlack) { n.midi = Math.max(21, cur - 1); }
+          var keyMeta = (state.engraved && state.engraved.scoreModel && KEY_INFO[state.engraved.scoreModel.key]) || KEY_INFO.C;
+          var isFlatSpell = prevPref === "b" || (prevPref !== "#" && Boolean(keyMeta && keyMeta.flats));
+          if (accCode === "n" && isBlack) {
+            n.midi = isFlatSpell ? Math.min(108, cur + 1) : Math.max(21, cur - 1);
+          } else if (accCode === "#" && !isBlack) {
+            n.midi = Math.min(108, cur + 1);
+          } else if (accCode === "b" && !isBlack) {
+            n.midi = Math.max(21, cur - 1);
+          }
           host.previewNote(state.selectedRef.trackId, n.midi, n.velocity || 92, 0.16);
         }
         state.cacheKey = "";
@@ -3180,6 +3251,7 @@
         var barsPerSys = model.meter.barTicks >= 108 ? 3 : 4;
         var pngW = 1040;
         var dims = engraveSystemsOnContext(null, model, { width: pngW, barsPerSystem: barsPerSys, showHeader: true, measureOnly: true });
+        if (dims && dims.width > pngW) { pngW = dims.width; }
         var pngH = dims ? dims.height : 640;
         var hiCanvas = document.createElement("canvas");
         var pngScale = bitmapScale(pngW, pngH, 2);
@@ -3199,6 +3271,13 @@
           });
           var dataUrl = hiCanvas.toDataURL("image/png");
           if (dataUrl === "data:,") { sheetStatus("PNG export could not fit this sheet. Choose SVG or PDF to export every bar."); return null; }
+          var b64Idx = dataUrl.indexOf(";base64,");
+          if (b64Idx > 0 && typeof atob === "function") {
+            var binStr = atob(dataUrl.slice(b64Idx + 8));
+            var u8Png = new Uint8Array(binStr.length);
+            for (var bi = 0; bi < binStr.length; bi++) { u8Png[bi] = binStr.charCodeAt(bi); }
+            return downloadBytes(u8Png, "image/png", ".png");
+          }
           var slug = sheetFilenameStem(model.title);
           var a = document.createElement("a");
           a.href = dataUrl;

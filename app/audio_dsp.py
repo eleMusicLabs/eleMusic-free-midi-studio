@@ -60,26 +60,27 @@ def import_wav_bytes_to_session(data: bytes, *, fallback_title: str = "Imported 
         raise ME.MidiStudioError("Choose a WAV file up to 25 MB.")
     try:
         wf = wave.open(io.BytesIO(data), "rb")
-    except wave.Error as exc:
-        raise ME.MidiStudioError(f"Invalid PCM WAV file: {exc}") from exc
-
-    with wf:
-        n_ch = wf.getnchannels()
-        sampwidth = wf.getsampwidth()
-        sr = wf.getframerate()
-        n_frames = wf.getnframes()
-        if n_ch < 1 or n_ch > 8 or sr < 8000 or sr > 192000 or sampwidth not in (1, 2, 3, 4):
-            raise ME.MidiStudioError("Unsupported WAV channel count or sample rate.")
-        max_frames = int(min(n_frames, MAX_WAV_SECONDS * sr))
-        raw = wf.readframes(max_frames)
+        with wf:
+            n_ch = wf.getnchannels()
+            sampwidth = wf.getsampwidth()
+            sr = wf.getframerate()
+            n_frames = wf.getnframes()
+            if n_ch < 1 or n_ch > 8 or sr < 8000 or sr > 192000 or sampwidth not in (1, 2, 3, 4):
+                raise ME.MidiStudioError("Unsupported WAV channel count or sample rate.")
+            max_frames = int(min(n_frames, MAX_WAV_SECONDS * sr))
+            raw = wf.readframes(max_frames)
+    except ME.MidiStudioError:
+        raise
+    except (wave.Error, EOFError, struct.error, ValueError) as exc:
+        raise ME.MidiStudioError(f"Invalid or truncated PCM WAV file: {exc}") from exc
 
     step_bytes = sampwidth * n_ch
     total_frames = len(raw) // step_bytes
     if total_frames < sr // 8:
         raise ME.MidiStudioError("WAV recording is too short to extract notes.")
 
-    # Downsample to ~16 kHz mono for fast deterministic YIN analysis
-    dec = max(1, sr // 16000)
+    # Downsample to ~8 kHz mono for fast deterministic YIN pitch analysis
+    dec = max(1, sr // 8000)
     eff_sr = sr // dec
     mono: list[float] = []
     for f_idx in range(0, total_frames, dec):

@@ -75,7 +75,7 @@ FAQ_ITEMS = (
         "q": "How do computer keyboard controls and USB/Bluetooth MIDI controllers work?",
         "a": (
             "Click the Keyboard Control button (or press keys A through K and W through U on your laptop keyboard) to play "
-            "two octaves of velocity-ready notes, Z/X to shift octaves, 1 through 9 to trigger diatonic chord pads, S for sustain, "
+            "two octaves of velocity-ready notes, Z/X to shift octaves, N to toggle note names on keys, 1 through 9 to trigger diatonic chord pads, "
             "M for metronome, and Space to play or stop. Plug in any USB or Bluetooth MIDI keyboard and click Connect MIDI "
             "for polyphonic Web MIDI input with sustain pedal, pitch bend, mod wheel, split-hand routing, and 24 PPQN clock sync."
         ),
@@ -229,12 +229,17 @@ def build_home_jsonld() -> str:
 
 
 def build_about_jsonld() -> str:
+    return build_page_jsonld(path="/about", name=f"About {SITE_NAME} & eleMusic Inc.", breadcrumb_label="About", page_type="AboutPage")
+
+
+def build_page_jsonld(*, path: str, name: str, breadcrumb_label: str, page_type: str = "WebPage") -> str:
+    full_url = f"{SITE_ORIGIN}{path}"
     graph = [
         {
-            "@type": "AboutPage",
-            "@id": f"{SITE_ORIGIN}/about#page",
-            "url": f"{SITE_ORIGIN}/about",
-            "name": f"About {SITE_NAME} & eleMusic Inc.",
+            "@type": page_type,
+            "@id": f"{full_url}#page",
+            "url": full_url,
+            "name": name,
             "isPartOf": {"@id": f"{SITE_ORIGIN}/#website"},
             "about": {"@id": f"{SITE_ORIGIN}/#app"},
             "publisher": {"@id": "https://elemusic.fm/#org"},
@@ -243,7 +248,7 @@ def build_about_jsonld() -> str:
             "@type": "BreadcrumbList",
             "itemListElement": [
                 {"@type": "ListItem", "position": 1, "name": SITE_NAME, "item": f"{SITE_ORIGIN}/"},
-                {"@type": "ListItem", "position": 2, "name": "About", "item": f"{SITE_ORIGIN}/about"},
+                {"@type": "ListItem", "position": 2, "name": breadcrumb_label, "item": full_url},
             ],
         },
     ]
@@ -327,7 +332,7 @@ Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816,
 - **Export .MIDI, .MID & Sheet Music Free**: Export multi-track Format-1 480 PPQ `.midi` and `.mid` files (full arrangement, harmony/backing only, or Format-0 single-track) plus print-ready Multi-Page Vector PDF scores, MusicXML 4.0 (`.musicxml` and compressed `.mxl`), Vector SVG, Concert PNG, ABC notation (`.abc`), and stereo 16-bit WAV audio (`.wav`).
 - **Import Sheet Music & MIDI**: Import vector-engraved and scanned PDF sheet music (on-device optical music recognition), uncompressed and compressed MusicXML (`.musicxml`, `.mxl`, `.xml`), Standard MIDI Files (`.mid`, `.midi`), ABC notation (`.abc`), and PCM `.wav` melodies.
 - **Multi-Track Browser DAW + Grand Staff**: Compose across Lead/Melody, Chords & Keys, Bass, Percussion & Kit (GM Ch. 10), Counter/Strings, and up to 12 additional custom instrument tracks. Switch live between Interactive Piano Roll, VexFlow 4.2.5 Double-Bar Piano Grand Staff Sheet Music, and Split View.
-- **Keyboard Button & Hardware Web MIDI Control**: Play directly from your computer keyboard (`A-K` white keys, `W-U` sharps/flats, `Z/X` octave shift, `1-9` chord pads, `S` sustain, `Space` play/stop), Touch Piano strip, or plug-and-play USB/Bluetooth MIDI controllers (sustain CC64, pitch bend, mod wheel CC1, split-hand routing, velocity curves, 24 PPQN clock sync).
+- **Keyboard Button & Hardware Web MIDI Control**: Play directly from your computer keyboard (`A-K` white keys, `W-U` sharps/flats, `Z/X` octave shift, `N` note labels toggle, `1-9` chord pads, `M` metronome, `Space` play/stop), Touch Piano strip, or plug-and-play USB/Bluetooth MIDI controllers (sustain CC64, pitch bend, mod wheel CC1, split-hand routing, velocity curves, 24 PPQN clock sync).
 - **19 Instruments, Chord Pads, Arpeggiator & Drum Sequencer**: Includes 5-knob filter/envelope/chorus synth strip, 12 diatonic + borrowed chord pads with 1-click 4-bar progression stamping, beat-locked arpeggiator with latch, 16-step percussion sequencer with 7 studio grooves, and a 100% deterministic Lerdahl-Jackendoff + Viterbi music-theory rhythm cleaner (zero AI).
 
 ## Need Full Song Production or Business Music Streaming? (Our Two Paid Services)

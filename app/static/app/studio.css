@@ -1917,6 +1917,10 @@ select,
   .workstation-shell {
     padding: 8px;
   }
+  .site-header,
+  .ms-sticky-transport {
+    position: static;
+  }
   .ms-piano-console {
     grid-template-columns: 56px minmax(0, 1fr);
   }

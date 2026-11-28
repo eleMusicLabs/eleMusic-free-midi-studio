@@ -84,9 +84,31 @@ def parse_meter(meter_str: str | None) -> dict[str, Any]:
     }
 
 
+def _num_float(val: Any, default: float = 0.0) -> float:
+    if val is None or isinstance(val, bool):
+        return default
+    try:
+        f = float(val)
+        return f if math.isfinite(f) else default
+    except (TypeError, ValueError):
+        return default
+
+
+def _num_int(val: Any, default: int = 0) -> int:
+    return int(round(_num_float(val, float(default))))
+
+
 def infer_key(pitched_notes: list[dict[str, Any]], explicit_key: str | None = None) -> dict[str, Any]:
     clean_k = str(explicit_key or "").strip()
-    if clean_k and clean_k.lower() not in ("auto", "pent", ""):
+    if clean_k.lower() == "pent":
+        return {
+            "key": "pent",
+            "tonic_pc": 0,
+            "minor": False,
+            "triad_pcs": frozenset({0, 2, 4, 7, 9}),
+            "dominant_pc": 7,
+        }
+    if clean_k and clean_k.lower() not in ("auto", ""):
         base = clean_k.split()[0]
         if base in KEY_TONIC_BY_NAME:
             t_pc, is_min = KEY_TONIC_BY_NAME[base]
@@ -647,6 +669,8 @@ def apply_engraving_polish(
     for t_pos, tr in enumerate(tracks_in):
         role = str(tr.get("role") or ("perc" if tr.get("id") == "perc" else "melody"))
         for n_pos, n in enumerate(tr.get("notes") or []):
+            if not isinstance(n, dict):
+                continue
             flat.append({
                 "global_idx": g_counter,
                 "track_pos": t_pos,
@@ -654,12 +678,12 @@ def apply_engraving_polish(
                 "role": role,
                 "note_pos": n_pos,
                 "orig": n,
-                "midi": int(round(float(n.get("midi", 60)))),
-                "raw_on": float(n.get("rawOnsetQ", n.get("onset_q", 0.0))),
-                "raw_dur": max(0.05, float(n.get("rawDurQ", n.get("dur_q", 0.25)))),
-                "cur_on": float(n.get("onset_q", 0.0)),
-                "cur_dur": max(0.05, float(n.get("dur_q", 0.25))),
-                "velocity": int(round(float(n.get("velocity", 96)))),
+                "midi": max(0, min(127, _num_int(n.get("midi"), 60))),
+                "raw_on": max(0.0, _num_float(n.get("rawOnsetQ", n.get("onset_q")), 0.0)),
+                "raw_dur": max(0.05, _num_float(n.get("rawDurQ", n.get("dur_q")), 0.25)),
+                "cur_on": max(0.0, _num_float(n.get("onset_q"), 0.0)),
+                "cur_dur": max(0.05, _num_float(n.get("dur_q"), 0.25)),
+                "velocity": max(1, min(127, _num_int(n.get("velocity"), 96))),
             })
             g_counter += 1
 

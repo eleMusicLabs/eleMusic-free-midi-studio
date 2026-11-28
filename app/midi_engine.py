@@ -54,6 +54,28 @@ PATCH_GM_PROGRAM = {
     "vocal_lead": 52,
 }
 
+PATCH_DISPLAY_NAMES = {
+    "piano": "Grand Piano",
+    "felt_piano": "Intimate Felt Piano",
+    "rhodes": "Rhodes Electric Piano",
+    "synth": "Analog Synth Lead",
+    "strings": "Chamber Strings",
+    "solo_violin": "Solo Violin",
+    "flute": "Expressive Flute",
+    "alto_sax": "Alto Saxophone",
+    "french_horn": "French Horns",
+    "nylon_guitar": "Nylon Acoustic Guitar",
+    "harp": "Concert Harp",
+    "pluck": "Marimba / Pluck",
+    "pad": "Warm Cloud Pad",
+    "upright_bass": "Upright Acoustic Bass",
+    "electric_bass": "Fingered Electric Bass",
+    "synth_bass": "Analog Sub / Synth Bass",
+    "cello_bass": "Bowed Cello / Contrabass",
+    "studio_perc": "Studio Percussion & Kit",
+    "vocal_lead": "Expressive Vocal Lead",
+}
+
 # 12 curated Studio Percussion & Kit voices (GM Channel 10 note numbers + musical metadata)
 PERC_VOICES = (
     {"id": "shaker", "name": "Shaker", "midi": 82, "kind": "small", "vcsl": "shaker-vcsl", "vcsl_notes": (60, 61)},
@@ -582,13 +604,28 @@ def _is_polyphonic_note_stream(notes: list[dict]) -> bool:
     return False
 
 
+def _safe_float(val: object, default: float = 0.0) -> float:
+    if val is None or isinstance(val, bool):
+        return default
+    try:
+        f = float(val)  # type: ignore[arg-type]
+        return f if math.isfinite(f) else default
+    except (TypeError, ValueError):
+        return default
+
+
+def _safe_int(val: object, default: int = 0) -> int:
+    return int(round(_safe_float(val, float(default))))
+
+
 def normalize_session(raw: dict) -> dict:
     """Validate and normalize an `elemusic-midi-studio/1` JSON payload into canonical beat-domain form."""
     if not isinstance(raw, dict):
         raise MidiStudioError("MIDI Studio session must be a JSON object.")
     title = " ".join(str(raw.get("title") or "MIDI Studio Arrangement").split()).strip()[:100] or "MIDI Studio Arrangement"
     composer = " ".join(str(raw.get("composer") or "").split()).strip()[:80]
-    bpm = max(36, min(260, int(round(float(raw.get("bpm") or 120)))))
+    tempo_marking = " ".join(str(raw.get("tempo_marking") or "auto").split()).strip()[:32] or "auto"
+    bpm = max(36, min(260, _safe_int(raw.get("bpm"), 120)))
     meter = str(raw.get("meter") or "4/4").strip()
     if meter not in SUPPORTED_METERS:
         meter = "4/4"
@@ -603,8 +640,8 @@ def normalize_session(raw: dict) -> dict:
     )
     raw_grid = q_cfg.get("grid") if q_cfg.get("grid") is not None else q_cfg.get("quantize")
     grid = str(raw_grid if raw_grid is not None else ("0" if is_verbatim_raw else "16")).strip()
-    strength = max(0.0, min(1.0, float(q_cfg.get("strength", 0.0 if is_verbatim_raw else 1.0))))
-    raw_swing = float(q_cfg.get("swing", 0.50))
+    strength = max(0.0, min(1.0, _safe_float(q_cfg.get("strength"), 0.0 if is_verbatim_raw else 1.0)))
+    raw_swing = _safe_float(q_cfg.get("swing"), 0.50)
     if raw_swing > 1.0:
         raw_swing = raw_swing / 100.0
     swing = max(0.50, min(0.75, raw_swing))
@@ -614,7 +651,7 @@ def normalize_session(raw: dict) -> dict:
     if isinstance(raw_hum, bool):
         humanize = 0.25 if raw_hum else 0.0
     else:
-        humanize = max(0.0, min(1.0, float(raw_hum or 0.0)))
+        humanize = max(0.0, min(1.0, _safe_float(raw_hum, 0.0)))
 
     raw_tracks = raw.get("tracks") if isinstance(raw.get("tracks"), dict) else {}
     sec_per_q = 60.0 / bpm
@@ -633,34 +670,38 @@ def normalize_session(raw: dict) -> dict:
         patch = str(t_in.get("patch") or spec["default_patch"]).strip()
         if patch not in PATCH_GM_PROGRAM:
             patch = spec["default_patch"]
+        disp_name = " ".join(str(t_in.get("display_name") or t_in.get("name") or spec["name"]).split()).strip()[:48] or spec["name"]
         muted = bool(t_in.get("muted", t_in.get("mute", False)))
         solo = bool(t_in.get("solo", False))
         effective_active = solo if any_solo else (not muted)
-        vol = max(0.0, min(1.5, float(t_in.get("volume", 1.0))))
-        pan = max(-1.0, min(1.0, float(t_in.get("pan", 0.0))))
+        vol = max(0.0, min(1.5, _safe_float(t_in.get("volume"), 1.0)))
+        pan = max(-1.0, min(1.0, _safe_float(t_in.get("pan"), 0.0)))
 
         in_notes = t_in.get("notes") if isinstance(t_in.get("notes"), list) else []
         norm_in = []
         for n in in_notes[:20000]:
             if not isinstance(n, dict):
                 continue
-            midi_p = max(0, min(127, int(n.get("midi", 60))))
+            midi_p = max(0, min(127, _safe_int(n.get("midi"), 60)))
             if "raw_onset_q" in n or "onset_q" in n:
-                r_on = float(n.get("raw_onset_q", n.get("onset_q", 0.0)))
-                r_dur = float(n.get("raw_dur_q", n.get("dur_q", 0.25)))
+                r_on = _safe_float(n.get("raw_onset_q", n.get("onset_q")), 0.0)
+                r_dur = _safe_float(n.get("raw_dur_q", n.get("dur_q")), 0.25)
             else:
-                on_s = float(n.get("onsetSec", 0.0))
-                end_s = float(n.get("endSec", on_s + 0.2))
+                on_s = _safe_float(n.get("onsetSec"), 0.0)
+                end_s = _safe_float(n.get("endSec"), on_s + 0.2)
                 r_on = max(0.0, on_s / sec_per_q)
                 r_dur = max(0.03125, (end_s - on_s) / sec_per_q)
-            n_norm = {
+            n_norm: dict = {
                 "midi": midi_p,
                 "raw_onset_q": max(0.0, r_on),
                 "raw_dur_q": max(0.03125, r_dur),
-                "raw_velocity": max(1, min(127, int(n.get("raw_velocity", n.get("velocity", 96))))),
+                "raw_velocity": max(1, min(127, _safe_int(n.get("raw_velocity", n.get("velocity")), 96))),
             }
-            if n.get("staff") in ("treble", "bass"):
-                n_norm["staff"] = n["staff"]
+            staff_v = n.get("staff") or n.get("staffOverride")
+            if staff_v in ("treble", "bass"):
+                n_norm["staff"] = staff_v
+            if n.get("accPref") in ("#", "b", "n"):
+                n_norm["accPref"] = n["accPref"]
             if n.get("voice") in (1, 2, "1", "2"):
                 n_norm["voice"] = int(n["voice"])
             if n.get("articulation") in ("staccato", "accent", "staccato_accent", "fermata"):
@@ -687,8 +728,9 @@ def normalize_session(raw: dict) -> dict:
 
         tracks_out[tid] = {
             "id": tid,
-            "name": spec["name"],
-            "channel": spec["channel"],
+            "name": disp_name,
+            "display_name": disp_name,
+            "channel": DRUM_CHANNEL if patch == "studio_perc" else spec["channel"],
             "patch": patch,
             "gm_program": PATCH_GM_PROGRAM.get(patch, 0),
             "volume": round(vol, 3),
@@ -705,7 +747,11 @@ def normalize_session(raw: dict) -> dict:
     # Normalize optional user-added `custom_parts` (extra multi-instrument tracks, up to 12)
     raw_custom = raw.get("custom_parts") if isinstance(raw.get("custom_parts"), list) else []
     custom_parts_out: list[dict] = []
-    extra_channels = (5, 6, 7, 8, 10, 11, 12, 13, 14, 15)
+    used_core_chs = {tracks_out[tid]["channel"] for tid in TRACK_IDS if tracks_out[tid]["notes"]}
+    base_extra = [ch for ch in range(16) if ch != DRUM_CHANNEL and ch not in used_core_chs]
+    for fallback_ch in (5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 3, 4):
+        if fallback_ch not in base_extra:
+            base_extra.append(fallback_ch)
     any_custom_solo = any(isinstance(cp, dict) and bool(cp.get("solo")) for cp in raw_custom)
     global_solo = any_solo or any_custom_solo
     if any_custom_solo and not any_solo:
@@ -727,28 +773,38 @@ def normalize_session(raw: dict) -> dict:
         cp_muted = bool(cp.get("muted", cp.get("mute", False)))
         cp_solo = bool(cp.get("solo", False))
         cp_active = cp_solo if global_solo else (not cp_muted)
-        cp_vol = max(0.0, min(1.5, float(cp.get("volume", 1.0))))
-        cp_pan = max(-1.0, min(1.0, float(cp.get("pan", 0.15 if idx_cp % 2 == 0 else -0.15))))
+        cp_vol = max(0.0, min(1.5, _safe_float(cp.get("volume"), 1.0)))
+        cp_pan = max(-1.0, min(1.0, _safe_float(cp.get("pan"), 0.15 if idx_cp % 2 == 0 else -0.15)))
         cp_in_notes = cp.get("notes") if isinstance(cp.get("notes"), list) else []
         cp_norm = []
         for n in cp_in_notes[:8000]:
             if not isinstance(n, dict):
                 continue
-            midi_p = max(0, min(127, int(n.get("midi", 60))))
+            midi_p = max(0, min(127, _safe_int(n.get("midi"), 60)))
             if "raw_onset_q" in n or "onset_q" in n:
-                r_on = float(n.get("raw_onset_q", n.get("onset_q", 0.0)))
-                r_dur = float(n.get("raw_dur_q", n.get("dur_q", 0.25)))
+                r_on = _safe_float(n.get("raw_onset_q", n.get("onset_q")), 0.0)
+                r_dur = _safe_float(n.get("raw_dur_q", n.get("dur_q")), 0.25)
             else:
-                on_s = float(n.get("onsetSec", 0.0))
-                end_s = float(n.get("endSec", on_s + 0.2))
+                on_s = _safe_float(n.get("onsetSec"), 0.0)
+                end_s = _safe_float(n.get("endSec"), on_s + 0.2)
                 r_on = max(0.0, on_s / sec_per_q)
                 r_dur = max(0.03125, (end_s - on_s) / sec_per_q)
-            cp_norm.append({
+            cp_item: dict = {
                 "midi": midi_p,
                 "raw_onset_q": max(0.0, r_on),
                 "raw_dur_q": max(0.03125, r_dur),
-                "raw_velocity": max(1, min(127, int(n.get("raw_velocity", n.get("velocity", 92))))),
-            })
+                "raw_velocity": max(1, min(127, _safe_int(n.get("raw_velocity", n.get("velocity")), 92))),
+            }
+            staff_cp = n.get("staff") or n.get("staffOverride")
+            if staff_cp in ("treble", "bass"):
+                cp_item["staff"] = staff_cp
+            if n.get("accPref") in ("#", "b", "n"):
+                cp_item["accPref"] = n["accPref"]
+            if n.get("voice") in (1, 2, "1", "2"):
+                cp_item["voice"] = int(n["voice"])
+            if n.get("articulation") in ("staccato", "accent", "staccato_accent", "fermata"):
+                cp_item["articulation"] = n["articulation"]
+            cp_norm.append(cp_item)
         cp_q = quantize_note_list(
             cp_norm, grid=grid, strength=strength, swing=swing,
             snap_ends=snap_ends, legato_monophonic=(cp_role == "melody" and legato_lead), humanize=humanize,
@@ -757,7 +813,7 @@ def normalize_session(raw: dict) -> dict:
             max_end_q = max(max_end_q, max(x["onset_q"] + x["dur_q"] for x in cp_q))
             role_bucket = "lead" if cp_role == "melody" else cp_role
             notes_by_track[role_bucket] = sorted(notes_by_track[role_bucket] + cp_q, key=lambda x: (x["onset_q"], -x["midi"]))
-        ch_num = extra_channels[idx_cp % len(extra_channels)]
+        ch_num = DRUM_CHANNEL if cp_patch == "studio_perc" else base_extra[idx_cp % len(base_extra)]
         custom_parts_out.append({
             "id": cp_id,
             "name": cp_name,
@@ -774,7 +830,7 @@ def normalize_session(raw: dict) -> dict:
             "synth": _normalize_synth_params(cp.get("synth")),
         })
 
-    explicit_bars = int(raw.get("bars") or 0)
+    explicit_bars = _safe_int(raw.get("bars"), 0)
     computed_bars = max(1, int(math.ceil(max_end_q / q_per_bar - 1e-6))) if max_end_q > 0 else 4
     n_bars = max(computed_bars, min(512, explicit_bars)) if explicit_bars > 0 else computed_bars
 
@@ -796,22 +852,27 @@ def normalize_session(raw: dict) -> dict:
                 continue
             if ":" in str(k_str):
                 b_s, bt_s = str(k_str).split(":", 1)
-                b_i, bt_f = int(b_s), float(bt_s)
+                b_i, bt_f = _safe_int(b_s, -1), _safe_float(bt_s, 0.0)
             else:
-                b_i, bt_f = int(k_str), 0.0
+                b_i, bt_f = _safe_int(k_str, -1), 0.0
             if 0 <= b_i < n_bars:
                 chord_overrides.append({"bar": b_i, "beat_q": round(bt_f, 4), "symbol": sym_s})
     elif isinstance(raw_co, list):
         for row in raw_co:
             if isinstance(row, dict) and str(row.get("symbol") or "").strip():
-                b_i = int(row.get("bar", 0))
-                bt_f = float(row.get("beat_q", 0.0))
+                b_i = _safe_int(row.get("bar"), 0)
+                bt_f = _safe_float(row.get("beat_q"), 0.0)
                 if 0 <= b_i < n_bars:
                     chord_overrides.append({"bar": b_i, "beat_q": round(bt_f, 4), "symbol": str(row["symbol"]).strip()})
     chord_overrides.sort(key=lambda r: (r["bar"], r["beat_q"]))
 
     raw_key = str(raw.get("key") or "auto").strip()
-    resolved_key = detect_key_from_notes(notes_by_track, chord_overrides) if raw_key.lower() in ("", "auto", "pent") else normalize_key_name(raw_key)
+    if raw_key.lower() == "pent":
+        resolved_key = "pent"
+    elif raw_key.lower() in ("", "auto"):
+        resolved_key = detect_key_from_notes(notes_by_track, chord_overrides)
+    else:
+        resolved_key = normalize_key_name(raw_key)
 
     # Normalize section markers (0-based bar indices)
     raw_sections = raw.get("sections") if isinstance(raw.get("sections"), list) else []
@@ -819,7 +880,7 @@ def normalize_session(raw: dict) -> dict:
     for item in raw_sections:
         if not isinstance(item, dict):
             continue
-        b = max(0, min(n_bars - 1, int(item.get("bar", 0))))
+        b = max(0, min(n_bars - 1, _safe_int(item.get("bar"), 0)))
         lbl_raw = str(item.get("label") or "").strip().lower()
         lbl = SECTION_SYNONYMS.get(lbl_raw, lbl_raw if lbl_raw in VALID_SECTIONS else "")
         if lbl:
@@ -887,10 +948,11 @@ def normalize_session(raw: dict) -> dict:
         "schema": SCHEMA,
         "title": title,
         "composer": composer,
+        "tempo_marking": tempo_marking,
         "bpm": bpm,
         "meter": meter,
         "key": resolved_key,
-        "key_mode_Requested": raw_key,
+        "key_mode_requested": raw_key,
         "bars": n_bars,
         "quarters_per_bar": q_per_bar,
         "nominal_seconds": round((n_bars * q_per_bar) * 60.0 / bpm, 3),
@@ -1042,10 +1104,22 @@ def extract_session_harmony(session: dict) -> tuple[list[tuple[Fraction, str]], 
     q_bar_f = float(q_bar)
     half_q = q_bar / 2 if q_bar in (Fraction(4, 1), Fraction(3, 1), Fraction(6, 1)) else q_bar
 
-    chords_notes = session["tracks"]["chords"]["notes"] if session["tracks"]["chords"]["active"] else []
-    bass_notes = session["tracks"]["bass"]["notes"] if session["tracks"]["bass"]["active"] else []
-    counter_notes = session["tracks"]["counter"]["notes"] if session["tracks"]["counter"]["active"] else []
-    lead_notes = session["tracks"]["lead"]["notes"] if session["tracks"]["lead"]["active"] else []
+    chords_notes = list(session["tracks"]["chords"]["notes"]) if session["tracks"]["chords"]["active"] else []
+    bass_notes = list(session["tracks"]["bass"]["notes"]) if session["tracks"]["bass"]["active"] else []
+    counter_notes = list(session["tracks"]["counter"]["notes"]) if session["tracks"]["counter"]["active"] else []
+    lead_notes = list(session["tracks"]["lead"]["notes"]) if session["tracks"]["lead"]["active"] else []
+    for cp in session.get("custom_parts") or []:
+        if not cp.get("active") or not cp.get("notes"):
+            continue
+        c_role = cp.get("role", "counter")
+        if c_role == "chords":
+            chords_notes.extend(cp["notes"])
+        elif c_role == "bass":
+            bass_notes.extend(cp["notes"])
+        elif c_role == "melody":
+            lead_notes.extend(cp["notes"])
+        else:
+            counter_notes.extend(cp["notes"])
 
     override_map: dict[tuple[int, Fraction], str] = {}
     for ov in session.get("chord_overrides") or []:
@@ -1999,12 +2073,16 @@ def import_midi_to_session(data: bytes, *, fallback_title: str = "Imported MIDI"
                         track_names[t_idx] = txt
                     elif m_type == 0x01 and txt.startswith(STUDIO_META_PREFIX):
                         try:
-                            embedded_meta = json.loads(txt[len(STUDIO_META_PREFIX):])
+                            parsed_m = json.loads(txt[len(STUDIO_META_PREFIX):])
+                            if isinstance(parsed_m, dict):
+                                embedded_meta = parsed_m
                         except ValueError:
                             pass
                     elif m_type == 0x01 and txt.startswith("@ELEMUSIC_PART:"):
                         try:
-                            track_part_meta[t_idx] = json.loads(txt[len("@ELEMUSIC_PART:"):])
+                            parsed_pm = json.loads(txt[len("@ELEMUSIC_PART:"):])
+                            if isinstance(parsed_pm, dict):
+                                track_part_meta[t_idx] = parsed_pm
                         except ValueError:
                             pass
                     elif m_type == 0x01 and txt.startswith(STUDIO_CHORD_PREFIX):
@@ -2517,7 +2595,11 @@ def _extract_formatted_score_lyrics(
             if blocks:
                 return "\n\n".join(tag + "\n" + "\n".join(lns) for tag, lns in blocks).strip()[:4000]
 
-    sr_text = str(((score_read or {}).get("lyrics") or {}).get("text") or "").strip()
+    raw_sr_lyr = ((score_read or {}).get("lyrics") or {}).get("text")
+    if isinstance(raw_sr_lyr, dict):
+        sr_text = "\n\n".join(str(v).strip() for v in raw_sr_lyr.values() if str(v).strip()).strip()
+    else:
+        sr_text = str(raw_sr_lyr or "").strip()
     if sr_text:
         return (sr_text if sr_text.startswith("[") else ("[Verse]\n" + sr_text))[:4000]
     return ""
@@ -2893,9 +2975,12 @@ def score_notes_to_midi_studio_session(
     sections_list = [{"bar": b, "label": sec_map[b]} for b in sorted(sec_map)]
     lyrics_text = _extract_formatted_score_lyrics(primary_vocal_part, sections_list, q_per_bar, shift_q, scale, score_read)
 
+    resolved_title = str(doc.get("title") or fallback_title or "Imported Score").strip()[:100] or "Imported Score"
+    resolved_composer = str(doc.get("composer") or "").strip()[:80]
     raw_session = {
         "schema": SCHEMA,
-        "title": fallback_title[:100] or "Imported Score",
+        "title": resolved_title,
+        "composer": resolved_composer,
         "bpm": bpm,
         "meter": meter,
         "key": key_code,
@@ -3054,6 +3139,8 @@ def _stdlib_musicxml_to_notes_doc(xml_path: Path) -> dict:
     return {
         "schema": "elemusic-cover-score-notes/1",
         "tool": "omr.musicxml stdlib",
+        "title": sc.title,
+        "composer": sc.composer,
         "meter": meter_pair,
         "meters": [meter_pair],
         "key": key_str,
@@ -3129,19 +3216,21 @@ def _parse_sheetsage_abc(abc_text: str) -> dict:
     def _q_bar(m_s: str) -> Fraction:
         if "/" in m_s:
             n_s, d_s = m_s.split("/", 1)
-            return Fraction(int(n_s) * 4, int(d_s))
+            n_i = max(1, _safe_int(n_s, 4))
+            d_i = max(1, _safe_int(d_s, 4))
+            return Fraction(n_i * 4, d_i)
         return Fraction(4, 1)
 
     def _parse_mult(s: str) -> Fraction:
         if not s:
             return Fraction(1, 1)
         if "/" not in s:
-            return Fraction(int(s), 1)
+            return Fraction(max(1, _safe_int(s, 1)), 1)
         a_s, b_s = s.split("/", 1)
-        num = int(a_s) if a_s else 1
+        num = max(1, _safe_int(a_s, 1)) if a_s else 1
         if not b_s:
             return Fraction(num, 2 ** s.count("/"))
-        return Fraction(num, int(b_s))
+        return Fraction(num, max(1, _safe_int(b_s, 2)))
 
     token_re = re.compile(
         r'"([^"]*)"'                                   # 1: chord symbol
@@ -3179,25 +3268,26 @@ def _parse_sheetsage_abc(abc_text: str) -> dict:
                 elif val == "C|":
                     meter_str = "2/2"
                 elif re.fullmatch(r"\d+/\d+", val):
-                    meter_str = val
+                    mn_s, md_s = val.split("/", 1)
+                    if int(mn_s) >= 1 and int(md_s) >= 1:
+                        meter_str = val
             elif fld == "L" and "/" in val:
                 n_l, d_l = val.split("/", 1)
-                unit_q = Fraction(int(n_l) * 4, int(d_l))
+                nl_i, dl_i = max(1, _safe_int(n_l, 1)), max(1, _safe_int(d_l, 8))
+                unit_q = Fraction(nl_i * 4, dl_i)
             elif fld == "Q":
-                if "=" in val:
-                    lhs, rhs = val.split("=", 1)
-                    rhs_num = float(rhs.strip().strip('"'))
+                q_clean = re.sub(r'"[^"]*"', "", val).strip()
+                if "=" in q_clean:
+                    lhs, rhs = q_clean.split("=", 1)
+                    rhs_num = _safe_float(rhs.strip(), 120.0)
                     if "/" in lhs:
                         ln_s, ld_s = lhs.strip().split("/", 1)
-                        beat_q = float(ln_s) * 4.0 / float(ld_s)
+                        beat_q = max(0.125, _safe_float(ln_s, 1.0)) * 4.0 / max(1.0, _safe_float(ld_s, 4.0))
                         bpm = max(36, min(260, int(round(rhs_num * beat_q))))
                     else:
                         bpm = max(36, min(260, int(round(rhs_num))))
-                else:
-                    try:
-                        bpm = max(36, min(260, int(round(float(val)))))
-                    except ValueError:
-                        pass
+                elif q_clean:
+                    bpm = max(36, min(260, _safe_int(q_clean, bpm)))
             elif fld == "K":
                 k_tok = val.split()[0] if val.split() else "C"
                 if k_tok.lower() != "none":
@@ -3238,7 +3328,9 @@ def _parse_sheetsage_abc(abc_text: str) -> dict:
                         cur_key = normalize_key_name(k_tok)
                         sig_map = _ABC_KEY_SIG_ALTS.get(cur_key, {})
                 elif ifld == "M" and re.fullmatch(r"\d+/\d+", ival):
-                    meter_str = ival
+                    mn_i, md_i = ival.split("/", 1)
+                    if int(mn_i) >= 1 and int(md_i) >= 1:
+                        meter_str = ival
             elif m.group(4) is not None:
                 cnt = int(m.group(4)) if m.group(4) else 1
                 voice_cursors[cur_voice] += _q_bar(meter_str) * cnt
@@ -3389,7 +3481,8 @@ def sheet_abc_to_midi_studio_session(
 
     raw_session = {
         "schema": SCHEMA,
-        "title": " ".join(str(fallback_title or "Imported Recording").split()).strip()[:100] or "Imported Recording",
+        "title": " ".join(str(parsed.get("title") or fallback_title or "Imported Recording").split()).strip()[:100] or "Imported Recording",
+        "composer": " ".join(str(parsed.get("composer") or "").split()).strip()[:80],
         "bpm": bpm,
         "meter": meter,
         "bars": n_bars,
@@ -3554,30 +3647,37 @@ def export_session_to_abc(session_in: dict) -> str:
         if 0 <= b_i < n_bars:
             notes_by_bar[b_i].append((float(on_q) - b_i * q_bar, float(dur_q), int(midi_p)))
 
-    abc_names_sharp = ("C", "^C", "D", "^D", "E", "F", "^F", "G", "^G", "A", "^A", "B")
-    abc_names_flat = ("C", "_D", "D", "_E", "E", "F", "_G", "G", "_A", "A", "_B", "B")
-    sf, _ = KEY_SIG_SF.get(key, (0, 0))
-    spell = abc_names_flat if sf < 0 else abc_names_sharp
+    abc_key = "C" if key == "pent" else key
+    sf, _ = KEY_SIG_SF.get(abc_key, (0, 0))
+    sig_alts = _ABC_KEY_SIG_ALTS.get(abc_key, {})
+    nat_pc_map = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+    sharp_letters = (("C", 0), ("C", 1), ("D", 0), ("D", 1), ("E", 0), ("F", 0), ("F", 1), ("G", 0), ("G", 1), ("A", 0), ("A", 1), ("B", 0))
+    flat_letters = (("C", 0), ("D", -1), ("D", 0), ("E", -1), ("E", 0), ("F", 0), ("G", -1), ("G", 0), ("A", -1), ("A", 0), ("B", -1), ("B", 0))
+    letter_table = flat_letters if sf < 0 else sharp_letters
 
-    def _midi_to_abc_pitch(m: int) -> str:
+    def _midi_to_abc_pitch(m: int, bar_acc_state: dict[tuple[str, int], int]) -> str:
         pc = m % 12
         octv = (m // 12) - 1
-        tok = spell[pc]
-        if octv >= 5:
-            tok = tok.lower() + ("'" * (octv - 5))
-        elif octv < 4:
-            tok = tok + ("," * (4 - octv))
-        return tok
+        ltr, desired_alt = letter_table[pc]
+        oct_shift = octv - 4
+        cur_alt = bar_acc_state.get((ltr, oct_shift), sig_alts.get(ltr, 0))
+        acc_prefix = ""
+        if desired_alt != cur_alt:
+            acc_prefix = {1: "^", 0: "=", -1: "_"}[desired_alt]
+            bar_acc_state[(ltr, oct_shift)] = desired_alt
+        body_tok = ltr.lower() + ("'" * (octv - 5)) if octv >= 5 else (ltr + ("," * (4 - octv)) if octv < 4 else ltr)
+        return acc_prefix + body_tok
 
     def _dur_tok(d_q: float) -> str:
-        sixteenths = max(1, int(round(d_q * 4)))
-        if sixteenths == 2:
+        thirtyseconds = max(1, int(round(d_q * 8)))
+        frac = Fraction(thirtyseconds, 4)  # relative to L:1/8 (0.5q)
+        if frac == 1:
             return ""
-        if sixteenths == 1:
-            return "/2"
-        if sixteenths % 2 == 0:
-            return str(sixteenths // 2)
-        return f"{sixteenths}/2"
+        if frac.denominator == 1:
+            return str(frac.numerator)
+        if frac.numerator == 1:
+            return f"/{frac.denominator}"
+        return f"{frac.numerator}/{frac.denominator}"
 
     header = [
         "X:1",
@@ -3586,7 +3686,7 @@ def export_session_to_abc(session_in: dict) -> str:
         f"M:{meter}",
         "L:1/8",
         f"Q:1/4={bpm}",
-        f"K:{key}",
+        f"K:{abc_key}",
     ]
     bar_strs: list[str] = []
     for b in range(n_bars):
@@ -3602,18 +3702,21 @@ def export_session_to_abc(session_in: dict) -> str:
         cursor = 0.0
         parts_b: list[str] = list(tokens)
         used_chords: set[int] = set()
+        bar_acc_state: dict[tuple[str, int], int] = {}
         for on_rel, dur_q, mp in b_notes:
-            if on_rel - cursor >= 0.24:
+            if on_rel - cursor >= 0.12:
                 parts_b.append("z" + _dur_tok(on_rel - cursor))
+                cursor = on_rel
             c_lbl = ""
             for ci, (cw, csym) in enumerate(bar_chords):
                 if ci not in used_chords and abs(cw - on_rel) <= 0.5:
                     c_lbl = f'"{csym}"'
                     used_chords.add(ci)
                     break
-            parts_b.append(c_lbl + _midi_to_abc_pitch(mp) + _dur_tok(min(dur_q, q_bar - on_rel)))
-            cursor = max(cursor, min(q_bar, on_rel + dur_q))
-        if q_bar - cursor >= 0.24:
+            clamped_dur = max(0.125, min(dur_q, q_bar - on_rel))
+            parts_b.append(c_lbl + _midi_to_abc_pitch(mp, bar_acc_state) + _dur_tok(clamped_dur))
+            cursor = max(cursor, min(q_bar, on_rel + clamped_dur))
+        if q_bar - cursor >= 0.12:
             parts_b.append("z" + _dur_tok(q_bar - cursor))
         bar_strs.append(" ".join(parts_b))
 
@@ -3623,9 +3726,49 @@ def export_session_to_abc(session_in: dict) -> str:
     return "\n".join(lines_out) + "\n"
 
 
+def ensure_backing_tracks_populated(s: dict) -> dict:
+    """Ensure a normalized session has audible backing notes for `backing_only=True` exports.
+    If no non-melody tracks have notes, synthesize studio chord voicings + bass roots from `chord_overrides`,
+    or raise `MidiStudioError` when no harmony or rhythm backing exists."""
+    has_backing = any(
+        s["tracks"][tid]["active"] and bool(s["tracks"][tid]["notes"])
+        for tid in ("chords", "bass", "perc", "counter")
+    ) or any(
+        cp.get("active") and cp.get("role") != "melody" and bool(cp.get("notes"))
+        for cp in (s.get("custom_parts") or [])
+    )
+    if has_backing:
+        return s
+    ov_list = s.get("chord_overrides") or []
+    if not ov_list:
+        raise MidiStudioError("Add Chords, Bass, Percussion, or Chord Pads before exporting Harmony .MIDI.")
+    q_bar = float(s["quarters_per_bar"])
+    total_q = float(s["bars"]) * q_bar
+    evs = sorted((float(ov["bar"]) * q_bar + float(ov["beat_q"]), str(ov["symbol"])) for ov in ov_list)
+    syn_chords: list[dict] = []
+    syn_bass: list[dict] = []
+    for idx_e, (on_q, sym) in enumerate(evs):
+        end_q = evs[idx_e + 1][0] if idx_e + 1 < len(evs) else total_q
+        dur_q = max(0.25, round(end_q - on_q, 4))
+        voicing = chord_symbol_to_midi_voicing(sym, octave=4)
+        for mp in voicing:
+            syn_chords.append({"midi": mp, "onset_q": round(on_q, 4), "dur_q": dur_q, "velocity": 82})
+        root_b = max(34, min(48, voicing[0] - 12))
+        syn_bass.append({"midi": root_b, "onset_q": round(on_q, 4), "dur_q": dur_q, "velocity": 90})
+    import copy
+    s2 = copy.deepcopy(s)
+    s2["tracks"]["chords"]["notes"] = syn_chords
+    s2["tracks"]["chords"]["active"] = True
+    s2["tracks"]["bass"]["notes"] = syn_bass
+    s2["tracks"]["bass"]["active"] = True
+    return s2
+
+
 def synthesize_session_wav_bytes(session_in: dict, *, backing_only: bool = False, sample_rate: int = 44100) -> bytes:
     """Render a MidiStudioSession deterministically to stereo 16-bit PCM WAV bytes (capped at 90s for instant response)."""
     s = session_in if session_in.get("schema") == SCHEMA and "quarters_per_bar" in session_in else normalize_session(session_in)
+    if backing_only:
+        s = ensure_backing_tracks_populated(s)
     sr = max(22050, min(48000, int(sample_rate)))
     bpm = int(s["bpm"])
     sec_per_q = 60.0 / float(bpm)
@@ -3652,9 +3795,12 @@ def synthesize_session_wav_bytes(session_in: dict, *, backing_only: bool = False
 
     two_pi = 2.0 * math.pi
     for tid, patch, vol, pan, role, notes in all_tracks:
-        eff_pan = float(pan or (-0.15 if tid == "chords" else (0.18 if tid == "counter" else 0.0)))
-        gain_l = math.cos(((eff_pan + 1.0) * math.pi) / 4.0) * float(vol or 1.0)
-        gain_r = math.sin(((eff_pan + 1.0) * math.pi) / 4.0) * float(vol or 1.0)
+        eff_pan = float(pan if pan is not None else (-0.15 if tid == "chords" else (0.18 if tid == "counter" else 0.0)))
+        eff_vol = float(vol if vol is not None else 1.0)
+        if eff_vol <= 0.0005:
+            continue
+        gain_l = math.cos(((eff_pan + 1.0) * math.pi) / 4.0) * eff_vol
+        gain_r = math.sin(((eff_pan + 1.0) * math.pi) / 4.0) * eff_vol
         is_perc = tid == "perc" or patch == "studio_perc"
         for n in notes[:4000]:
             s0 = max(0, int(n["onset_q"] * sec_per_q * sr))

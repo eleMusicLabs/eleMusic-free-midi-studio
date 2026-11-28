@@ -794,6 +794,30 @@ function noteEvents(page, box, stave, rows) {
   const g = stave.gap;
   const stems = stemsIn(page, box, g);
   if (!stems.length) {
+    const cx = (box.left + box.right) / 2;
+    const minStep = Math.floor((2 * (stave.bottom - box.bottom)) / g) - 1;
+    const maxStep = Math.ceil((2 * (stave.bottom - box.top)) / g) + 1;
+    const candidates = [];
+    for (let s = minStep; s <= maxStep; s++) {
+      const cy = stave.bottom - (s * g) / 2;
+      const subBox = {
+        left: Math.max(0, Math.floor(cx - 0.95 * g)),
+        right: Math.min(page.width - 1, Math.ceil(cx + 0.95 * g)),
+        top: Math.max(0, Math.floor(cy - 0.62 * g)),
+        bottom: Math.min(page.height - 1, Math.ceil(cy + 0.62 * g)),
+      };
+      const fit = glyphFit(page, subBox, stave, rows, 'whole');
+      if (fit > 0.60) candidates.push({ step: s, fit });
+    }
+    candidates.sort((a, b) => b.fit - a.fit);
+    const picked = [];
+    for (const cand of candidates) {
+      if (!picked.some((p) => Math.abs(p.step - cand.step) <= 1)) picked.push(cand);
+    }
+    if (picked.length) {
+      picked.sort((a, b) => a.step - b.step);
+      return [{ steps: picked.map((p) => p.step), duration: 4 }];
+    }
     const step = Math.round((2 * (stave.bottom - (box.top + box.bottom) / 2)) / g);
     if (glyphFit(page, box, stave, rows, 'whole') > 0.65) return [{ steps: [step], duration: 4 }];
     throw Error(notationFailure);

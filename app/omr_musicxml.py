@@ -139,6 +139,8 @@ class Score:
     software: str = ""
     credits: int = 0
     title_present: bool = False
+    title: str = ""
+    composer: str = ""
 
     @property
     def measure_count(self) -> int:
@@ -201,33 +203,36 @@ def _strip_ns(root):
 
 def load_bytes(path: Path) -> bytes:
     """The score's XML bytes; `.mxl` through META-INF/container.xml (first rootfile), size-capped."""
+    import zlib
     path = Path(path)
     raw = path.read_bytes()
     if raw[:2] != b"PK":
         return raw
     try:
         zf = zipfile.ZipFile(io.BytesIO(raw))
-    except zipfile.BadZipFile as exc:
-        raise ReadError(f"{path.name}: not a readable .mxl zip ({exc})") from exc
-    names = zf.namelist()
-    target = None
-    if "META-INF/container.xml" in names:
-        try:
-            container = _strip_ns(ET.fromstring(zf.read("META-INF/container.xml")))
-            rootfile = container.find(".//rootfile")
-            if rootfile is not None and rootfile.get("full-path") in names:
-                target = rootfile.get("full-path")
-        except ET.ParseError:
-            target = None
-    if target is None:
-        candidates = [n for n in names if not n.startswith("META-INF/") and n.lower().endswith((".xml", ".musicxml"))]
-        if not candidates:
-            raise ReadError(f"{path.name}: the .mxl holds no MusicXML file")
-        target = sorted(candidates)[0]
-    info = zf.getinfo(target)
-    if info.file_size > MAX_MXL_MEMBER_BYTES:
-        raise ReadError(f"{path.name}: {target} is {info.file_size} bytes uncompressed (cap {MAX_MXL_MEMBER_BYTES})")
-    return zf.read(target)
+        names = zf.namelist()
+        target = None
+        if "META-INF/container.xml" in names:
+            try:
+                container = _strip_ns(ET.fromstring(zf.read("META-INF/container.xml")))
+                rootfile = container.find(".//rootfile")
+                if rootfile is not None and rootfile.get("full-path") in names:
+                    target = rootfile.get("full-path")
+            except (ET.ParseError, KeyError, zlib.error, EOFError, RuntimeError):
+                target = None
+        if target is None:
+            candidates = [n for n in names if not n.startswith("META-INF/") and n.lower().endswith((".xml", ".musicxml"))]
+            if not candidates:
+                raise ReadError(f"{path.name}: the .mxl holds no MusicXML file")
+            target = sorted(candidates)[0]
+        info = zf.getinfo(target)
+        if info.file_size > MAX_MXL_MEMBER_BYTES:
+            raise ReadError(f"{path.name}: {target} is {info.file_size} bytes uncompressed (cap {MAX_MXL_MEMBER_BYTES})")
+        return zf.read(target)
+    except ReadError:
+        raise
+    except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, NotImplementedError, KeyError) as exc:
+        raise ReadError(f"{path.name}: not a readable .mxl archive ({exc})") from exc
 
 
 def parse(path, *, sha256: str = "") -> Score:
@@ -249,7 +254,22 @@ def parse_bytes(data: bytes, *, path: str = "", sha256: str = "") -> Score:
     score = Score(parts=[], path=path, sha256=sha256, version=root.get("version", ""))
     score.software = ";".join(e.text.strip() for e in root.findall("./identification/encoding/software") if e.text)
     score.credits = len(root.findall("./credit"))
-    score.title_present = bool(_text(root, "./work/work-title") or _text(root, "./movement-title"))
+    raw_title = _text(root, "./work/work-title") or _text(root, "./movement-title")
+    if not raw_title:
+        for cr in root.findall("./credit"):
+            if (cr.findtext("credit-type") or "").strip().lower() == "title":
+                raw_title = (cr.findtext("credit-words") or "").strip()
+                if raw_title:
+                    break
+    raw_composer = ""
+    for cr_el in root.findall("./identification/creator"):
+        if (cr_el.get("type") or "").strip().lower() in ("composer", "lyricist", "arranger") and (cr_el.text or "").strip():
+            raw_composer = cr_el.text.strip()
+            if (cr_el.get("type") or "").strip().lower() == "composer":
+                break
+    score.title = raw_title
+    score.composer = raw_composer
+    score.title_present = bool(raw_title)
     headers = {}
     for sp in root.findall("./part-list/score-part"):
         pid = sp.get("id", "")
