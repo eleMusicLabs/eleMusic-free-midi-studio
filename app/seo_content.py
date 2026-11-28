@@ -9,7 +9,7 @@ COMPANY_LEGAL = "eleMusic Inc."
 COMPANY_ADDRESS = "2108 N St #4693, Sacramento, CA 95816, USA"
 COMPANY_EMAIL = "hello@elemusiclabs.com"
 COMPANY_PHONE = "+1-970-966-5292"
-GITHUB_REPO_URL = "https://github.com/eleMusicLabs/elemusic-studio"
+GITHUB_REPO_URL = "https://github.com/eleMusicLabs/eleMusic-free-midi-studio"
 
 PAID_SERVICES = (
     {
@@ -320,7 +320,7 @@ LLMS_TXT = """# eleMusic Free MIDI Studio (elemusic.studio)
 > Free, open-source, zero-AI multi-track browser MIDI workstation, VexFlow grand staff sheet music editor, PDF/MusicXML/MIDI score importer, computer keyboard & Web MIDI controller studio, and instant .midi / .mid + Vector PDF / MusicXML exporter by eleMusic Inc.
 
 Canonical URL: https://elemusic.studio/
-Open-Source Repository (MIT): https://github.com/eleMusicLabs/elemusic-studio
+Open-Source Repository (MIT): https://github.com/eleMusicLabs/eleMusic-free-midi-studio
 Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816, USA | hello@elemusiclabs.com)
 
 ## What eleMusic Free MIDI Studio Does (100% Free, Zero Login, Zero AI)

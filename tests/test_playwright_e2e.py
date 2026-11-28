@@ -147,6 +147,29 @@ def test_studio_desktop_and_mobile_e2e(live_server_url: str, tmp_path: Path) -> 
         assert page.locator("#ms-roll-pane").is_visible()
         assert page.locator("#ms-sheet-pane").is_visible()
 
+        # Verify Metronome audio click scheduling + Tap Tempo live re-anchoring
+        page.evaluate(
+            """() => {
+              window.__metroBufferStarts = 0;
+              const origBuf = AudioContext.prototype.createBufferSource;
+              AudioContext.prototype.createBufferSource = function () {
+                window.__metroBufferStarts += 1;
+                return origBuf.apply(this, arguments);
+              };
+            }"""
+        )
+        page.click("#ms-metro-btn")
+        assert "Metronome: On" in (page.locator("#ms-metro-btn").text_content() or "")
+        assert "Metronome: On" in (page.locator("#ms-sheet-metro-btn").text_content() or "")
+        page.click("#web-midi-tap")
+        page.wait_for_timeout(280)
+        page.click("#web-midi-tap")
+        page.wait_for_timeout(650)
+        metro_clicks = page.evaluate("() => window.__metroBufferStarts")
+        assert metro_clicks >= 3, f"Expected >=3 metronome woodblock snaps, got {metro_clicks}"
+        page.click("#ms-metro-btn")
+        assert page.locator("#ms-metro-btn").text_content() == "Metronome: Off"
+
         page.click("#ms-clean-score-btn")
         page.wait_for_function("() => !document.getElementById('ms-clean-score-btn').disabled")
 

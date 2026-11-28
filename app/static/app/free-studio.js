@@ -158,36 +158,96 @@
     return m + ":" + (r < 10 ? "0" : "") + r;
   }
 
-  function scheduleClick(ctx, isDownbeat, whenSec, isStrongSub) {
-    var t = Math.max(ctx.currentTime, whenSec !== undefined ? whenSec : ctx.currentTime);
-    var out = getPianoOut(ctx);
+  var metroSnapBuf = null;
+  function getMetroSnapBuffer(ctx) {
+    if (metroSnapBuf && metroSnapBuf.sampleRate === ctx.sampleRate) { return metroSnapBuf; }
+    try {
+      var len = Math.max(32, Math.floor((ctx.sampleRate || 44100) * 0.008));
+      var buf = ctx.createBuffer(1, len, ctx.sampleRate || 44100);
+      var ch = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) {
+        var env = Math.pow(1 - i / len, 2.6);
+        ch[i] = ((i % 2 === 0 ? 0.85 : -0.85) + (((i * 73) % 19) / 19 - 0.5) * 0.4) * env;
+      }
+      metroSnapBuf = buf;
+      return buf;
+    } catch (_e) {
+      return null;
+    }
+  }
+
+  function scheduleClickNow(ctx, isDownbeat, whenSec, isStrongSub) {
+    var t = Math.max(ctx.currentTime + 0.001, whenSec !== undefined ? whenSec : (ctx.currentTime + 0.002));
+    var out = ctx.destination;
     var osc = ctx.createOscillator();
     var body = ctx.createOscillator();
     var g = ctx.createGain();
     var bg = ctx.createGain();
-    var hiHz = isDownbeat ? 1568 : (isStrongSub ? 1244.5 : 1046.5);
-    var loHz = isDownbeat ? 784 : (isStrongSub ? 622.25 : 523.25);
-    var peak = isDownbeat ? 0.36 : (isStrongSub ? 0.25 : 0.21);
+    var hiHz = isDownbeat ? 1760 : (isStrongSub ? 1318.5 : 1174.66);
+    var loHz = isDownbeat ? 880 : (isStrongSub ? 659.25 : 587.33);
+    var peak = isDownbeat ? 0.72 : (isStrongSub ? 0.54 : 0.48);
     osc.type = "triangle";
     body.type = "sine";
     osc.frequency.setValueAtTime(hiHz, t);
-    osc.frequency.exponentialRampToValueAtTime(hiHz * 0.72, t + 0.036);
+    osc.frequency.exponentialRampToValueAtTime(hiHz * 0.68, t + 0.042);
     body.frequency.setValueAtTime(loHz, t);
+    body.frequency.exponentialRampToValueAtTime(loHz * 0.86, t + 0.036);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(peak, t + 0.0025);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.048);
+    g.gain.linearRampToValueAtTime(peak, t + 0.0018);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.056);
     bg.gain.setValueAtTime(0.0001, t);
-    bg.gain.exponentialRampToValueAtTime(peak * 0.45, t + 0.002);
-    bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.032);
+    bg.gain.linearRampToValueAtTime(peak * 0.55, t + 0.0018);
+    bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.040);
     osc.connect(g);
     g.connect(out);
     body.connect(bg);
     bg.connect(out);
+
+    var snapSrc = null;
+    var snapBuf = getMetroSnapBuffer(ctx);
+    if (snapBuf) {
+      try {
+        snapSrc = ctx.createBufferSource();
+        snapSrc.buffer = snapBuf;
+        var bp = ctx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.setValueAtTime(isDownbeat ? 2600 : 1950, t);
+        bp.Q.setValueAtTime(2.2, t);
+        var sg = ctx.createGain();
+        sg.gain.setValueAtTime(isDownbeat ? 0.42 : 0.28, t);
+        snapSrc.connect(bp);
+        bp.connect(sg);
+        sg.connect(out);
+        snapSrc.start(t);
+      } catch (_eSnap) {
+        snapSrc = null;
+      }
+    }
+
     osc.start(t);
-    osc.stop(t + 0.055);
+    osc.stop(t + 0.062);
     body.start(t);
-    body.stop(t + 0.04);
-    return { stop: function () { try { osc.stop(); body.stop(); } catch (_e) {} } };
+    body.stop(t + 0.046);
+    return {
+      stop: function () {
+        try { osc.stop(); body.stop(); if (snapSrc) { snapSrc.stop(); } } catch (_e) {}
+      }
+    };
+  }
+
+  function scheduleClick(ctx, isDownbeat, whenSec, isStrongSub) {
+    if (!ctx) { return { stop: function () {} }; }
+    if (ctx.state !== "running" && ctx.resume && (whenSec === undefined || whenSec <= ctx.currentTime + 0.03)) {
+      var stopped = false;
+      var inner = null;
+      try {
+        ctx.resume().then(function () {
+          if (!stopped) { inner = scheduleClickNow(ctx, isDownbeat, ctx.currentTime + 0.004, isStrongSub); }
+        }).catch(function () {});
+      } catch (_e) {}
+      return { stop: function () { stopped = true; if (inner) { inner.stop(); } } };
+    }
+    return scheduleClickNow(ctx, isDownbeat, whenSec, isStrongSub);
   }
 
   /* Deterministic YIN Cumulative Mean Normalized Difference Pitch Detector (Zero AI) */
@@ -1464,6 +1524,40 @@
     if (el && el.classList) { el.classList.toggle(cls, Boolean(on)); }
   }
 
+  function isTransportClickAlwaysOn() {
+    var sel = dom.byId("ms-click-choice");
+    return Boolean(sel && sel.value === "always");
+  }
+
+  function isMetroClickActive() {
+    return Boolean(webMidi.metroLiveOn || ((webMidi.playingBack || webMidi.recording) && isTransportClickAlwaysOn()));
+  }
+
+  function reanchorLiveTransportBpm(newBpm) {
+    var cleanBpm = Math.max(36, Math.min(260, Math.round(Number(newBpm) || 120)));
+    var prevBpm = webMidi.transportBpm || cleanBpm;
+    webMidi.transportBpm = cleanBpm;
+    if (webAudioCtx && webMidi.playingBack) {
+      var now = webAudioCtx.currentTime;
+      var curQ = webMidi.playheadQ || 0;
+      webMidi.playOriginQ = curQ;
+      webMidi.playStartTime = now;
+      webMidi.metroPlayOrigin = curQ;
+      webMidi.metroPlayStart = now;
+      webMidi.schedCursorQ = curQ;
+      webMidi.metroTransScheduledIdx = -1;
+    } else if (webAudioCtx && webMidi.recording && webAudioCtx.currentTime >= webMidi.recStartTime) {
+      var nowR = webAudioCtx.currentTime;
+      var prevSecQ = 60 / prevBpm;
+      var curRecQ = (webMidi.recOriginQ || 0) + Math.max(0, (nowR - webMidi.recStartTime) / prevSecQ);
+      webMidi.recOriginQ = curRecQ;
+      webMidi.recStartTime = nowR;
+      webMidi.metroTransScheduledIdx = -1;
+    } else {
+      webMidi.metroTransScheduledIdx = -1;
+    }
+  }
+
   function syncWebMetroButtons(beatNum, beatsInBar, flashKind) {
     var on = Boolean(webMidi.metroLiveOn);
     var label = on ? ("Metronome: On | " + (beatNum || 1) + "/" + (beatsInBar || 4)) : "Metronome: Off";
@@ -1478,37 +1572,44 @@
     });
   }
 
-  function runWebMetroLoop() {
-    if (!webMidi.metroLiveOn) { webMidi.metroRafId = 0; return; }
+  function pumpMetroAudioClicks() {
+    if (!isMetroClickActive()) {
+      if (webMidi.metroIntervalId) { clearInterval(webMidi.metroIntervalId); webMidi.metroIntervalId = 0; }
+      return;
+    }
     var ctx = webAudioCtx || getAudioCtx();
-    if (!ctx) { webMidi.metroRafId = raf(runWebMetroLoop); return; }
-    if (ctx.state !== "running" && ctx.resume) { try { ctx.resume(); } catch (_e) {} }
+    if (!ctx) { return; }
+    if (ctx.state !== "running") {
+      if (ctx.resume) { try { ctx.resume(); } catch (_e) {} }
+      return;
+    }
     var now = ctx.currentTime;
     var bpm = getMsBpm();
     var secPerQ = 60 / bpm;
     var mg = getWebMeterBeatGrid();
     var beatDurSec = mg.beatStepQ * secPerQ;
-    var lookaheadSec = 0.09;
+    var lookaheadSec = 0.12;
 
     if (webMidi.recording && now < webMidi.recStartTime) {
       webMidi.metroTransScheduledIdx = -1;
-      webMidi.metroRafId = raf(runWebMetroLoop);
       return;
     }
 
     if (webMidi.playingBack || webMidi.recording) {
       var tStart = webMidi.recording ? webMidi.recStartTime : webMidi.metroPlayStart;
-      var tOriginQ = webMidi.recording ? (webMidi.recOriginQ || 0) : webMidi.metroPlayOrigin;
+      var tOriginQ = webMidi.recording ? (webMidi.recOriginQ || 0) : (webMidi.metroPlayOrigin || 0);
       var curAbsQ = tOriginQ + Math.max(0, (now - tStart) / secPerQ);
       var curBeatIdx = Math.floor(curAbsQ / mg.beatStepQ);
-      if (webMidi.metroTransScheduledIdx < curBeatIdx - 1) { webMidi.metroTransScheduledIdx = curBeatIdx - 1; }
       var maxBeatIdx = Math.floor((curAbsQ + lookaheadSec / secPerQ) / mg.beatStepQ);
+      if (webMidi.metroTransScheduledIdx < curBeatIdx - 1 || webMidi.metroTransScheduledIdx > maxBeatIdx + 1) {
+        webMidi.metroTransScheduledIdx = curBeatIdx - 1;
+      }
       for (var bi = webMidi.metroTransScheduledIdx + 1; bi <= maxBeatIdx; bi++) {
         var beatQ = bi * mg.beatStepQ;
         var whenT = tStart + (beatQ - tOriginQ) * secPerQ;
-        if (whenT >= now - 0.025) {
+        if (whenT >= now - 0.03) {
           var bInBarT = ((bi % mg.beatsInBar) + mg.beatsInBar) % mg.beatsInBar;
-          scheduleClick(ctx, bInBarT === 0, Math.max(now + 0.002, whenT), mg.isCompound && bInBarT !== 0 && (bInBarT % 3 === 0));
+          scheduleClickNow(ctx, bInBarT === 0, Math.max(now + 0.002, whenT), mg.isCompound && bInBarT !== 0 && (bInBarT % 3 === 0));
         }
         webMidi.metroTransScheduledIdx = bi;
       }
@@ -1516,11 +1617,6 @@
       webMidi.metroPhaseQ = phaseQT;
       webMidi.metroEpochSec = now - phaseQT * secPerQ;
       webMidi.metroNextBeatIdx = Math.ceil(phaseQT / mg.beatStepQ);
-      var dispBeatT = Math.min(mg.beatsInBar, Math.floor((phaseQT / mg.qBar) * mg.beatsInBar) + 1);
-      var beatFracT = (phaseQT / mg.beatStepQ) - Math.floor(phaseQT / mg.beatStepQ);
-      pulseWebBeatLeds(phaseQT);
-      syncWebMetroButtons(dispBeatT, mg.beatsInBar, beatFracT < 0.34 ? (dispBeatT === 1 ? "down" : "sub") : "");
-      webMidi.metroRafId = raf(runWebMetroLoop);
       return;
     }
 
@@ -1530,39 +1626,84 @@
       webMidi.metroLastBpm = bpm;
       webMidi.metroLastMeter = curMeterStr;
       webMidi.metroEpochSec = now - (webMidi.metroPhaseQ || 0) * secPerQ;
-      webMidi.metroNextBeatIdx = Math.max(0, Math.ceil((now - webMidi.metroEpochSec) / beatDurSec));
+      webMidi.metroNextBeatIdx = Math.max(0, Math.ceil((now - webMidi.metroEpochSec - 0.005) / beatDurSec));
     }
-    if (now - (webMidi.metroEpochSec + webMidi.metroNextBeatIdx * beatDurSec) > 0.35) {
-      webMidi.metroEpochSec = now + 0.015;
+    if (webMidi.metroEpochSec <= 0 || now - (webMidi.metroEpochSec + webMidi.metroNextBeatIdx * beatDurSec) > 0.30) {
+      webMidi.metroEpochSec = now + 0.006;
       webMidi.metroNextBeatIdx = 0;
     }
     while (webMidi.metroEpochSec + webMidi.metroNextBeatIdx * beatDurSec <= now + lookaheadSec) {
       var whenS = Math.max(now + 0.002, webMidi.metroEpochSec + webMidi.metroNextBeatIdx * beatDurSec);
       var bInBarS = ((webMidi.metroNextBeatIdx % mg.beatsInBar) + mg.beatsInBar) % mg.beatsInBar;
-      scheduleClick(ctx, bInBarS === 0, whenS, mg.isCompound && bInBarS !== 0 && (bInBarS % 3 === 0));
+      scheduleClickNow(ctx, bInBarS === 0, whenS, mg.isCompound && bInBarS !== 0 && (bInBarS % 3 === 0));
       webMidi.metroNextBeatIdx += 1;
     }
-    var phaseQS = (Math.max(0, (now - webMidi.metroEpochSec) / secPerQ)) % mg.qBar;
-    webMidi.metroPhaseQ = phaseQS;
-    var dispBeatS = Math.min(mg.beatsInBar, Math.floor((phaseQS / mg.qBar) * mg.beatsInBar) + 1);
-    var beatFracS = (phaseQS / mg.beatStepQ) - Math.floor(phaseQS / mg.beatStepQ);
-    pulseWebBeatLeds(phaseQS);
-    syncWebMetroButtons(dispBeatS, mg.beatsInBar, beatFracS < 0.34 ? (dispBeatS === 1 ? "down" : "sub") : "");
-    drawWebPianoRoll();
-    webMidi.metroRafId = raf(runWebMetroLoop);
+    webMidi.metroPhaseQ = (Math.max(0, (now - webMidi.metroEpochSec) / secPerQ)) % mg.qBar;
+  }
+
+  function runWebMetroVisuals() {
+    if (!isMetroClickActive()) { webMidi.metroRafId = 0; return; }
+    var ctx = webAudioCtx;
+    if (ctx && ctx.state === "running") {
+      var now = ctx.currentTime;
+      var secPerQ = 60 / getMsBpm();
+      var mg = getWebMeterBeatGrid();
+      var phaseQ = 0;
+      if (webMidi.playingBack || webMidi.recording) {
+        var tStart = webMidi.recording ? webMidi.recStartTime : webMidi.metroPlayStart;
+        var tOriginQ = webMidi.recording ? (webMidi.recOriginQ || 0) : (webMidi.metroPlayOrigin || 0);
+        var curAbsQ = tOriginQ + Math.max(0, (now - tStart) / secPerQ);
+        phaseQ = ((curAbsQ % mg.qBar) + mg.qBar) % mg.qBar;
+      } else {
+        phaseQ = (Math.max(0, (now - (webMidi.metroEpochSec || now)) / secPerQ)) % mg.qBar;
+      }
+      webMidi.metroPhaseQ = phaseQ;
+      var dispBeat = Math.min(mg.beatsInBar, Math.floor((phaseQ / mg.qBar) * mg.beatsInBar) + 1);
+      var beatFrac = (phaseQ / mg.beatStepQ) - Math.floor(phaseQ / mg.beatStepQ);
+      pulseWebBeatLeds(phaseQ);
+      if (webMidi.metroLiveOn) {
+        syncWebMetroButtons(dispBeat, mg.beatsInBar, beatFrac < 0.34 ? (dispBeat === 1 ? "down" : "sub") : "");
+      }
+      if (!webMidi.playingBack && !webMidi.recording) {
+        var nowPerf = Date.now();
+        if (!webMidi.metroLastDrawMs || nowPerf - webMidi.metroLastDrawMs >= 42) {
+          webMidi.metroLastDrawMs = nowPerf;
+          drawWebPianoRoll();
+        }
+      }
+    }
+    webMidi.metroRafId = raf(runWebMetroVisuals);
+  }
+
+  function ensureMetroEngineRunning() {
+    if (!isMetroClickActive()) { return; }
+    pumpMetroAudioClicks();
+    if (!webMidi.metroIntervalId) {
+      webMidi.metroIntervalId = window.setInterval(pumpMetroAudioClicks, 25);
+    }
+    if (!webMidi.metroRafId) {
+      webMidi.metroRafId = raf(runWebMetroVisuals);
+    }
+  }
+
+  function stopMetroEngineIfIdle() {
+    if (isMetroClickActive()) { return; }
+    if (webMidi.metroIntervalId) { clearInterval(webMidi.metroIntervalId); webMidi.metroIntervalId = 0; }
+    if (webMidi.metroRafId && typeof window.cancelAnimationFrame === "function") {
+      window.cancelAnimationFrame(webMidi.metroRafId);
+    }
+    webMidi.metroRafId = 0;
+    webMidi.metroTransScheduledIdx = -1;
+    clearWebBeatLeds();
+    syncWebMetroButtons(1, 4, "");
   }
 
   function toggleWebStudioMetronome(forceOn) {
     var nextOn = forceOn !== undefined ? Boolean(forceOn) : !webMidi.metroLiveOn;
     if (!nextOn) {
       webMidi.metroLiveOn = false;
-      webMidi.metroTransScheduledIdx = -1;
-      if (webMidi.metroRafId && typeof window.cancelAnimationFrame === "function") {
-        window.cancelAnimationFrame(webMidi.metroRafId);
-      }
-      webMidi.metroRafId = 0;
-      clearWebBeatLeds();
       syncWebMetroButtons(1, 4, "");
+      stopMetroEngineIfIdle();
       drawWebPianoRoll();
       return false;
     }
@@ -1570,17 +1711,26 @@
     webMidi.metroLiveOn = true;
     webMidi.metroLastBpm = getMsBpm();
     webMidi.metroLastMeter = getMsMeter();
-    webMidi.metroEpochSec = ctx ? (ctx.currentTime + 0.015) : 0;
     webMidi.metroNextBeatIdx = 0;
     webMidi.metroPhaseQ = 0;
     webMidi.metroTransScheduledIdx = -1;
     webMidi.freeOriginSec = -1;
     var mg = getWebMeterBeatGrid();
     syncWebMetroButtons(1, mg.beatsInBar, "down");
-    if (webMidi.metroRafId && typeof window.cancelAnimationFrame === "function") {
-      window.cancelAnimationFrame(webMidi.metroRafId);
+
+    if (ctx && ctx.state === "running") {
+      webMidi.metroEpochSec = ctx.currentTime + 0.005;
+      ensureMetroEngineRunning();
+    } else if (ctx && ctx.resume) {
+      webMidi.metroEpochSec = 0;
+      ctx.resume().then(function () {
+        if (!webMidi.metroLiveOn) { return; }
+        webMidi.metroEpochSec = ctx.currentTime + 0.005;
+        webMidi.metroNextBeatIdx = 0;
+        ensureMetroEngineRunning();
+      }).catch(function () {});
+      ensureMetroEngineRunning();
     }
-    webMidi.metroRafId = raf(runWebMetroLoop);
     return true;
   }
 
@@ -1955,7 +2105,7 @@
     if (!arpRunning && !transportRunning && webMidi.arpKeyGlowUntil.size === 0) {
       webMidi.arpClockActive = false;
       webMidi.arpLastScheduledStep = -1;
-      clearWebBeatLeds();
+      if (!isMetroClickActive()) { clearWebBeatLeds(); }
       return;
     }
 
@@ -1963,7 +2113,7 @@
     var secPerQ = 60 / bpm;
     var originSec = currentWebClockOriginSec(ctx);
     var curBeatQ = Math.max(0, (nowSec - originSec) / secPerQ);
-    pulseWebBeatLeds(curBeatQ);
+    if (!isMetroClickActive()) { pulseWebBeatLeds(curBeatQ); }
 
     if (arpRunning && (!webMidi.recording || nowSec >= webMidi.recStartTime - 0.105)) {
       var timing = getWebArpTiming(syncopated);
@@ -3939,6 +4089,7 @@
     });
     webMidi.playOscs = [];
     silenceAllWebMidiVoices();
+    stopMetroEngineIfIdle();
     document.querySelectorAll(".ms-step-cell").forEach(function (c) { c.classList.remove("play-col"); });
     syncWebMidiReadout(null);
     drawWebPianoRoll();
@@ -4032,12 +4183,14 @@
     webMidi.schedCursorQ = startQ;
     webMidi.playheadQ = startQ;
     webMidi.recStartTime = ctx.currentTime + countInDur;
+    webMidi.metroTransScheduledIdx = -1;
     webMidi.clickOscs = [];
 
-    var totalClicks = (clickChoice === "always" && !webMidi.metroLiveOn) ? beatsPerBar * 64 : (clickChoice !== "off" ? beatsPerBar : 0);
-    for (var b = 0; b < totalClicks; b++) {
+    var countInClicks = clickChoice !== "off" ? beatsPerBar : 0;
+    for (var b = 0; b < countInClicks; b++) {
       webMidi.clickOscs.push(scheduleClick(ctx, b % beatsPerBar === 0, ctx.currentTime + b * beatSec));
     }
+    ensureMetroEngineRunning();
 
     var skipTid = overdub ? null : webMidi.armedTrack;
     var lookaheadQ = 0.35 / secPerQ;
@@ -4129,6 +4282,7 @@
     webMidi.metroPlayStart = webMidi.playStartTime;
     webMidi.metroPlayOrigin = initialStartQ;
     webMidi.metroTransScheduledIdx = -1;
+    ensureMetroEngineRunning();
     syncWebMidiReadout(null);
     ensureWebPlayheadVisible(initialStartQ);
 
@@ -4157,6 +4311,9 @@
           webMidi.playOriginQ = 0;
           webMidi.schedCursorQ = 0;
           webMidi.playStartTime = webAudioCtx.currentTime - (curQ % liveTotalQ) * liveSecPerQ;
+          webMidi.metroPlayOrigin = 0;
+          webMidi.metroPlayStart = webMidi.playStartTime;
+          webMidi.metroTransScheduledIdx = -1;
           var loopLookQ = (curQ % liveTotalQ) + 0.35 / liveSecPerQ;
           pumpWebArrangementWindow(webAudioCtx, webMidi.playStartTime, 0, 0, loopLookQ, null);
           webMidi.schedCursorQ = Math.min(liveTotalQ, loopLookQ);
@@ -5738,10 +5895,24 @@
         dom.byId(id).addEventListener("click", function () { toggleWebStudioMetronome(); });
       }
     });
+    if (dom.byId("ms-click-choice")) {
+      dom.byId("ms-click-choice").addEventListener("change", function () {
+        var ctx = unlockAudioCtx();
+        var mode = dom.byId("ms-click-choice").value;
+        if (mode !== "off" && ctx) {
+          scheduleClick(ctx, true);
+        }
+        if (isMetroClickActive()) {
+          ensureMetroEngineRunning();
+        } else {
+          stopMetroEngineIfIdle();
+        }
+      });
+    }
     if (dom.byId("web-midi-tap")) {
       dom.byId("web-midi-tap").addEventListener("click", function () {
         var ctx = unlockAudioCtx();
-        if (ctx) { scheduleClick(ctx, webMidi.tapTimes.length === 0, ctx.currentTime); }
+        if (ctx) { scheduleClick(ctx, webMidi.tapTimes.length === 0); }
         var nowMs = Date.now();
         webMidi.tapTimes = webMidi.tapTimes.filter(function (t) { return nowMs - t < 2600; });
         webMidi.tapTimes.push(nowMs);
@@ -5750,6 +5921,7 @@
           for (var i = 1; i < webMidi.tapTimes.length; i++) { sum += webMidi.tapTimes[i] - webMidi.tapTimes[i - 1]; }
           var bpm = Math.max(40, Math.min(220, Math.round(60000 / (sum / (webMidi.tapTimes.length - 1)))));
           if (dom.byId("web-midi-bpm")) { dom.byId("web-midi-bpm").value = String(bpm); }
+          reanchorLiveTransportBpm(bpm);
           dom.byId("web-midi-tap").textContent = "Tap (" + bpm + " BPM)";
           updateConditioningPreview();
           drawWebPianoRoll();
@@ -5841,6 +6013,10 @@
       var f = dom.byId(id);
       if (f) {
         f.addEventListener("input", function () {
+          if (id === "web-midi-bpm") {
+            var v = Number(f.value);
+            if (v >= 36 && v <= 260) { reanchorLiveTransportBpm(v); }
+          }
           if (webSheetCtrl && webSheetCtrl.state.viewKind !== "roll") { webSheetCtrl.invalidate(); }
           updateConditioningPreview();
         });

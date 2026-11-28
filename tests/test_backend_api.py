@@ -55,7 +55,7 @@ def test_pages_seo_aeo_and_paid_service_links() -> None:
         assert "Strict-Transport-Security" in res.headers
         assert "https://elemusiclabs.com" in html
         assert "https://elemusic.fm" in html
-        assert "https://github.com/eleMusicLabs/elemusic-studio" in html
+        assert "https://github.com/eleMusicLabs/eleMusic-free-midi-studio" in html
         assert "eleMusic-AI" not in html
         assert "application/ld+json" in html
 

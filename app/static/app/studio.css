@@ -912,6 +912,13 @@ input[type="range"].ms-synth-slider {
   box-shadow: 0 0 8px rgba(229, 196, 103, 0.92);
 }
 
+.ms-metro-pill.on {
+  border-color: var(--good);
+  background: rgba(122, 209, 154, 0.16);
+  color: #e6fff0;
+  font-weight: 700;
+}
+
 .ms-metro-pill.on.downbeat-flash {
   border-color: var(--gold);
   color: #fef3c7;

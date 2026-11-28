@@ -1,7 +1,7 @@
 # eleMusic Free MIDI Studio (`elemusic.studio`)
 
 **Live Web App:** [https://elemusic.studio](https://elemusic.studio)  
-**GitHub Repository:** [https://github.com/eleMusicLabs/elemusic-studio](https://github.com/eleMusicLabs/elemusic-studio)  
+**GitHub Repository:** [https://github.com/eleMusicLabs/eleMusic-free-midi-studio](https://github.com/eleMusicLabs/eleMusic-free-midi-studio)  
 **License:** MIT (`eleMusic Inc.`)  
 **AI / LLMs / Neural Weights:** **None (100% deterministic music theory, DSP & Web Audio)**
 
