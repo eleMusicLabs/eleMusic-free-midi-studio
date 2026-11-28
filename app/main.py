@@ -194,27 +194,27 @@ async def manifest_json() -> Response:
 
 @app.api_route("/favicon.ico", methods=["GET", "HEAD"])
 async def favicon_ico() -> FileResponse:
-    return FileResponse(STATIC_DIR / "brand/favicon.ico", media_type="image/x-icon", headers={"Cache-Control": "public, max-age=86400"})
+    return FileResponse(STATIC_DIR / "brand/favicon.ico", media_type="image/x-icon", headers={"Cache-Control": "public, max-age=0, must-revalidate"})
 
 
 @app.api_route("/favicon.svg", methods=["GET", "HEAD"])
 async def favicon_svg() -> FileResponse:
-    return FileResponse(STATIC_DIR / "brand/favicon.svg", media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
+    return FileResponse(STATIC_DIR / "brand/favicon.svg", media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=0, must-revalidate"})
 
 
 @app.api_route("/apple-touch-icon.png", methods=["GET", "HEAD"])
 async def apple_touch_icon() -> FileResponse:
-    return FileResponse(STATIC_DIR / "brand/apple-touch-icon.png", media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+    return FileResponse(STATIC_DIR / "brand/apple-touch-icon.png", media_type="image/png", headers={"Cache-Control": "public, max-age=0, must-revalidate"})
 
 
 @app.api_route("/logo-512.png", methods=["GET", "HEAD"])
 async def logo_512() -> FileResponse:
-    return FileResponse(STATIC_DIR / "brand/logo-512.png", media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+    return FileResponse(STATIC_DIR / "brand/logo-512.png", media_type="image/png", headers={"Cache-Control": "public, max-age=0, must-revalidate"})
 
 
 @app.api_route("/og-image.png", methods=["GET", "HEAD"])
 async def og_image() -> FileResponse:
-    return FileResponse(STATIC_DIR / "brand/og-image.png", media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+    return FileResponse(STATIC_DIR / "brand/og-image.png", media_type="image/png", headers={"Cache-Control": "public, max-age=0, must-revalidate"})
 
 
 # ---- Symbolic MIDI Studio & Sheet Music Backend API (Zero AI) -----------------------------------

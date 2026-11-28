@@ -384,8 +384,8 @@ MANIFEST_JSON = json.dumps({
     "background_color": "#0d1015",
     "theme_color": "#0d1015",
     "icons": [
-        {"src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml"},
-        {"src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png"},
-        {"src": "/logo-512.png", "sizes": "512x512", "type": "image/png"},
+        {"src": "/favicon.svg?v=1.0.4", "sizes": "any", "type": "image/svg+xml"},
+        {"src": "/apple-touch-icon.png?v=1.0.4", "sizes": "180x180", "type": "image/png"},
+        {"src": "/logo-512.png?v=1.0.4", "sizes": "512x512", "type": "image/png"},
     ],
 }, indent=2)

@@ -15,7 +15,7 @@
   <meta property="og:title" content="{{ page_title }}">
   <meta property="og:description" content="{{ page_description }}">
   <meta property="og:url" content="{{ canonical_url }}">
-  <meta property="og:image" content="{{ site_origin }}/og-image.png">
+  <meta property="og:image" content="{{ site_origin }}/og-image.png?v={{ version }}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="eleMusic Free MIDI Studio - Multi-track browser MIDI workstation, VexFlow grand staff sheet music editor, and free .MIDI + PDF exporter">
@@ -23,12 +23,12 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{{ page_title }}">
   <meta name="twitter:description" content="{{ page_description }}">
-  <meta name="twitter:image" content="{{ site_origin }}/og-image.png">
+  <meta name="twitter:image" content="{{ site_origin }}/og-image.png?v={{ version }}">
 
-  <link rel="icon" href="/favicon.ico" sizes="any">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/favicon.svg?v={{ version }}" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico?v={{ version }}" sizes="48x48">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v={{ version }}">
+  <link rel="manifest" href="/manifest.json?v={{ version }}">
   <link rel="alternate" type="text/plain" title="LLMs Summary" href="/llms.txt">
   <link rel="stylesheet" href="/static/app/studio.css?v={{ version }}">
   {% if jsonld %}
@@ -41,7 +41,7 @@
     <div class="header-inner">
       <div class="brand-group">
         <a class="brand-link" href="/">
-          <img class="brand-mark" src="/favicon.svg" alt="" width="26" height="26">
+          <img class="brand-mark" src="/favicon.svg?v={{ version }}" alt="" width="26" height="26">
           <span>eleMusic Free MIDI Studio</span>
         </a>
         <span class="free-badge">100% FREE</span>
