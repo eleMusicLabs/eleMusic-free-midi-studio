@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+title: "eleMusic Free MIDI Studio"
+message: "If you use this software in your work, please cite it using the metadata below."
+type: software
+authors:
+  - name: "eleMusic Labs"
+    website: "https://elemusic.studio"
+    email: "hello@elemusiclabs.com"
+repository-code: "https://github.com/eleMusicLabs/eleMusic-free-midi-studio"
+url: "https://elemusic.studio"
+license: MIT
+version: "1.0.3"
+date-released: "2026-11-27"
+keywords:
+  - midi
+  - sheet-music
+  - musicxml
+  - optical-music-recognition
+  - web-audio
+  - vexflow

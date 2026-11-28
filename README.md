@@ -1,9 +1,9 @@
 # eleMusic Free MIDI Studio (`elemusic.studio`)
 
+[![CI](https://github.com/eleMusicLabs/eleMusic-free-midi-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/eleMusicLabs/eleMusic-free-midi-studio/actions/workflows/ci.yml)
 [![Live Web App](https://img.shields.io/badge/Live_App-elemusic.studio-2563eb?style=flat-square)](https://elemusic.studio)
 [![Hugging Face Space](https://img.shields.io/badge/Hugging_Face-Interactive_Space-f59e0b?style=flat-square)](https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio)
 [![License: MIT](https://img.shields.io/badge/License-MIT-16a34a?style=flat-square)](LICENSE)
-[![AI / LLMs: Zero](https://img.shields.io/badge/AI_%2F_LLMs-Zero_(Deterministic_DSP)-475569?style=flat-square)](https://elemusic.studio/about)
 
 **Live Web App:** [https://elemusic.studio](https://elemusic.studio) | **Hugging Face Space:** [elemusic/eleMusic-free-midi-studio](https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio) | **Organization:** [eleMusicLabs](https://github.com/eleMusicLabs)
 
@@ -38,16 +38,9 @@
 
 ---
 
-## Commercial Services by eleMusic Inc.
-
-1. **[eleMusic Studio](https://elemusiclabs.com/)** ([Sign In](https://studio.elemusiclabs.com/)) - Turn your exported `.midi` or sheet music into mastered 48 kHz studio songs, sung vocals, commercial brand jingles, clean style parodies, licensed covers, 2K artwork, and 24 fps music videos.
-2. **[elemusic.fm](https://elemusic.fm/)** - Calm, licensing-clean multi-room background music streaming engineered for dental practices, healthcare clinics, spas, and modern workplaces.
-
----
-
 ## Run Locally
 
-Requires Python `3.12+`.
+Requires Python `3.12+` (or Docker).
 
 ```bash
 pip install -r requirements.txt
@@ -56,30 +49,39 @@ python -m app.serve
 
 Then open `http://localhost:8000` in your browser.
 
+### Docker
+
+```bash
+docker build -t elemusic-free-midi-studio .
+docker run --rm -p 7860:7860 elemusic-free-midi-studio
+```
+
 ### Run Automated Tests
 
 ```bash
-pytest -q
+pytest -q tests/test_backend_api.py
 ```
 
 ---
 
 ## Deploy on Render
 
-This repository includes a turnkey [`render.yaml`](render.yaml) blueprint for deploying as a standalone Python 3.12 FastAPI service (`healthCheckPath: /healthz`, zero external database or AI keys required).
+Includes a turnkey [`render.yaml`](render.yaml) blueprint for deploying as a standalone Python 3.12 FastAPI service (`healthCheckPath: /healthz`, zero external database or API keys required).
 
 ---
 
-## Related Open-Source Music & MIR Tools by eleMusic Labs
+## Related Open-Source Music & MIR Tools (`eleMusicLabs`)
 
-Explore our companion open-source audio, MIR, and music research tools on [GitHub (`@eleMusicLabs`)](https://github.com/eleMusicLabs) and [Hugging Face (`@elemusic`)](https://huggingface.co/elemusic):
+Companion open-source audio and Music Information Retrieval (MIR) packages on [GitHub (`@eleMusicLabs`)](https://github.com/eleMusicLabs) and [Hugging Face (`@elemusic`)](https://huggingface.co/elemusic):
 
 - **[elemusic-melodia](https://github.com/eleMusicLabs/elemusic-melodia)** ([Hugging Face](https://huggingface.co/elemusic/elemusic-melodia-v1), `Apache-2.0`) - Clean-room, AGPL-free Python/NumPy/SciPy implementation of Salamon & Gomez (2012) predominant-melody `f0` contour extraction (`r = 0.9767`, `42.3x` real-time).
 - **[elemusic-voicedetect](https://github.com/eleMusicLabs/elemusic-voicedetect)** ([Hugging Face](https://huggingface.co/elemusic/elemusic-voicedetect-v1), `Apache-2.0`) - Compact `6.38 MiB` neural vocal & speech bleed detector trained from scratch on `CC BY 4.0` / `CC0` audio (`0.9467` ROC-AUC, `0.0000` solo-instrument FPR).
-- **[yue2-sft-kto-trainer](https://github.com/eleMusicLabs/yue2-sft-kto-trainer)** ([Hugging Face Collection](https://huggingface.co/collections/elemusic/elemusic-open-music-mir-and-yue2-tools-6b0a53fa62edc30a0fe65ec8), `Apache-2.0`) - Rejection-sampling SFT-anchored & `<|music_end|>`-preserving KTO LoRA trainer for `m-a-p/YuE2-3B`, paired with open research adapters (`YuE2-3B-elemusic-kto-v3` and `YuE2-3B-elemusic-lead-v1`).
+- **[yue2-sft-kto-trainer](https://github.com/eleMusicLabs/yue2-sft-kto-trainer)** ([Hugging Face](https://huggingface.co/elemusic/yue2-sft-kto-trainer), `Apache-2.0`) - Rejection-sampling SFT-anchored & cadence-preserving KTO LoRA trainer for `m-a-p/YuE2-3B`.
 
 ---
 
-## License
+## About & License
+
+Built and maintained by **eleMusic Labs** ([elemusic.studio](https://elemusic.studio) · [studio.elemusiclabs.com](https://studio.elemusiclabs.com) · [elemusic.fm](https://elemusic.fm)).
 
 Released under the [MIT License](LICENSE) by **eleMusic Inc.** (`2108 N St #4693, Sacramento, CA 95816, USA`). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for VexFlow, PDF.js, SMuFL, and Source Serif 4 attributions.
