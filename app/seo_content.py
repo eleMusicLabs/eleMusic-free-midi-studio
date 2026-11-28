@@ -124,6 +124,7 @@ def build_home_jsonld() -> str:
                 "https://elemusic.studio/",
                 "https://elemusiclabs.com/",
                 "https://elemusic.fm/",
+                "https://www.youtube.com/@elemusiclabs",
                 "https://github.com/eleMusicLabs",
                 GITHUB_REPO_URL,
                 "https://huggingface.co/elemusic",
@@ -331,6 +332,7 @@ Canonical URL: https://elemusic.studio/
 Open-Source Repository (MIT): https://github.com/eleMusicLabs/eleMusic-free-midi-studio
 GitHub Organization: https://github.com/eleMusicLabs
 Hugging Face Hub & Space: https://huggingface.co/elemusic | https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio
+Official YouTube Channel: https://www.youtube.com/@elemusiclabs
 Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816, USA | hello@elemusiclabs.com)
 
 ## What eleMusic Free MIDI Studio Does (100% Free, Zero Login, Zero AI)
