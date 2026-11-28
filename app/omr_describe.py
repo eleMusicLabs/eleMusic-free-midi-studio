@@ -1,5 +1,5 @@
-"""The piano-vocal reading (docs/BACKING-TRACKS-PLAN.md section 3.2): `score-read.json`, schema
-`elemusic-backing-read/1`, from a score read by omr.musicxml.
+"""Piano-vocal score reading: produces `score-read.json`, schema
+`elemusic-backing-read/1`, from a score parsed by `omr_musicxml`.
 
 Everything is per bar (1-based, in reading order; the printed measure number is kept beside it) and beat (1-based,
 in the bar's beat unit), with the source (`musicxml`, `midi`, `omr:<engine>`) and a confidence. The rules, each
@@ -13,8 +13,8 @@ stated where it is applied:
   time signature, notes outside the instrument's range, a meter change that alters the bar's length in quarters
   (score language v1 takes one; 4/4 to 2/2 keeps the grid and is only listed), a key change in one staff that the
   other staves do not share (`key-mismatch`), and on a score read from a page the marks a recognizer misses, which
-  a track then plays wrong (EXP-0119 verify: two printed rit., a final fermata and Moderato missed, a slur read as a
-  fermata; none was flagged):
+  a track then plays wrong (for example, missed printed `rit.`, final fermata, or `Moderato`, or a slur misread as a
+  fermata):
   - `tempo-mark-missed`: a tempo or expression word in the engine's own text layer (Audiveris's OCR sentences, any
     role but lyrics and credits: it filed one Moderato as a title) that no read mark matches within a bar;
   - `hold-suspect`: a fermata the engine itself graded under FERMATA_GRADE_MIN, a slur or a tie misread as a hold;
@@ -431,7 +431,7 @@ def describe(score: X.Score, *, source: dict, engine: dict | None = None, pages:
                 row["confidence"] = min(row["confidence"], 0.5)
     out["bar_table"] = bars
     out["confidence_basis"] = ("exact: read from a symbolic file" if src_kind in ("musicxml", "midi") else
-                               "the engine's measured note F1 for this input class (omr/policy.py, EXP-0115); "
+                               "measured note F1 for this input class; "
                                "flagged bars capped at 0.5")
     out["pages"] = pages or []
     out["summary"] = summary_line(out)
@@ -440,8 +440,7 @@ def describe(score: X.Score, *, source: dict, engine: dict | None = None, pages:
 
 def key_mismatches(score: X.Score, rows: list) -> list:
     """`key-mismatch` flags: the first bar where the staves that hold notes stop agreeing on the (sounding) key
-    signature, because one of them changed key and another did not (EXP-0119 verify: the voice read a change to no
-    flats at bar 34 of a page that keeps three)."""
+    signature, because one of them changed key and another did not."""
     staves = [(r["part"], r["staff"]) for r in rows if r["notes"] > 0]
     if len(staves) < 2:
         return []

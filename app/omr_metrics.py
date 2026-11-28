@@ -1,5 +1,5 @@
-"""The OMR bench measures (EXP-0115; docs/BACKING-TRACKS-PLAN.md section 3.1): a read score against its truth, both
-read by `omr.musicxml` so the comparison never depends on which tool wrote the file.
+"""OMR evaluation metrics: compares a recognized score against ground truth, both
+read by `omr_musicxml` so the comparison never depends on which tool wrote the file.
 
 Definitions (each is reported per page and pooled per engine, tier and family):
 - Bars are aligned first: a monotonic alignment that maximizes the summed per-bar similarity (Dice over the bar's

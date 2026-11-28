@@ -1,4 +1,4 @@
-"""A standard-library MusicXML reader for the sheet-music reader and the OMR bench (EXP-0115).
+"""A standard-library MusicXML reader for the sheet-music importer and OMR evaluator.
 
 Reads partwise MusicXML (`.musicxml`, `.xml`) and compressed MusicXML (`.mxl`, the zip container) into plain
 dataclasses: parts with their staves, measures (number, pickup, the time signature and key in force, barlines with
@@ -510,8 +510,7 @@ def _read_harmony(part: Part, index: int, el, divisions, cursor) -> None:
     if root_step:
         name = root_step.upper() + {1: "#", -1: "b", 2: "##", -2: "bb"}.get(int(round(float(alter))), "")
     if kind == "none":
-        # N.C. (no chord): MuseScore and the lab's corrected reads write a placeholder root C; it has no root and
-        # reads "N.C." (it read "CN.C." with root C) (EXP-0123; tests/test_backing_written_chords.py)
+        # N.C. (no chord): MuseScore and some exporters write a placeholder root C; ignore root so it reads "N.C."
         root, name, text = None, "", text or "N.C."
     part.harmonies.append(Harmony(part.id, index, max(Fraction(0), cursor + offset), root, (name + text).strip(),
                                   kind, bass))
