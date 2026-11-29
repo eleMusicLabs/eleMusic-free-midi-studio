@@ -419,6 +419,7 @@
         <div id="ms-chord-deck" class="ms-chord-deck" hidden>
           <div class="ms-pad-bank-head">
             <span class="hint">Tap or drag across pads (hotkeys <kbd>1</kbd>-<kbd>=</kbd>), or click <strong>+ Bar</strong> to stamp harmony &amp; bass.</span>
+            <button type="button" id="ms-chord-finish-phrase" class="oct-pill on" aria-pressed="true" title="Finish the current phrase before switching chords">Finish phrase</button>
             <button type="button" id="ms-pads-prev" class="oct-pill" aria-label="Previous chord pads">&#8249;</button>
             <input type="range" min="0" max="100" value="0" id="ms-pads-position" aria-label="Scroll chord pads">
             <button type="button" id="ms-pads-next" class="oct-pill" aria-label="Next chord pads">&#8250;</button>
@@ -590,6 +591,7 @@
             </select>
           </label>
           <button id="ms-arp-latch" type="button" class="oct-pill" aria-pressed="false">Latch</button>
+          <button id="ms-arp-finish-phrase" type="button" class="oct-pill on" aria-pressed="true" title="Finish the current phrase before switching chords">Finish phrase</button>
         </div>
       </div>
     </div>

@@ -567,7 +567,15 @@
     latchedPadIdx: -1,
     lastChordPadDragMs: 0,
     arpLatch: false,
+    finishPhrase: (function () {
+      try { return window.localStorage.getItem("elemusic_midi_finish_phrase") !== "0"; }
+      catch (_e) { return true; }
+    })(),
     freeArpPad: null,
+    arpStartStep: 0,
+    nextArpSwitch: null,
+    finishingHoldPool: null,
+    nextLoopChordStamp: null,
     arpVoices: [],
     physHeldSources: new Map(),
     latchedNotes: [],
@@ -1862,6 +1870,9 @@
 
   function silenceAllWebMidiVoices() {
     webMidi.freeArpPad = null;
+    webMidi.nextArpSwitch = null;
+    webMidi.finishingHoldPool = null;
+    webMidi.nextLoopChordStamp = null;
     cancelWebArpVoices();
     webMidi.activeVoices.forEach(function (v) {
       try { v.osc1.stop(); v.osc2.stop(); if (v.lfo) { v.lfo.stop(); } } catch (_e) {}
@@ -1883,6 +1894,7 @@
     document.querySelectorAll(".ms-chord-pad").forEach(function (c) {
       setWebPadLatched(c, false);
       c.classList.remove("active");
+      c.classList.remove("up-next");
     });
   }
 
@@ -2111,6 +2123,7 @@
   function activeWebArpPool() {
     if (webMidi.freeArpPad) { return webMidi.freeArpPad.pool; }
     if (webMidi.arpLatch && webMidi.latchedNotes.length) { return webMidi.latchedNotes.slice(); }
+    if (webMidi.finishingHoldPool && webMidi.finishingHoldPool.length) { return webMidi.finishingHoldPool.slice(); }
     var out = [], seen = new Set();
     webMidi.physHeldSources.forEach(function (entry) {
       (entry.notes || []).forEach(function (m) {
@@ -2122,6 +2135,126 @@
       });
     });
     return out;
+  }
+
+  function webArpPhraseSteps(seqLen, effOrder, syncopated, stepQ) {
+    if (syncopated) {
+      return Math.max(4, Math.round(quartersPerBar(getMsMeter()) / (stepQ || 0.5)));
+    }
+    var pitchesPerCycle = effOrder === "chord" ? 1 : Math.max(1, seqLen);
+    var steps = pitchesPerCycle;
+    while (steps % 4 !== 0) { steps += pitchesPerCycle; }
+    return steps;
+  }
+
+  function cancelWebArpVoicesFromStep(minStep) {
+    var now = webAudioCtx ? webAudioCtx.currentTime : 0;
+    webMidi.arpVoices = webMidi.arpVoices.filter(function (scheduled) {
+      if (scheduled.step < minStep) { return true; }
+      webMidi.arpLastScheduledStep = Math.min(webMidi.arpLastScheduledStep, scheduled.step - 1);
+      var voice = scheduled.voice;
+      if (voice && voice.endAt > now) {
+        var stopAt = scheduled.at > now ? now : now + 0.012;
+        try {
+          if (stopAt > now && voice.master && voice.master.gain) {
+            var gain = voice.master.gain;
+            if (gain.cancelAndHoldAtTime) { gain.cancelAndHoldAtTime(now); }
+            else { gain.cancelScheduledValues(now); }
+            gain.setTargetAtTime(0.0001, now, 0.003);
+          }
+          voice.osc1.stop(stopAt); voice.osc2.stop(stopAt);
+          if (voice.lfo) { voice.lfo.stop(stopAt); }
+        } catch (_e) {}
+      }
+      return false;
+    });
+  }
+
+  function syncAllWebChordPadCards() {
+    var bankLen = (webMidi.currentChordBank && webMidi.currentChordBank.length) || 12;
+    for (var i = 0; i < bankLen; i++) { syncWebChordPadCardActive(i); }
+  }
+
+  function resolveWebPhraseSwitchStep(ctx, currentPool, startStep) {
+    if (!webMidi.finishPhrase || !webMidi.arpClockActive || !ctx || !currentPool || !currentPool.length) {
+      return null;
+    }
+    var bpm = getMsBpm();
+    var secPerQ = 60 / bpm;
+    var originSec = currentWebClockOriginSec(ctx);
+    var curBeatQ = Math.max(0, (ctx.currentTime - originSec) / secPerQ);
+    var sync = getWebArpOrder() === "off" && currentPool[0] && currentPool[0].syncopated;
+    var ord = sync ? "chord" : getWebArpOrder();
+    if (ord === "off") { return null; }
+    var timing = getWebArpTiming(sync);
+    var seq = buildWebArpSequence(currentPool, ord, timing.octaves);
+    var phraseSteps = webArpPhraseSteps(seq.length, ord, sync, timing.stepQ);
+    var baseStep = Math.max(0, Number(startStep) || 0);
+    var elapsedFromStartSec = ctx.currentTime - (originSec + baseStep * timing.stepQ * secPerQ);
+    if (elapsedFromStartSec < 0.018) { return null; }
+    var elapsedSteps = Math.max(0, (curBeatQ - baseStep * timing.stepQ) / timing.stepQ);
+    var cycles = Math.max(1, Math.ceil((elapsedSteps - 0.02) / phraseSteps));
+    var switchStep = baseStep + cycles * phraseSteps;
+    var remSec = (originSec + switchStep * timing.stepQ * secPerQ) - ctx.currentTime;
+    return remSec > 0.018 ? switchStep : null;
+  }
+
+  function promoteWebNextArpSwitch(sw) {
+    if (!sw) { return; }
+    webMidi.nextArpSwitch = null;
+    webMidi.arpStartStep = sw.step;
+    if (sw.mode === "free") {
+      webMidi.freeArpPad = {
+        index: sw.index, symbol: sw.symbol, source: sw.source, startStep: sw.step, pool: sw.pool
+      };
+    } else if (sw.mode === "latch") {
+      webMidi.latchedNotes.forEach(function (prev) { markWebKeyActive(prev.midi, false); });
+      webMidi.latchedNotes = sw.pool.slice();
+      webMidi.latchedPadIdx = sw.index !== undefined ? sw.index : -1;
+      webMidi.latchedNotes.forEach(function (it) { markWebKeyActive(it.midi, true); });
+    } else if (sw.mode === "hold") {
+      if (webMidi.finishingHoldPool) {
+        webMidi.finishingHoldPool.forEach(function (prev) { markWebKeyActive(prev.midi, false); });
+      }
+      webMidi.finishingHoldPool = null;
+      sw.pool.forEach(function (it) { markWebKeyActive(it.midi, true); });
+    }
+    syncAllWebChordPadCards();
+    if (sw.symbol) { syncWebMidiReadout(sw.symbol); }
+  }
+
+  function setWebFinishPhrase(enabled) {
+    webMidi.finishPhrase = Boolean(enabled);
+    try { window.localStorage.setItem("elemusic_midi_finish_phrase", webMidi.finishPhrase ? "1" : "0"); }
+    catch (_e) {}
+    ["ms-arp-finish-phrase", "ms-chord-finish-phrase"].forEach(function (id) {
+      var btn = dom.byId(id);
+      if (btn) {
+        btn.classList.toggle("on", webMidi.finishPhrase);
+        btn.setAttribute("aria-pressed", String(webMidi.finishPhrase));
+      }
+    });
+    if (!webMidi.finishPhrase && webMidi.nextArpSwitch) {
+      var pending = webMidi.nextArpSwitch;
+      var ctx = webAudioCtx || getAudioCtx();
+      var nowStep = 0;
+      if (ctx) {
+        var sync = getWebArpOrder() === "off" && pending.pool[0] && pending.pool[0].syncopated;
+        var timing = getWebArpTiming(sync);
+        var secPerQ = 60 / getMsBpm();
+        var curBeatQ = Math.max(0, (ctx.currentTime - currentWebClockOriginSec(ctx)) / secPerQ);
+        nowStep = Math.max(0, Math.ceil((curBeatQ - 0.015) / timing.stepQ));
+      }
+      pending.step = nowStep;
+      promoteWebNextArpSwitch(pending);
+      cancelWebArpVoices(true);
+      ensureWebMasterArpClock();
+    }
+    if (!webMidi.finishPhrase && webMidi.nextLoopChordStamp) {
+      var loopAct = webMidi.nextLoopChordStamp;
+      webMidi.nextLoopChordStamp = null;
+      loopAct.applyNow();
+    }
   }
 
   function currentWebClockOriginSec(ctx) {
@@ -2255,12 +2388,27 @@
         webMidi.arpLastScheduledStep = Math.max(0, Math.ceil((curBeatQ - 0.015) / stepQ)) - 1;
       }
       var seq = buildWebArpSequence(pool, effOrder, timing.octaves);
+      if (webMidi.nextArpSwitch && curBeatQ >= webMidi.nextArpSwitch.step * stepQ - 0.02) {
+        promoteWebNextArpSwitch(webMidi.nextArpSwitch);
+        pool = activeWebArpPool();
+        first = pool[0];
+        syncopated = pattern === "off" && first && first.syncopated;
+        effOrder = syncopated ? "chord" : pattern;
+        seq = buildWebArpSequence(pool, effOrder, timing.octaves);
+      }
       var totalLoopQ = getMsBars() * quartersPerBar(getMsMeter());
       var loopOn = Boolean(dom.byId("ms-loop-btn") && dom.byId("ms-loop-btn").classList.contains("on"));
 
       while ((webMidi.arpLastScheduledStep + 1) * stepQ <= lookaheadQ) {
         webMidi.arpLastScheduledStep += 1;
         var sIdx = webMidi.arpLastScheduledStep;
+        var useNext = Boolean(webMidi.nextArpSwitch && sIdx >= webMidi.nextArpSwitch.step);
+        var stepPool = useNext ? webMidi.nextArpSwitch.pool : pool;
+        var stepFirst = stepPool[0];
+        var stepBase = useNext ? webMidi.nextArpSwitch.step : (webMidi.arpStartStep || 0);
+        var stepSync = pattern === "off" && stepFirst && stepFirst.syncopated;
+        var stepOrder = stepSync ? "chord" : pattern;
+        var stepSeq = useNext ? buildWebArpSequence(stepPool, stepOrder, timing.octaves) : seq;
         var stepBeatQ = sIdx * stepQ;
         if (swingPct > 50 && (timing.rate === "8" || timing.rate === "16") && (sIdx % 2 === 1)) {
           stepBeatQ += ((swingPct - 50) / 50) * (stepQ * 0.62);
@@ -2268,23 +2416,24 @@
         var fireSec = Math.max(nowSec, originSec + stepBeatQ * secPerQ);
         var durQ = Math.max(0.0625, stepQ * timing.gate);
         var durSec = Math.max(0.045, durQ * secPerQ);
-        var accent = (sIdx % 4 === 0) ? 7 : ((sIdx % 2 === 1) ? -4 : 0);
+        var relStep = Math.max(0, sIdx - stepBase);
+        var accent = (relStep % 4 === 0) ? 7 : ((relStep % 2 === 1) ? -4 : 0);
         var onsetQ = null;
         if (webMidi.recording || (!webMidi.freePlay && !webMidi.playingBack)) {
           var rawQ = (webMidi.recording ? webMidi.recOriginQ : webMidi.arpEntryOriginQ) + stepBeatQ;
           if (rawQ < totalLoopQ || loopOn) { onsetQ = loopOn ? rawQ % totalLoopQ : rawQ; }
         }
-        if (effOrder === "chord") {
-          pool.forEach(function (item) {
+        if (stepOrder === "chord") {
+          stepPool.forEach(function (item) {
             var vStep = Math.max(28, Math.min(126, applyVelocityCurve(item.velocity + accent)));
             playWebArpVoice(item.tid, item.midi, vStep, fireSec, durSec, sIdx, onsetQ, durQ);
             webMidi.arpKeyGlowUntil.set(item.midi, fireSec + durSec * 0.9);
           });
-          if (first.bassMidi && sIdx % 4 === 0) {
-            playWebArpVoice("bass", first.bassMidi, 100, fireSec, durSec * 1.8, sIdx, onsetQ, durQ * 1.8);
+          if (stepFirst && stepFirst.bassMidi && relStep % 4 === 0) {
+            playWebArpVoice("bass", stepFirst.bassMidi, 100, fireSec, durSec * 1.8, sIdx, onsetQ, durQ * 1.8);
           }
-        } else if (seq.length > 0) {
-          var pick = seq[sIdx % seq.length];
+        } else if (stepSeq.length > 0) {
+          var pick = stepSeq[((relStep % stepSeq.length) + stepSeq.length) % stepSeq.length];
           var vSingle = Math.max(28, Math.min(126, applyVelocityCurve(pick.velocity + accent)));
           playWebArpVoice(pick.tid, pick.midi, vSingle, fireSec, durSec, sIdx, onsetQ, durQ);
           webMidi.arpKeyGlowUntil.set(pick.midi, fireSec + durSec * 0.9);
@@ -2304,10 +2453,13 @@
 
   function stopFreeWebArpPad(keepSounding) {
     var pad = webMidi.freeArpPad;
-    if (!pad) { return; }
+    var hadNext = webMidi.nextArpSwitch;
+    if (!pad && !hadNext) { return; }
     webMidi.freeArpPad = null;
+    webMidi.nextArpSwitch = null;
     cancelWebArpVoices(keepSounding);
-    syncWebChordPadCardActive(pad.index);
+    if (pad) { syncWebChordPadCardActive(pad.index); }
+    if (hadNext && hadNext.index !== undefined) { syncWebChordPadCardActive(hadNext.index); }
     syncWebMidiReadout(null);
     drawWebPianoRoll();
   }
@@ -2321,8 +2473,57 @@
       return;
     }
     var wasAllUp = webMidi.physHeldSources.size === 0;
-    var keepGlissClock = Boolean(options.glissando && webMidi.arpClockActive);
+    var keepGlissClock = Boolean((options.glissando || webMidi.arpLatch) && webMidi.arpClockActive);
     var ctx = getAudioCtx();
+    var arpModeActive = getWebArpOrder() !== "off" || Boolean(options.syncopated);
+    var padIdxOpt = options.padIdx !== undefined ? options.padIdx : -1;
+
+    if (arpModeActive && padIdxOpt >= 0 && webMidi.finishPhrase && webMidi.arpClockActive) {
+      var curActivePool = webMidi.arpLatch && webMidi.latchedNotes.length ? webMidi.latchedNotes : webMidi.finishingHoldPool;
+      var activePadIdx = webMidi.arpLatch ? webMidi.latchedPadIdx : (webMidi.finishingHoldPool && webMidi.finishingHoldPool.padIdx !== undefined ? webMidi.finishingHoldPool.padIdx : -1);
+      if (curActivePool && curActivePool.length) {
+        if (activePadIdx === padIdxOpt && webMidi.nextArpSwitch) {
+          var cancelledStep = webMidi.nextArpSwitch.step;
+          webMidi.nextArpSwitch = null;
+          cancelWebArpVoicesFromStep(cancelledStep);
+          webMidi.physHeldSources.set(sourceId, {
+            notes: rawNotesArray.slice(), velocity: velocity, tid: tid,
+            syncopated: options.syncopated, bassMidi: options.bassMidi || null, padIdx: padIdxOpt
+          });
+          if (!webMidi.arpLatch) { webMidi.finishingHoldPool = null; }
+          syncAllWebChordPadCards();
+          if (options.readoutLabel) { syncWebMidiReadout(options.readoutLabel); }
+          ensureWebMasterArpClock();
+          return;
+        }
+        var swStep = activePadIdx !== padIdxOpt ? resolveWebPhraseSwitchStep(ctx, curActivePool, webMidi.arpStartStep) : null;
+        if (swStep !== null) {
+          var nextPool = rawNotesArray.map(function (m) {
+            return { midi: m, velocity: velocity, tid: tid, syncopated: options.syncopated, bassMidi: options.bassMidi || null };
+          });
+          webMidi.physHeldSources.set(sourceId, {
+            notes: rawNotesArray.slice(), velocity: velocity, tid: tid,
+            syncopated: options.syncopated, bassMidi: options.bassMidi || null, padIdx: padIdxOpt
+          });
+          webMidi.nextArpSwitch = {
+            step: swStep,
+            mode: webMidi.arpLatch ? "latch" : "hold",
+            index: padIdxOpt,
+            symbol: options.readoutLabel || null,
+            source: sourceId,
+            pool: nextPool
+          };
+          cancelWebArpVoicesFromStep(swStep);
+          syncAllWebChordPadCards();
+          if (options.readoutLabel) { syncWebMidiReadout(options.readoutLabel + " next"); }
+          ensureWebMasterArpClock();
+          return;
+        }
+      }
+    }
+
+    webMidi.finishingHoldPool = null;
+    webMidi.nextArpSwitch = null;
 
     if (webMidi.arpLatch && wasAllUp) {
       var prevLatchBatch = { undoPushed: false, dirtyTracks: new Set() };
@@ -2341,15 +2542,17 @@
       if (!keepGlissClock && !webMidi.playingBack && !webMidi.recording && ctx) {
         webMidi.arpEpochTime = ctx.currentTime;
         webMidi.arpLastScheduledStep = -1;
+        webMidi.arpStartStep = 0;
       }
     } else if (!webMidi.arpLatch && wasAllUp && !keepGlissClock && !webMidi.playingBack && !webMidi.recording && ctx) {
       webMidi.arpEpochTime = ctx.currentTime;
       webMidi.arpLastScheduledStep = -1;
+      webMidi.arpStartStep = 0;
     }
 
     webMidi.physHeldSources.set(sourceId, {
       notes: rawNotesArray.slice(), velocity: velocity, tid: tid,
-      syncopated: options.syncopated, bassMidi: options.bassMidi || null
+      syncopated: options.syncopated, bassMidi: options.bassMidi || null, padIdx: padIdxOpt
     });
 
     if (webMidi.arpLatch) {
@@ -2416,10 +2619,26 @@
     if (webMidi.arpLatch) { return; }
     var options = opts || {};
     if (getWebArpOrder() !== "off" || entry.syncopated) {
+      if (options.glissando && webMidi.finishPhrase && webMidi.arpClockActive && entry.padIdx !== undefined && entry.padIdx >= 0) {
+        if (!webMidi.finishingHoldPool) {
+          var carryPool = (entry.notes || []).map(function (m) {
+            return { midi: m, velocity: entry.velocity, tid: entry.tid, syncopated: entry.syncopated, bassMidi: entry.bassMidi || null };
+          });
+          carryPool.padIdx = entry.padIdx;
+          webMidi.finishingHoldPool = carryPool;
+        }
+        return;
+      }
       entry.notes.forEach(function (m) { markWebKeyActive(m, false); });
       if (!options.glissando && webMidi.physHeldSources.size === 0) {
+        if (webMidi.finishingHoldPool) {
+          webMidi.finishingHoldPool.forEach(function (it) { markWebKeyActive(it.midi, false); });
+          webMidi.finishingHoldPool = null;
+        }
+        webMidi.nextArpSwitch = null;
         cancelWebArpVoices();
         webMidi.arpLastScheduledStep = -1;
+        syncAllWebChordPadCards();
       }
     } else {
       var batchOff = { undoPushed: false, dirtyTracks: new Set() };
@@ -2748,7 +2967,9 @@
     webMidi.activeChordPointers.forEach(function (idx) { if (idx === padIdx) { stillHeld = true; } });
     if (!stillHeld && webMidi.physHeldSources.has("hkpad_" + padIdx)) { stillHeld = true; }
     var latched = webMidi.freeArpPad ? webMidi.freeArpPad.index === padIdx : (webMidi.arpLatch && webMidi.latchedPadIdx === padIdx);
+    var upNext = Boolean(webMidi.nextArpSwitch && webMidi.nextArpSwitch.index === padIdx);
     setWebPadLatched(card, latched);
+    card.classList.toggle("up-next", upNext);
     card.classList.toggle("active", stillHeld);
   }
 
@@ -2766,19 +2987,72 @@
     var repeat = webMidi.freePlay && !webMidi.recording && (arpActive || syncopated);
     if (opts.refresh && !repeat) { stopFreeWebArpPad(); return; }
     if (repeat) {
+      var nextPool = padObj.midis.map(function (midi) {
+        return { midi: midi, velocity: 94, tid: targetTid, syncopated: syncopated, bassMidi: padObj.bassMidi };
+      });
       var previous = webMidi.freeArpPad;
       if (previous) {
-        var sameTap = previous.index === padIdx && !opts.glissando && !opts.refresh;
-        stopFreeWebArpPad(!sameTap);
-        if (sameTap) { return; }
+        var sameAsCurrent = previous.index === padIdx;
+        var sameAsPending = Boolean(webMidi.nextArpSwitch && webMidi.nextArpSwitch.index === padIdx);
+        if (sameAsCurrent && webMidi.nextArpSwitch && (opts.glissando || opts.refresh)) {
+          var cancelStep = webMidi.nextArpSwitch.step;
+          webMidi.nextArpSwitch = null;
+          cancelWebArpVoicesFromStep(cancelStep);
+          syncAllWebChordPadCards();
+          syncWebMidiReadout(previous.symbol || padObj.symbol);
+          ensureWebMasterArpClock();
+          return;
+        }
+        var sameTapStop = !opts.glissando && !opts.refresh && ((sameAsCurrent && !webMidi.nextArpSwitch) || sameAsPending);
+        if (sameTapStop) {
+          stopFreeWebArpPad(false);
+          return;
+        }
+        if (!opts.refresh && !sameAsCurrent && webMidi.finishPhrase) {
+          var switchStep = resolveWebPhraseSwitchStep(ctx, previous.pool, previous.startStep || webMidi.arpStartStep || 0);
+          if (switchStep !== null) {
+            webMidi.nextArpSwitch = {
+              step: switchStep,
+              mode: "free",
+              index: padIdx,
+              symbol: padObj.symbol,
+              source: holdKey,
+              pool: nextPool
+            };
+            cancelWebArpVoicesFromStep(switchStep);
+            syncAllWebChordPadCards();
+            syncWebMidiReadout((previous.symbol || "Chord") + " -> " + padObj.symbol + " next");
+            ensureWebMasterArpClock();
+            return;
+          }
+        }
+        stopFreeWebArpPad(true);
+      } else {
+        webMidi.latchedNotes.forEach(function (item) {
+          rawWebNoteOff(item.midi, true, item.tid);
+          if (item.bassMidi) { rawWebNoteOff(item.bassMidi, true, "bass"); }
+          markWebKeyActive(item.midi, false);
+        });
+        webMidi.latchedNotes = [];
+        var priorPadIdx = webMidi.latchedPadIdx;
+        webMidi.latchedPadIdx = -1;
+        syncWebChordPadCardActive(priorPadIdx);
+        cancelWebArpVoices();
+        if (!webMidi.playingBack) { webMidi.arpEpochTime = ctx.currentTime; }
+        webMidi.arpLastScheduledStep = -1;
+        webMidi.arpStartStep = 0;
       }
+      var curStepStart = 0;
+      if (previous && webMidi.arpClockActive) {
+        var curTiming = getWebArpTiming(syncopated);
+        var curBeat = Math.max(0, (ctx.currentTime - currentWebClockOriginSec(ctx)) / (60 / getMsBpm()));
+        curStepStart = Math.max(0, Math.ceil((curBeat - 0.015) / curTiming.stepQ));
+      }
+      webMidi.arpStartStep = curStepStart;
       webMidi.freeArpPad = {
-        index: padIdx, source: holdKey,
-        pool: padObj.midis.map(function (midi) {
-          return { midi: midi, velocity: 94, tid: targetTid, syncopated: syncopated, bassMidi: padObj.bassMidi };
-        })
+        index: padIdx, symbol: padObj.symbol, source: holdKey, startStep: curStepStart, pool: nextPool
       };
-      syncWebChordPadCardActive(padIdx);
+      syncAllWebChordPadCards();
       syncWebMidiReadout(padObj.symbol);
       ensureWebMasterArpClock();
       return;
@@ -2793,7 +3067,7 @@
       readoutLabel: padObj.symbol
     });
 
-    if (webMidi.arpLatch && padEl) {
+    if (webMidi.arpLatch && padEl && !webMidi.nextArpSwitch) {
       document.querySelectorAll(".ms-chord-pad").forEach(function (c) { setWebPadLatched(c, false); });
       setWebPadLatched(padEl, true);
       if (padIdx >= 0) { webMidi.latchedPadIdx = padIdx; }
@@ -2866,17 +3140,96 @@
 
   function bPitchCmp(a, c) { return (a.midi || 0) - (c.midi || 0); }
 
+  function pruneFutureWebChordBassOscs(afterAudioSec) {
+    var now = webAudioCtx ? webAudioCtx.currentTime : 0;
+    webMidi.playOscs = (webMidi.playOscs || []).filter(function (v) {
+      if (!v || (v.playTid !== "chords" && v.playTid !== "bass")) { return true; }
+      if (!(v.playStartAt >= afterAudioSec - 0.002)) { return true; }
+      var stopAt = v.playStartAt > now ? now : now + 0.012;
+      try {
+        if (stopAt > now && v.master && v.master.gain) {
+          var g = v.master.gain;
+          if (g.cancelAndHoldAtTime) { g.cancelAndHoldAtTime(now); }
+          else { g.cancelScheduledValues(now); }
+          g.setTargetAtTime(0.0001, now, 0.003);
+        }
+        v.osc1.stop(stopAt); v.osc2.stop(stopAt);
+        if (v.lfo) { v.lfo.stop(stopAt); }
+      } catch (_e) {}
+      return false;
+    });
+  }
+
+  function rescheduleWebLiveChordBassFrom(fromQ, switchAudioSec) {
+    if (!webMidi.playingBack || !webAudioCtx) { return; }
+    pruneFutureWebChordBassOscs(switchAudioSec);
+    if ((webMidi.schedCursorQ || 0) > fromQ) {
+      var prevMutes = {};
+      allTrackIds().forEach(function (tid) {
+        var tr = getTrack(tid);
+        prevMutes[tid] = Boolean(tr.mute);
+        if (tid !== "chords" && tid !== "bass") { tr.mute = true; }
+      });
+      try {
+        pumpWebArrangementWindow(webAudioCtx, webMidi.playStartTime, webMidi.playOriginQ || 0, fromQ, webMidi.schedCursorQ, null);
+      } finally {
+        allTrackIds().forEach(function (tid) { getTrack(tid).mute = prevMutes[tid]; });
+      }
+    }
+  }
+
   function stampChordAtNextBar(padObj) {
     unlockAudioCtx();
-    pushUndoSnapshot();
     var bars = getMsBars();
     var qpb = quartersPerBar(getMsMeter());
+    var ctx = getAudioCtx();
+
+    if (webMidi.playingBack && ctx) {
+      var curQ = webMidi.playheadQ || 0;
+      var curBar = Math.min(bars - 1, Math.max(0, Math.floor(curQ / qpb) % bars));
+      var inBarQ = curQ % qpb;
+      var applyLiveBar = function (barTarget, fromQ, switchAudioSec) {
+        pushUndoSnapshot();
+        stampWebSingleChordBarAt(padObj, barTarget);
+        webMidi.chordStampBar = (barTarget + 1) % bars;
+        rescheduleWebLiveChordBassFrom(fromQ, switchAudioSec);
+        renderTrackRack();
+        syncWebMidiReadout(padObj.symbol);
+        updateConditioningPreview();
+        drawWebPianoRoll(webMidi.playheadQ);
+        if (dom.byId("web-midi-badge")) {
+          dom.byId("web-midi-badge").textContent = "Stamped " + padObj.symbol + " on Bar " + (barTarget + 1);
+          dom.byId("web-midi-badge").className = "rec-badge on";
+        }
+      };
+      if (webMidi.finishPhrase && inBarQ > 0.06 && (qpb - inBarQ) > 0.06) {
+        var switchQ = (Math.floor(curQ / qpb) + 1) * qpb;
+        var nextTargetBar = (curBar + 1) % bars;
+        webMidi.nextLoopChordStamp = {
+          switchQ: switchQ,
+          applyAtBoundary: function (boundaryAudioSec, boundaryLoopQ) {
+            applyLiveBar(nextTargetBar, boundaryLoopQ, boundaryAudioSec);
+          },
+          applyNow: function () {
+            applyLiveBar(curBar, webMidi.playheadQ || 0, ctx.currentTime + 0.01);
+          }
+        };
+        if (dom.byId("web-midi-badge")) {
+          dom.byId("web-midi-badge").textContent = "Finishing Bar " + (curBar + 1) + " -> " + padObj.symbol + " on Bar " + (nextTargetBar + 1);
+          dom.byId("web-midi-badge").className = "rec-badge on";
+        }
+        return;
+      }
+      applyLiveBar(curBar, curQ, ctx.currentTime + 0.01);
+      return;
+    }
+
+    pushUndoSnapshot();
     var barIdx = Math.min(bars - 1, Math.max(0, Math.floor((webMidi.playheadQ || 0) / qpb)));
     stampWebSingleChordBarAt(padObj, barIdx);
     var nextBar = (barIdx + 1) % bars;
     webMidi.chordStampBar = nextBar;
     setWebPlayheadQ(nextBar * qpb, { skipDraw: true });
-    var ctx = getAudioCtx();
     if (ctx) {
       padObj.midis.forEach(function (m, i) { playTrackVoice("chords", m, 88, ctx.currentTime + i * 0.02, 0.42); });
       playTrackVoice("bass", padObj.bassMidi, 94, ctx.currentTime, 0.46);
@@ -2893,7 +3246,6 @@
 
   function stampWebProgressionPreset() {
     unlockAudioCtx();
-    pushUndoSnapshot();
     var scaleVal = (dom.byId("web-midi-key") && dom.byId("web-midi-key").value) || "auto";
     var effKey = scaleVal === "auto" ? detectWebMidiKeyCode() : scaleVal;
     var isMinor = effKey.length >= 2 && effKey.charAt(effKey.length - 1) === "m";
@@ -2903,6 +3255,54 @@
     var idxs = mapTable[presetId] || mapTable.pop_anthem;
     var bars = getMsBars();
     var qpb = quartersPerBar(getMsMeter());
+    var ctx = getAudioCtx();
+
+    if (webMidi.playingBack && ctx) {
+      var curQ = webMidi.playheadQ || 0;
+      var curBar = Math.min(bars - 1, Math.max(0, Math.floor(curQ / qpb) % bars));
+      var inBarQ = curQ % qpb;
+      var previewSyms = idxs.map(function (padIdx) { return (bank[padIdx] || bank[0]).symbol; });
+      var applyLiveProg = function (startBar, fromQ, switchAudioSec) {
+        pushUndoSnapshot();
+        var symsLive = [];
+        idxs.forEach(function (padIdx, offset) {
+          var p = bank[padIdx] || bank[0];
+          stampWebSingleChordBarAt(p, (startBar + offset) % bars);
+          symsLive.push(p.symbol);
+        });
+        rescheduleWebLiveChordBassFrom(fromQ, switchAudioSec);
+        renderTrackRack();
+        syncWebMidiReadout(null);
+        updateConditioningPreview();
+        drawWebPianoRoll(webMidi.playheadQ);
+        if (dom.byId("web-midi-badge")) {
+          dom.byId("web-midi-badge").textContent = "Stamped 4 Bars: " + symsLive.join(" -> ");
+          dom.byId("web-midi-badge").className = "rec-badge on";
+        }
+      };
+      if (webMidi.finishPhrase && inBarQ > 0.06 && (qpb - inBarQ) > 0.06) {
+        var switchQ = (Math.floor(curQ / qpb) + 1) * qpb;
+        var nextProgBar = (curBar + 1) % bars;
+        webMidi.nextLoopChordStamp = {
+          switchQ: switchQ,
+          applyAtBoundary: function (boundaryAudioSec, boundaryLoopQ) {
+            applyLiveProg(nextProgBar, boundaryLoopQ, boundaryAudioSec);
+          },
+          applyNow: function () {
+            applyLiveProg(curBar, webMidi.playheadQ || 0, ctx.currentTime + 0.01);
+          }
+        };
+        if (dom.byId("web-midi-badge")) {
+          dom.byId("web-midi-badge").textContent = "Finishing Bar " + (curBar + 1) + " -> " + previewSyms.join(" -> ") + " on Bar " + (nextProgBar + 1);
+          dom.byId("web-midi-badge").className = "rec-badge on";
+        }
+        return;
+      }
+      applyLiveProg(curBar, curQ, ctx.currentTime + 0.01);
+      return;
+    }
+
+    pushUndoSnapshot();
     var baseBar = Math.min(bars - 1, Math.max(0, Math.floor((webMidi.playheadQ || 0) / qpb)));
     if (baseBar + idxs.length > bars) {
       webMidi.userShrankBars = false;
@@ -2916,7 +3316,6 @@
       syms.push(p.symbol);
     });
     setWebPlayheadQ(((baseBar + idxs.length) % bars) * qpb, { skipDraw: true });
-    var ctx = getAudioCtx();
     if (ctx && bank[idxs[0]]) {
       bank[idxs[0]].midis.forEach(function (m, i) { playTrackVoice("chords", m, 88, ctx.currentTime + i * 0.02, 0.40); });
       playTrackVoice("bass", bank[idxs[0]].bassMidi, 94, ctx.currentTime, 0.44);
@@ -2993,6 +3392,17 @@
       var prevIdx = webMidi.activeChordPointers.get(pid);
       webMidi.activeChordPointers.delete(pid);
       if (prevIdx >= 0) {
+        if (ev && ev.type !== "pointerup") {
+          if (webMidi.nextArpSwitch && webMidi.nextArpSwitch.source === "pad_ptr_" + pid) {
+            var cancStep = webMidi.nextArpSwitch.step;
+            webMidi.nextArpSwitch = null;
+            cancelWebArpVoicesFromStep(cancStep);
+            syncAllWebChordPadCards();
+          }
+          if (webMidi.freeArpPad && webMidi.freeArpPad.source === "pad_ptr_" + pid) {
+            stopFreeWebArpPad();
+          }
+        }
         releaseChordPadUp("pad_ptr_" + pid);
         syncWebChordPadCardActive(prevIdx);
       }
@@ -3036,7 +3446,8 @@
     webMidi.currentChordBank = bank;
     bank.forEach(function (padObj, idx) {
       var latched = webMidi.freeArpPad ? webMidi.freeArpPad.index === idx : (webMidi.arpLatch && webMidi.latchedPadIdx === idx);
-      var cls = "ms-chord-pad" + (padObj.borrowed ? " borrowed" : "") + (latched ? " latched" : "");
+      var upNext = Boolean(webMidi.nextArpSwitch && webMidi.nextArpSwitch.index === idx);
+      var cls = "ms-chord-pad" + (padObj.borrowed ? " borrowed" : "") + (latched ? " latched" : "") + (upNext ? " up-next" : "");
       var card = dom.make("div", cls);
       card.setAttribute("data-pad-idx", String(idx));
 
@@ -4348,7 +4759,12 @@
       var when = Math.max(ctx.currentTime + 0.004, passStartAudioTime + (item.onQ - passOriginQ) * secPerQ);
       var dur = Math.max((item.note.fromStepGrid || item.note.fromGrid) ? 0.045 : 0.055, Math.min(10.0, (Number(item.note.dur_q) || 0.25) * secPerQ));
       var v = playTrackVoice(item.tid, item.note.midi, item.note.velocity || 92, when, dur);
-      if (v) { webMidi.playOscs.push(v); }
+      if (v) {
+        v.playTid = item.tid;
+        v.playStartAt = when;
+        v.playOnQ = item.onQ;
+        webMidi.playOscs.push(v);
+      }
     });
   }
 
@@ -4574,6 +4990,14 @@
       var liveTotalQ = Math.max(liveQpb, getMsBars() * liveQpb);
       var elap = Math.max(0, webAudioCtx.currentTime - webMidi.playStartTime);
       var curQ = (webMidi.playOriginQ || 0) + elap / liveSecPerQ;
+
+      if (webMidi.nextLoopChordStamp && curQ + 0.04 / liveSecPerQ >= webMidi.nextLoopChordStamp.switchQ) {
+        var pendingStamp = webMidi.nextLoopChordStamp;
+        webMidi.nextLoopChordStamp = null;
+        var wrappedQ = liveTotalQ > 0 ? (pendingStamp.switchQ % liveTotalQ) : 0;
+        var bAudioSec = webMidi.playStartTime + (pendingStamp.switchQ - (webMidi.playOriginQ || 0)) * liveSecPerQ;
+        pendingStamp.applyAtBoundary(bAudioSec, wrappedQ);
+      }
 
       if (curQ >= liveTotalQ) {
         if (dom.byId("ms-loop-btn") && dom.byId("ms-loop-btn").classList.contains("on") && liveTotalQ > 0) {
@@ -6359,6 +6783,15 @@
         drawWebPianoRoll();
       });
     }
+    ["ms-arp-finish-phrase", "ms-chord-finish-phrase"].forEach(function (id) {
+      if (dom.byId(id)) {
+        dom.byId(id).classList.toggle("on", webMidi.finishPhrase);
+        dom.byId(id).setAttribute("aria-pressed", String(webMidi.finishPhrase));
+        dom.byId(id).addEventListener("click", function () {
+          setWebFinishPhrase(!webMidi.finishPhrase);
+        });
+      }
+    });
     if (dom.byId("ms-arp-latch")) {
       dom.byId("ms-arp-latch").addEventListener("click", function () {
         unlockAudioCtx();

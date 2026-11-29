@@ -124,8 +124,39 @@ def test_studio_desktop_and_mobile_e2e(live_server_url: str, tmp_path: Path) -> 
             page.keyboard.up(key)
         page.wait_for_function("() => document.getElementById('web-midi-notes').textContent === 'Notes: 3'")
 
-        # 4. Stamp 4-bar chord progression + Load 16-step drum groove
+        # 4. Stamp 4-bar chord progression + Load 16-step drum groove + Phrase-locked Chord Pad slide & Live Loop swap
         page.click('[data-ms-deck="chords"]')
+        assert page.locator("#ms-chord-finish-phrase").get_attribute("aria-pressed") == "true"
+        assert page.locator("#ms-arp-finish-phrase").get_attribute("aria-pressed") == "true"
+
+        # Enable Freeplay + Arpeggiator Up 1/8; slide from pad 0 across pad 1 onto pad 2 mid-phrase
+        page.click("#ms-freeplay-btn")
+        assert "Freeplay: On" in (page.locator("#ms-freeplay-btn").text_content() or "")
+        page.select_option("#ms-arp-order", "up")
+        page.select_option("#ms-arp-rate", "8")
+        box0 = page.locator('.ms-chord-pad[data-pad-idx="0"]').bounding_box()
+        box1 = page.locator('.ms-chord-pad[data-pad-idx="1"]').bounding_box()
+        box2 = page.locator('.ms-chord-pad[data-pad-idx="2"]').bounding_box()
+        assert box0 and box1 and box2
+        page.mouse.move(box0["x"] + box0["width"] / 2, box0["y"] + box0["height"] / 2)
+        page.mouse.down()
+        page.wait_for_timeout(160)
+        page.mouse.move(box1["x"] + box1["width"] / 2, box1["y"] + box1["height"] / 2)
+        page.mouse.move(box2["x"] + box2["width"] / 2, box2["y"] + box2["height"] / 2)
+        page.mouse.up()
+        assert "latched" in (page.locator('.ms-chord-pad[data-pad-idx="0"]').get_attribute("class") or "")
+        assert "up-next" in (page.locator('.ms-chord-pad[data-pad-idx="2"]').get_attribute("class") or "")
+        page.wait_for_function(
+            """() => {
+              const p2 = document.querySelector('.ms-chord-pad[data-pad-idx="2"]');
+              return p2 && p2.classList.contains('latched') && !p2.classList.contains('up-next');
+            }""",
+            timeout=3000,
+        )
+        page.click("#web-midi-stop")
+        page.select_option("#ms-arp-order", "off")
+        page.click("#ms-freeplay-btn")
+
         page.click("#ms-prog-stamp-btn")
         page.wait_for_function(
             """() => {
@@ -133,6 +164,17 @@ def test_studio_desktop_and_mobile_e2e(live_server_url: str, tmp_path: Path) -> 
               return m && Number(m[1]) >= 20;
             }"""
         )
+        # Verify live loop progression swap waits for current bar phrase
+        page.click("#web-midi-play")
+        page.wait_for_timeout(200)
+        page.select_option("#ms-prog-preset", "neo_soul")
+        page.click("#ms-prog-stamp-btn")
+        assert "Finishing Bar" in (page.locator("#web-midi-badge").text_content() or "")
+        page.wait_for_function(
+            "() => (document.getElementById('web-midi-badge').textContent || '').includes('Stamped 4 Bars:')",
+            timeout=3500,
+        )
+        page.click("#web-midi-stop")
         page.click('[data-ms-deck="perc"]')
         page.click("#ms-perc-apply-btn")
         page.click('[data-ms-deck="keys"]')

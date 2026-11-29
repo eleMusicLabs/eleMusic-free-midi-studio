@@ -1354,6 +1354,13 @@ input[type="range"].ms-synth-slider {
   color: #fbe59b;
 }
 
+#ms-arp-finish-phrase.on,
+#ms-chord-finish-phrase.on {
+  border-color: #8fc1b5;
+  background: rgba(143, 193, 181, 0.22);
+  color: #dff7f1;
+}
+
 /* ---- Chord Pads & Drum Sequencer ---- */
 
 .ms-chord-deck,
@@ -1433,6 +1440,12 @@ input[type="range"].ms-synth-slider {
 .ms-chord-pad.latched {
   border-color: var(--gold);
   box-shadow: 0 0 0 1px rgba(229, 196, 103, 0.55);
+}
+
+.ms-chord-pad.up-next {
+  border-color: #8fc1b5;
+  border-style: dashed;
+  box-shadow: 0 0 0 1px rgba(143, 193, 181, 0.5);
 }
 
 .ms-chord-pad * {
