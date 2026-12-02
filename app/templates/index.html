@@ -10,6 +10,7 @@
     </div>
     <div class="hero-export-cluster" role="group" aria-label="Primary MIDI and Sheet Music Exports">
       <button id="ms-import-open-top" type="button" class="button quiet small-btn">Import Sheet / MIDI</button>
+      <button id="ms-revise-song" type="button" class="button quiet small-btn" title="Download the arrangement, then open it in your Studio account">Revise with Beethoven</button>
       <button id="ms-export-midi-top" type="button" class="button small-btn" title="Download multi-track 480 PPQ .midi file">Export .MIDI</button>
       <button id="ms-export-mid-top" type="button" class="button quiet small-btn" title="Download multi-track 480 PPQ .mid file">Export .MID</button>
       <button id="ms-export-pdf-top" type="button" class="button gold-btn small-btn" title="Download print-ready Multi-Page Vector PDF Sheet Music">Export Sheet Music (PDF)</button>
@@ -54,6 +55,7 @@
         <button id="ms-import-cancel-btn" type="button" class="oct-pill danger-pill" hidden>Cancel Import</button>
         <button id="ms-clean-undo-btn" type="button" class="oct-pill" hidden>Undo Clean</button>
         <a id="ms-banner-studio-cta" class="oct-pill ms-sheet-export-pill" href="{{ paid_services[0].midi_page_url }}" target="_blank" rel="noopener" hidden>Master in eleMusic Studio &#8599;</a>
+        <a id="ms-banner-revise" class="oct-pill" href="https://studio.elemusiclabs.com/daw#guide-file" target="_blank" rel="noopener noreferrer" hidden>Open Beethoven workspace &#8599;</a>
         <button id="ms-status-banner-close" type="button" class="oct-pill" aria-label="Dismiss notice">Dismiss</button>
       </div>
     </div>
@@ -735,5 +737,5 @@
 {% block scripts %}
 <script src="/static/app/vexflow.js?v={{ version }}"></script>
 <script src="/static/app/sheetmusic.js?v={{ version }}"></script>
-<script src="/static/app/free-studio.js?v={{ version }}"></script>
+<script src="/static/app/free-studio.js?v=f14692ffc31d"></script>
 {% endblock %}

@@ -80,6 +80,8 @@
     if (dom.byId("ms-banner-studio-cta")) {
       dom.byId("ms-banner-studio-cta").hidden = !options.showStudioCta;
     }
+    var workspace = dom.byId("ms-banner-revise");
+    if (workspace) workspace.hidden = !options.showWorkspace;
     box.hidden = false;
     if (options.autoHideMs && options.autoHideMs > 0) {
       bannerTimer = setTimeout(function () {
@@ -5702,7 +5704,7 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   }
 
-  function exportMidiFile(ext, backingOnly) {
+  function exportMidiFile(ext, backingOnly, forRevision) {
     flushActiveWebMidiNotes();
     if (totalNotesCount() === 0 && Object.keys(webMidi.chordOverrides || {}).length === 0) {
       showStatusBanner("Play keys, draw notes, or load an example score before exporting MIDI.", { warn: true });
@@ -5721,7 +5723,9 @@
       dom.byId("web-midi-badge").textContent = "Exported " + fname;
       dom.byId("web-midi-badge").className = "rec-badge on";
     }
-    showStatusBanner("Downloaded " + fname + " (480 PPQ multi-track SMF).", { showStudioCta: true, autoHideMs: 9000 });
+    var message = "Downloaded " + fname + ".";
+    if (forRevision) message += " In Beethoven, choose this file under Import a MIDI arrangement.";
+    showStatusBanner(message, { showWorkspace: true, autoHideMs: forRevision ? 0 : 9000 });
   }
 
   function renderArrangementStereoAudioBuffer() {
@@ -6464,6 +6468,16 @@
     }
 
     /* Exports (.MIDI, .MID, Harmony .MIDI, Sheet Music PDF/MusicXML/MXL/SVG/PNG/ABC/WAV/JSON, Share Link) */
+    var reviseSong = dom.byId("ms-revise-song");
+    if (reviseSong) reviseSong.addEventListener("click", function () {
+      exportMidiFile(".midi", false, true);
+      var banner = dom.byId("ms-status-banner");
+      if (banner && !banner.hidden) {
+        banner.scrollIntoView({block: "nearest"});
+        var workspace = dom.byId("ms-banner-revise");
+        if (workspace && !workspace.hidden) workspace.focus({preventScroll: true});
+      }
+    });
     ["ms-export-midi-top", "ms-export-btn"].forEach(function (id) {
       var b = dom.byId(id);
       if (b) { b.addEventListener("click", function () { exportMidiFile(".midi", false); }); }
