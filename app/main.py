@@ -94,6 +94,11 @@ async def healthz() -> JSONResponse:
     })
 
 
+@app.api_route("/google68ccb77b8a1eaa09.html", methods=["GET", "HEAD"])
+async def google_search_console_verify() -> PlainTextResponse:
+    return PlainTextResponse("google-site-verification: google68ccb77b8a1eaa09.html")
+
+
 @app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
 async def home_page(request: Request) -> Response:
     ctx = _page_context(request, path="/")
