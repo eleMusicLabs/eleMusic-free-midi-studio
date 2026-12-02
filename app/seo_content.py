@@ -31,18 +31,17 @@ PAID_SERVICES = (
     {
         "id": "elemusic-fm",
         "name": "elemusic.fm",
-        "kicker": "Paid Business & Healthcare Streaming",
+        "kicker": "Public Originals Library & 24/7 Radio",
         "url": "https://elemusic.fm/?utm_source=elemusic.studio&utm_medium=referral&utm_campaign=free_midi_studio",
-        "app_url": "https://elemusic.fm/play?utm_source=elemusic.studio&utm_medium=referral",
-        "midi_page_url": "https://elemusic.fm/?utm_source=elemusic.studio&utm_medium=referral",
-        "headline": "Calm, licensing-clean background music for workplaces & clinics",
+        "app_url": "https://elemusic.fm/listen?utm_source=elemusic.studio&utm_medium=referral",
+        "midi_page_url": "https://elemusic.fm/originals?utm_source=elemusic.studio&utm_medium=referral",
+        "headline": "Stream original AI vocal songs, showcase albums & 24/7 genre radio",
         "summary": (
-            "Need effortless multi-room music for a dental practice, medical clinic, spa, or office? "
-            "elemusic.fm streams continuous 100% original calm, soft piano, light jazz, classical, and ambient stations "
-            "engineered for patient comfort with zero ASCAP/BMI/SESAC headaches."
+            "Press play with zero login on full-length original vocal songs, curated showcase albums like Spectrum, Vol. 1, "
+            "and eight continuous 24/7 instrumental stations across soft piano, light jazz, classical, ambient, and lounge."
         ),
-        "cta": "Visit elemusic.fm",
-        "secondary_cta": "Listen to Stations",
+        "cta": "Stream on elemusic.fm",
+        "secondary_cta": "Open Web Player",
     },
 )
 
@@ -90,13 +89,13 @@ FAQ_ITEMS = (
         ),
     },
     {
-        "q": "Who builds eleMusic Free MIDI Studio and what are eleMusic's paid services?",
+        "q": "Who builds eleMusic Free MIDI Studio and how does it connect to eleMusic Studio and elemusic.fm?",
         "a": (
             "eleMusic Free MIDI Studio is built as a free open-source community instrument by eleMusic Inc. "
-            "(2108 N St #4693, Sacramento, CA 95816, USA). eleMusic Inc. operates two paid commercial products: "
+            "(2108 N St #4693, Sacramento, CA 95816, USA). Alongside elemusic.studio, eleMusic Inc. operates "
             "eleMusic Studio (https://elemusiclabs.com and https://studio.elemusiclabs.com) for full studio song production, "
-            "brand jingles, clean style parodies, covers, and music videos; and elemusic.fm (https://elemusic.fm) for commercial "
-            "multi-room background music streaming in dental practices, clinics, and workplaces."
+            "brand jingles, clean style parodies, covers, and music videos, and elemusic.fm (https://elemusic.fm), our public "
+            "zero-login streaming library and 24/7 genre radio showcasing original AI songs and mastered instrumentals."
         ),
     },
 )
@@ -147,7 +146,7 @@ def build_home_jsonld() -> str:
                     "@type": "Brand",
                     "name": "elemusic.fm",
                     "url": "https://elemusic.fm/",
-                    "description": "Commercial background music streaming for healthcare practices and workplaces.",
+                    "description": "Public streaming library and 24/7 genre radio of original AI songs and instrumentals by eleMusic Inc.",
                 },
             ],
         },
@@ -342,9 +341,9 @@ Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816,
 - **Keyboard Button & Hardware Web MIDI Control**: Play directly from your computer keyboard (`A-K` white keys, `W-U` sharps/flats, `Z/X` octave shift, `N` note labels toggle, `1-9` chord pads, `M` metronome, `Space` play/stop), Touch Piano strip, or plug-and-play USB/Bluetooth MIDI controllers (sustain CC64, pitch bend, mod wheel CC1, split-hand routing, velocity curves, 24 PPQN clock sync).
 - **19 Instruments, Chord Pads, Arpeggiator & Drum Sequencer**: Includes 5-knob filter/envelope/chorus synth strip, 12 diatonic + borrowed chord pads with 1-click 4-bar progression stamping, beat-locked arpeggiator with latch, 16-step percussion sequencer with 7 studio grooves, and a 100% deterministic Lerdahl-Jackendoff + Viterbi music-theory rhythm cleaner (zero AI).
 
-## Need Full Song Production or Business Music Streaming? (Our Two Paid Services)
-1. **eleMusic Studio (https://elemusiclabs.com/ | https://studio.elemusiclabs.com/)**: Paid commercial music production studio by eleMusic Inc. Import your `.midi` or sheet music from elemusic.studio to render finished 48 kHz studio masters, custom sung vocals, commercial brand jingles, clean style parodies, licensed cover arrangements, 2K artwork, 24 fps music videos, and OAuth 2.1 MCP workflows.
-2. **elemusic.fm (https://elemusic.fm/)**: Paid commercial background music streaming service by eleMusic Inc. built for dental practices, healthcare clinics, spas, and modern offices. Continuous licensing-clean multi-room streaming across calm, soft piano, light jazz, classical, and ambient stations starting at $24/month.
+## Connected eleMusic Inc. Surfaces (Create in Studio & Stream on elemusic.fm)
+1. **eleMusic Studio (https://elemusiclabs.com/ | https://studio.elemusiclabs.com/)**: Full-stack music production studio by eleMusic Inc. Import your `.midi` or sheet music from elemusic.studio to render finished 48 kHz studio masters, custom sung vocals, commercial brand jingles, clean style parodies, licensed cover arrangements, 2K artwork, 24 fps music videos, and OAuth 2.1 MCP workflows.
+2. **elemusic.fm (https://elemusic.fm/)**: Public, zero-login streaming library and 24/7 genre radio by eleMusic Inc. showcasing full-length original vocal songs, curated albums like Spectrum, Vol. 1, and eight continuous mastered instrumental stations across soft piano, light jazz, classical, ambient, and lounge.
 
 ## Open-Source Music Information Retrieval (MIR) & Research Releases (eleMusicLabs)
 - [elemusic-melodia](https://github.com/eleMusicLabs/elemusic-melodia) ([Hugging Face](https://huggingface.co/elemusic/elemusic-melodia-v1)): Apache-2.0 clean-room Python/NumPy/SciPy implementation of Salamon & Gomez (2012) predominant-melody pitch contour extraction (AGPL-free).
