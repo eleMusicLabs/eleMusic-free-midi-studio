@@ -663,3 +663,95 @@ def test_late_welcome_score_respects_first_action(live_server_url, first_action)
             expect(notes).to_have_text("Notes: 1")
         else:
             expect(notes).to_have_text("Notes: 0" if first_action == "blank" else "Notes: 1")
+
+
+def test_retro_2000s_ringtone_client_side_zero_upload_e2e(live_server_url: str, tmp_path: Path) -> None:
+    import math
+    import shutil
+    import struct
+    import subprocess
+
+    sr = 22050
+    notes_hz = [523.25, 659.25, 783.99, 1046.50, 783.99, 659.25]
+    samples = bytearray()
+    for hz in notes_hz:
+        n_samp = int(0.32 * sr)
+        for i in range(n_samp):
+            val = int(14000.0 * math.sin(2.0 * math.pi * hz * (i / sr)))
+            samples.extend(struct.pack("<h", val))
+        samples.extend(b"\x00\x00" * int(0.05 * sr))
+    wav_path = tmp_path / "local-melody.wav"
+    fmt_c = struct.pack("<4sIHHIIHH", b"fmt ", 16, 1, 1, sr, sr * 2, 2, 16)
+    wav_path.write_bytes(
+        struct.pack("<4sI4s", b"RIFF", 4 + len(fmt_c) + 8 + len(samples), b"WAVE")
+        + fmt_c
+        + struct.pack("<4sI", b"data", len(samples))
+        + bytes(samples)
+    )
+
+    api_posts: list[str] = []
+    console_errors: list[str] = []
+    page_errors: list[str] = []
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=True)
+        context = browser.new_context(viewport={"width": 1280, "height": 860}, accept_downloads=True)
+        page = context.new_page()
+        page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
+        page.on("pageerror", lambda exc: page_errors.append(str(exc)))
+        page.on("request", lambda req: api_posts.append(req.url) if req.method == "POST" else None)
+        page.add_init_script(
+            """
+            window.__cspViolations = [];
+            document.addEventListener("securitypolicyviolation", function (e) {
+              window.__cspViolations.push(e.violatedDirective + ":" + e.blockedURI);
+            });
+            """
+        )
+
+        page.goto(live_server_url + "/", wait_until="networkidle")
+        api_posts.clear()
+
+        # Open 2000s Ringtone modal -> renders current Ode to Joy score into 3 takes
+        page.click("#ms-retro-ringtone-open-top")
+        assert page.locator("#retro-ringtone-modal").is_visible()
+        assert page.locator("#rt-takes-grid .rt-take-card").count() == 3
+        rtttl_initial = page.locator("#rt-rtttl-code").input_value()
+        assert ":d=8,o=5,b=" in rtttl_initial
+
+        # Switch to Fur Elise classic -> updates RTTTL and keeps zero inline styles
+        page.click('[data-classic-id="fur_elise_1810"]')
+        assert "Fur Elise" in page.locator("#rt-rtttl-code").input_value()
+        inline_styles = page.evaluate(
+            "() => document.querySelectorAll('#retro-ringtone-modal [style]').length"
+        )
+        assert inline_styles == 0
+
+        # Upload local audio WAV -> decoded & transcribed 100% client-side with ZERO POSTs to server
+        page.set_input_files("#rt-local-file-input", str(wav_path))
+        page.wait_for_function(
+            "() => (document.getElementById('rt-status')?.textContent || '').includes('Zero Upload')",
+            timeout=10000,
+        )
+        assert api_posts == [], f"Expected zero server POSTs for local ringtone conversion, saw: {api_posts}"
+
+        # Download iPhone .m4r from 2003 Flip-Phone Poly FM take and validate with macOS CoreAudio afinfo
+        with page.expect_download() as dl_info:
+            page.click('[data-rt-dl="flip_fm_poly:m4r"]')
+        dl = dl_info.value
+        assert dl.suggested_filename.endswith(".m4r")
+        saved_m4r = tmp_path / dl.suggested_filename
+        dl.save_as(str(saved_m4r))
+        raw_m4r = saved_m4r.read_bytes()
+        assert raw_m4r[4:12] == b"ftypM4A "
+
+        afinfo = shutil.which("afinfo") or ("/usr/bin/afinfo" if Path("/usr/bin/afinfo").is_file() else None)
+        if afinfo:
+            proc = subprocess.run([afinfo, str(saved_m4r)], capture_output=True, text=True, timeout=10)
+            assert proc.returncode == 0, f"afinfo rejected browser .m4r: {proc.stderr}"
+
+        assert page.evaluate("() => window.__cspViolations || []") == []
+        browser.close()
+
+    assert page_errors == []
+    assert console_errors == []

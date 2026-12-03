@@ -15,6 +15,7 @@
       <button id="ms-export-mid-top" type="button" class="button quiet small-btn" title="Download multi-track 480 PPQ .mid file">Export .MID</button>
       <button id="ms-export-pdf-top" type="button" class="button gold-btn small-btn" title="Download print-ready Multi-Page Vector PDF Sheet Music">Export Sheet Music (PDF)</button>
       <button id="ms-export-xml-top" type="button" class="button quiet small-btn" title="Download uncompressed MusicXML 4.0 score">Export MusicXML</button>
+      <button id="ms-retro-ringtone-open-top" type="button" class="button small-btn" title="Make free 2000s Nokia, Flip-Phone FM, and 8-Bit Ringtones locally in your browser">2000s Ringtone</button>
     </div>
   </section>
 
@@ -832,11 +833,91 @@
       {% endfor %}
     </div>
   </section>
+
+  <!-- 100% Client-Side Retro 2000s Ringtone Generator Modal (Zero Server Upload / Zero AI) -->
+  <dialog id="retro-ringtone-modal" class="rt-modal" aria-labelledby="rt-modal-title">
+    <div class="rt-modal-inner">
+      <div class="rt-modal-header">
+        <div>
+          <span class="section-kicker">100% In-Browser DSP · Zero AI · Zero Upload</span>
+          <h2 id="rt-modal-title">Old-School 2000s Ringtone Maker</h2>
+        </div>
+        <button id="rt-modal-close" type="button" class="button quiet small-btn">Close</button>
+      </div>
+      <p class="hint">
+        Convert your current MIDI/sheet music score, a public-domain classic, or any local MIDI, MusicXML, PDF, MP3, or WAV file into authentic 2000s ringtones directly on your device. Nothing leaves your browser.
+      </p>
+      <div class="rt-source-bar">
+        <button id="rt-use-current-score" type="button" class="button small-btn">Use Current Workstation Score</button>
+        <label class="button quiet small-btn rt-file-label" for="rt-local-file-input">
+          Open Local MIDI / Sheet / MP3 / WAV
+        </label>
+        <input id="rt-local-file-input" class="sr-only" type="file" accept=".mid,.midi,.musicxml,.xml,.abc,.pdf,.mp3,.wav,.m4a,.flac,.ogg,audio/*">
+      </div>
+      <div id="rt-classics-row" class="rt-classics-row" role="group" aria-label="Pre-1931 Public Domain 2000s Classics"></div>
+
+      <div class="rt-crop-box" aria-label="Crop track to ringtone size">
+        <div class="rt-crop-head">
+          <div>
+            <span class="toolbar-label">Crop Track to Ringtone Size (&lt;= 29s)</span>
+            <strong id="rt-crop-readout" class="rt-crop-readout">0:00.0 - 0:24.0 (24.0s)</strong>
+          </div>
+          <div class="rt-crop-btns">
+            <button id="rt-preview-crop-btn" type="button" class="oct-pill">Preview Crop</button>
+            <button id="rt-auto-hook-btn" type="button" class="oct-pill">Auto Hook</button>
+            <button type="button" class="oct-pill" data-rt-size-preset="15">15s</button>
+            <button type="button" class="oct-pill" data-rt-size-preset="20">20s</button>
+            <button type="button" class="oct-pill" data-rt-size-preset="24">24s</button>
+            <button type="button" class="oct-pill" data-rt-size-preset="29">29s Max</button>
+          </div>
+        </div>
+        <canvas id="rt-crop-canvas" class="rt-crop-canvas" width="680" height="64" aria-label="Drag highlighted window to crop ringtone section"></canvas>
+        <div class="rt-range-row">
+          <label class="rt-field">
+            <span>Crop Start Scrubber</span>
+            <input id="rt-start-range" type="range" min="0" max="180" step="0.5" value="0">
+          </label>
+          <label class="rt-field">
+            <span>Ringtone Size Scrubber (4s - 29s)</span>
+            <input id="rt-dur-range" type="range" min="4" max="29" step="0.5" value="24">
+          </label>
+        </div>
+      </div>
+
+      <div class="rt-controls-row">
+        <label class="rt-field">
+          <span>Start (sec)</span>
+          <input id="rt-start-sec" type="number" min="0" max="300" step="0.1" value="0">
+        </label>
+        <label class="rt-field">
+          <span>Length (&lt;= 29s)</span>
+          <input id="rt-dur-sec" type="number" min="1" max="29" step="0.1" value="24">
+        </label>
+        <label class="rt-check">
+          <input id="rt-handset-speaker" type="checkbox" checked>
+          <span>Authentic 2000s Piezo / 12-Bit Handset Tone</span>
+        </label>
+      </div>
+      <p id="rt-status" class="rt-status" role="status">Ready to synthesize.</p>
+      <div id="rt-takes-grid" class="rt-takes-grid"></div>
+      <div class="rt-rtttl-panel">
+        <div class="rt-rtttl-head">
+          <label for="rt-rtttl-code" class="toolbar-label">Nokia Monophonic RTTTL Code</label>
+          <div class="rt-rtttl-btns">
+            <button id="rt-copy-rtttl" type="button" class="oct-pill">Copy .RTTTL</button>
+            <button id="rt-dl-rtttl" type="button" class="oct-pill">Download .RTTTL</button>
+          </div>
+        </div>
+        <textarea id="rt-rtttl-code" class="rt-rtttl-textarea" rows="2" readonly></textarea>
+      </div>
+    </div>
+  </dialog>
 </main>
 {% endblock %}
 
 {% block scripts %}
 <script src="/static/app/vexflow.js?v={{ version }}"></script>
 <script src="/static/app/sheetmusic.js?v={{ version }}"></script>
-<script src="/static/app/free-studio.js?v=ecf16f43143c"></script>
+<script src="/static/app/free-studio.js?v=fe10b2aeafcf"></script>
+<script src="/static/app/retro-ringtones.js?v=6bcd2cd52db5"></script>
 {% endblock %}

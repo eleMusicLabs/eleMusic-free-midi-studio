@@ -8584,6 +8584,11 @@
     window.addEventListener("pagehide", saveMidiDraftNow);
   }
 
+  window.eleMusicGetCurrentMidiSession = function () {
+    flushActiveWebMidiNotes();
+    return serializeWebMidiSession();
+  };
+
   /* ---- Initialize Workstation ---- */
 
   function initFreeMidiStudio() {

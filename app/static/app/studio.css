@@ -2483,3 +2483,224 @@ select,
     max-width: 100%;
   }
 }
+
+/* ---- Retro 2000s Ringtone Modal (Strict CSP, Zero Inline Styles) ---- */
+.rt-modal {
+  width: min(920px, 95vw);
+  max-height: 90dvh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+  overflow-y: auto;
+}
+
+.rt-modal::backdrop {
+  background: rgba(5, 8, 12, 0.76);
+}
+
+.rt-modal-inner {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rt-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rt-modal-header h2 {
+  margin: 2px 0 0;
+  font-size: 1.35rem;
+}
+
+.rt-source-bar,
+.rt-classics-row,
+.rt-controls-row,
+.rt-take-actions,
+.rt-rtttl-btns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rt-file-label {
+  cursor: pointer;
+}
+
+.rt-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.rt-field input[type="number"] {
+  width: 74px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel-soft);
+  color: var(--text);
+}
+
+.rt-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.rt-status {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--panel-soft);
+  border: 1px solid var(--line-soft);
+  font-size: 0.86rem;
+  color: var(--accent-hi);
+}
+
+.rt-takes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 12px;
+}
+
+.rt-take-card {
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--panel-hi);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rt-take-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.rt-take-head h3 {
+  margin: 0;
+  font-size: 0.98rem;
+}
+
+.rt-era-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  background: var(--gold-glow);
+  color: var(--gold-hi);
+  border: 1px solid rgba(229, 196, 103, 0.32);
+}
+
+.rt-take-desc {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.rt-audio-player {
+  width: 100%;
+  height: 36px;
+}
+
+.rt-rtttl-panel {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--panel-soft);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rt-rtttl-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rt-rtttl-textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--accent-hi);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  resize: vertical;
+}
+
+
+/* ---- Interactive Ringtone Crop Strip ---- */
+.rt-crop-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.65);
+}
+
+.rt-crop-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rt-crop-readout {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 0.86rem;
+  color: #f0c45a;
+}
+
+.rt-crop-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rt-crop-canvas {
+  width: 100%;
+  height: 64px;
+  border-radius: 8px;
+  border: 1px solid rgba(86, 194, 255, 0.3);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.rt-range-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.rt-range-row input[type="range"] {
+  width: 100%;
+  accent-color: #56c2ff;
+}
