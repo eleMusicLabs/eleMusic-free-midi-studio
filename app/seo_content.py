@@ -194,7 +194,7 @@ def build_home_jsonld() -> str:
                 "Multi-track sequencer (Lead, Chords, Bass, Percussion & Kit, Counter/Strings, plus up to 12 custom instrument parts)",
                 "Real-time VexFlow 4.2.5 Double-Bar Piano Grand Staff editor, Piano Roll, and Split View",
                 "Casio-style 61-key LED Key-Lighting, 24-song built-in Songbook, Wait-for-Note Step-Up Lessons, and Arcade Flow practice with score keycaps",
-                "Computer keyboard piano playability (A-K / W-U), Quick Touch Piano bar, and USB/Bluetooth Hardware Web MIDI controller support",
+                "Full two-octave computer keyboard piano (CapsLock-\\ realistic 2-octave default plus 1-click DAW A-Delete toggle) and USB/Bluetooth Hardware Web MIDI controller support",
                 "19 synthesized instruments with 5-knob filter/envelope/chorus synth strip, 12 diatonic chord pads, arpeggiator with latch, and 16-step drum sequencer",
                 "100% deterministic music-theory score rhythm & barline cleaner with zero AI and no account required",
             ],
@@ -209,7 +209,7 @@ def build_home_jsonld() -> str:
                     "@type": "HowToStep",
                     "position": 1,
                     "name": "Play, Draw, or Import Sheet Music",
-                    "text": "Play notes with your computer keyboard (A-K), on-screen piano, chord pads, or a USB/Bluetooth MIDI controller, or click Import Sheet / MIDI to read an SVG, score photo, PDF, MusicXML (.musicxml/.mxl), or .mid/.midi file.",
+                    "text": "Play notes across two full octaves with your computer keyboard (CapsLock to \\ or DAW A to Delete), on-screen piano, chord pads, or a USB/Bluetooth MIDI controller, or click Import Sheet / MIDI to read an SVG, score photo, PDF, MusicXML (.musicxml/.mxl), or .mid/.midi file.",
                 },
                 {
                     "@type": "HowToStep",
@@ -348,7 +348,7 @@ Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816,
 - **Export .MIDI, .MID & Sheet Music Free**: Export multi-track Format-1 480 PPQ `.midi` and `.mid` files (full arrangement, harmony/backing only, or Format-0 single-track) plus print-ready Multi-Page Vector PDF scores, MusicXML 4.0 (`.musicxml` and compressed `.mxl`), Vector SVG, Concert PNG, ABC notation (`.abc`), and stereo 16-bit WAV audio (`.wav`).
 - **Import Sheet Music & MIDI**: Import a self-contained SVG, a photo of a printed score, or vector-engraved and scanned PDF sheet music (on-device optical music recognition), uncompressed and compressed MusicXML (`.musicxml`, `.mxl`, `.xml`), Standard MIDI Files (`.mid`, `.midi`), ABC notation (`.abc`), and PCM `.wav` melodies.
 - **Multi-Track Browser DAW + Grand Staff**: Compose across Lead/Melody, Chords & Keys, Bass, Percussion & Kit (GM Ch. 10), Counter/Strings, and up to 12 additional custom instrument tracks. Switch live between Interactive Piano Roll, VexFlow 4.2.5 Double-Bar Piano Grand Staff Sheet Music, and Split View.
-- **Keyboard Button & Hardware Web MIDI Control**: Play directly from your computer keyboard (`A-K` white keys, `W-U` sharps/flats, `Z/X` octave shift, `N` note labels toggle, `1-9` chord pads, `M` metronome, `Space` play/stop), Touch Piano strip, or plug-and-play USB/Bluetooth MIDI controllers (sustain CC64, pitch bend, mod wheel CC1, split-hand routing, velocity curves, 24 PPQN clock sync).
+- **Keyboard Button & Hardware Web MIDI Control**: Play a full two-octave span directly from your computer keyboard (`CapsLock-\\` realistic 2-octave layout by default, plus 1-click toggle to DAW Standard `A-Delete`, `Z/X` octave shift, `N` note labels toggle, `1-=` chord pads, `M` metronome, `Space` play/stop), Touch Piano strip, or plug-and-play USB/Bluetooth MIDI controllers (sustain CC64, pitch bend, mod wheel CC1, split-hand routing, velocity curves, 24 PPQN clock sync).
 - **19 Instruments, Chord Pads, Arpeggiator & Drum Sequencer**: Includes 5-knob filter/envelope/chorus synth strip, 12 diatonic + borrowed chord pads with 1-click 4-bar progression stamping, beat-locked arpeggiator with latch, 16-step percussion sequencer with 7 studio grooves, and a 100% deterministic Lerdahl-Jackendoff + Viterbi music-theory rhythm cleaner (zero AI).
 
 ## Produce songs in eleMusic Create and listen on eleMusic.fm

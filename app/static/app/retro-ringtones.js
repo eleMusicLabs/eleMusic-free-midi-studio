@@ -85,6 +85,13 @@
     }
   };
 
+  var PHONE_META = {
+    id: "razr_realtone",
+    label: "2005 Flip-Phone Recording",
+    badge: "Original recording",
+    desc: "Your selected passage through a small phone speaker, keeping the original voices and instruments."
+  };
+
   var PRESET_META = [
     {
       id: "nokia_mono",
@@ -524,46 +531,137 @@
     return { title: title.slice(0, 80), bpm: bpm, meter: meter, events: events, sourceLabel: "Local MusicXML (In-Browser)" };
   }
 
-  function yinPitchHz(buf, offset, winLen, sr) {
-    var sum = 0, i;
-    for (i = 0; i < winLen; i++) sum += buf[offset + i];
-    var mean = sum / winLen;
-    var e = 0;
-    for (i = 0; i < winLen; i++) {
-      var d0 = buf[offset + i] - mean;
-      e += d0 * d0;
+  var activeNoteWorker = null;
+  var sourceSelection = 0;
+
+  function extractStereoSlice22k(decoded, startS, durS) {
+    var inSr = decoded.sampleRate;
+    var nCh = decoded.numberOfChannels;
+    var ch0 = decoded.getChannelData(0);
+    var ch1 = nCh > 1 ? decoded.getChannelData(1) : ch0;
+    var s0 = Math.max(0, Math.min(decoded.length - 1, Math.floor(startS * inSr)));
+    var sLen = Math.max(1, Math.min(decoded.length - s0, Math.floor(durS * inSr)));
+    var outLen = Math.max(256, Math.round((sLen * SR) / inSr));
+    var mid = new Float32Array(outLen);
+    var side = new Float32Array(outLen);
+    var leadFocus = new Float32Array(outLen);
+    var ratio = sLen / outLen;
+    var midEnergy = 0, sideEnergy = 0;
+    for (var i = 0; i < outLen; i++) {
+      var pos = s0 + i * ratio;
+      var i0 = Math.min(decoded.length - 1, pos | 0);
+      var i1 = Math.min(decoded.length - 1, i0 + 1);
+      var frac = pos - i0;
+      var l = ch0[i0] * (1 - frac) + ch0[i1] * frac;
+      var r = ch1[i0] * (1 - frac) + ch1[i1] * frac;
+      var m = 0.5 * (l + r);
+      var sd = 0.5 * (l - r);
+      mid[i] = m;
+      side[i] = sd;
+      midEnergy += m * m;
+      sideEnergy += sd * sd;
+      leadFocus[i] = 0.76 * m + 0.24 * sd;
     }
-    var rms = Math.sqrt(e / winLen);
-    if (rms < 0.011) return [0, 0];
-    var tauMin = Math.max(4, Math.floor(sr / 1100));
-    var tauMax = Math.min(winLen >> 1, Math.floor(sr / 75));
-    var wHalf = winLen - tauMax;
-    if (wHalf < 20 || tauMax <= tauMin + 2) return [0, 0];
-    var cmnd = new Float32Array(tauMax + 1);
-    cmnd[0] = 1;
-    var cum = 0, chosen = -1;
-    for (var tau = 1; tau <= tauMax; tau++) {
-      var d = 0;
-      for (i = 0; i < wHalf; i++) {
-        var diff = buf[offset + i] - buf[offset + i + tau];
-        d += diff * diff;
+    // A stereo recording with reversed channel polarity nearly vanishes in mono.
+    // Use the side signal for that crop so the melody and phone preview survive.
+    if (midEnergy < 0.025 * sideEnergy) {
+      mid.set(side);
+      leadFocus.set(side);
+      side.fill(0);
+    }
+    return { mid: mid, side: side, leadFocus: leadFocus };
+  }
+
+  function renderPhoneRecording(decoded, startS, durS) {
+    var sliced = extractStereoSlice22k(decoded, startS, durS);
+    var y = sliced.mid;
+    var n = y.length;
+    applyBiquad.apply(null, [y].concat(biquadHp(SR, 360, 0.7071)));
+    applyBiquad.apply(null, [y].concat(biquadHp(SR, 360, 0.7071)));
+    applyBiquad.apply(null, [y].concat(biquadLp(SR, 4150, 0.7071)));
+    applyBiquad.apply(null, [y].concat(biquadLp(SR, 4150, 0.7071)));
+    applyBiquad.apply(null, [y].concat(biquadPeak(SR, 1150, 1.8, 2.2)));
+    applyBiquad.apply(null, [y].concat(biquadPeak(SR, 2380, 2.7, 4.4)));
+
+    // Sliding 35ms RMS pocket ringtone AGC + 60ms gain smoothing
+    var win = Math.max(1, Math.round(0.035 * SR));
+    var prefixSq = new Float64Array(n + 1);
+    var i;
+    for (i = 0; i < n; i++) prefixSq[i + 1] = prefixSq[i] + y[i] * y[i];
+    var rawGain = new Float32Array(n);
+    var halfW = win >> 1;
+    for (i = 0; i < n; i++) {
+      var a = Math.max(0, i - halfW);
+      var b = Math.min(n, i + halfW + 1);
+      var rms = Math.sqrt((prefixSq[b] - prefixSq[a]) / Math.max(1, b - a) + 1e-8);
+      rawGain[i] = Math.max(0.5, Math.min(4.2, 0.24 / Math.max(rms, 0.025)));
+    }
+    var gWin = Math.max(1, Math.round(0.060 * SR));
+    var halfG = gWin >> 1;
+    var prefixG = new Float64Array(n + 1);
+    for (i = 0; i < n; i++) prefixG[i + 1] = prefixG[i] + rawGain[i];
+    for (i = 0; i < n; i++) {
+      var ga = Math.max(0, i - halfG);
+      var gb = Math.min(n, i + halfG + 1);
+      y[i] *= (prefixG[gb] - prefixG[ga]) / Math.max(1, gb - ga);
+    }
+
+    // Sample and hold at 16 kHz, then quantize to 10 bits.
+    var previousTick = -1;
+    var held = 0;
+    for (i = 0; i < n; i++) {
+      var tick = Math.floor(i * 16000 / SR);
+      if (tick !== previousTick) held = y[i];
+      previousTick = tick;
+      var driven = Math.tanh(held * 1.45) * 0.90;
+      y[i] = Math.round(driven * 511) / 511;
+    }
+
+    var fi = Math.min(n >> 2, Math.round(0.035 * SR));
+    var fo = Math.min(Math.floor(n / 3), Math.round(0.320 * SR));
+    for (i = 0; i < fi; i++) y[i] *= 0.5 * (1 - Math.cos((Math.PI * i) / fi));
+    for (i = 0; i < fo; i++) y[n - fo + i] *= 0.5 * (1 + Math.cos((Math.PI * i) / fo));
+
+    var pcm16 = new Int16Array(n * 2);
+    for (i = 0; i < n; i++) {
+      var s16 = Math.max(-32768, Math.min(32767, Math.round(y[i] * 32767)));
+      pcm16[i * 2] = s16;
+      pcm16[i * 2 + 1] = s16;
+    }
+    return { pcm16: pcm16, frames: n, sampleRate: SR };
+  }
+
+  function findBestAudioChorusStart(decoded, clipDurS) {
+    var totalS = decoded.duration;
+    if (totalS <= clipDurS + 1) return 0;
+    var inSr = decoded.sampleRate;
+    var ch0 = decoded.getChannelData(0);
+    var hopS = 0.5;
+    var hopSamples = Math.max(1, Math.floor(hopS * inSr));
+    var nFrames = Math.floor((totalS * inSr) / hopSamples);
+    var rmsEnv = new Float32Array(nFrames);
+    for (var f = 0; f < nFrames; f++) {
+      var s0 = f * hopSamples;
+      var acc = 0, cnt = 0;
+      for (var j = 0; j < hopSamples && s0 + j < ch0.length; j += 8) {
+        var v = ch0[s0 + j];
+        acc += v * v;
+        cnt++;
       }
-      cum += d;
-      cmnd[tau] = cum > 1e-12 ? (d * tau) / cum : 1.0;
+      rmsEnv[f] = Math.sqrt(acc / Math.max(1, cnt));
     }
-    for (var t = tauMin; t < tauMax; t++) {
-      if (cmnd[t] < 0.20) {
-        while (t + 1 < tauMax && cmnd[t + 1] <= cmnd[t]) t++;
-        chosen = t;
-        break;
-      }
+    var winF = Math.max(2, Math.round(clipDurS / hopS));
+    var bestSt = 0, bestSc = -1;
+    for (var i = 0; i + winF <= nFrames; i++) {
+      var sum = 0;
+      for (var k = 0; k < winF; k++) sum += rmsEnv[i + k];
+      // Slight preference for chorus arrival after intro (12%..75% of song)
+      var posFrac = i / Math.max(1, nFrames);
+      var bonus = posFrac >= 0.12 && posFrac <= 0.75 ? 1.08 : 1.0;
+      var sc = (sum / winF) * bonus;
+      if (sc > bestSc) { bestSc = sc; bestSt = i * hopS; }
     }
-    if (chosen < 0) {
-      var bestT = tauMin;
-      for (var t2 = tauMin + 1; t2 < tauMax; t2++) if (cmnd[t2] < cmnd[bestT]) bestT = t2;
-      if (cmnd[bestT] < 0.30) chosen = bestT;
-    }
-    return chosen > 0 ? [sr / chosen, rms] : [0, 0];
+    return Math.round(bestSt * 2) / 2;
   }
 
   async function transcribeAudioArrayBufferInBrowser(arrayBuf, fallbackTitle) {
@@ -572,36 +670,24 @@
     var ctx = new AudioCtx();
     var decoded;
     try {
-      decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
+      decoded = await ctx.decodeAudioData(arrayBuf);
     } finally {
       try { await ctx.close(); } catch (_e) {}
     }
-    var inSr = decoded.sampleRate;
-    var nCh = decoded.numberOfChannels;
-    var maxIn = Math.min(decoded.length, Math.floor(300 * inSr));
-    var dec = Math.max(1, Math.round(inSr / 8000));
-    var effSr = inSr / dec;
-    var monoLen = Math.floor(maxIn / dec);
-    if (monoLen < effSr * 0.5) throw new Error("Audio file is too short to extract a ringtone.");
-    var mono = new Float32Array(monoLen);
-    var chData = [];
-    for (var c = 0; c < nCh; c++) chData.push(decoded.getChannelData(c));
-    for (var idx = 0; idx < monoLen; idx++) {
-      var srcIdx = idx * dec;
-      var acc = 0;
-      for (var ch = 0; ch < nCh; ch++) acc += chData[ch][srcIdx];
-      mono[idx] = acc / nCh;
-    }
+    var totalS = decoded.duration;
+    if (totalS < 0.5) throw new Error("Audio file is too short to extract a ringtone.");
+
+    var ch0 = decoded.getChannelData(0);
     var nBins = 200;
     var peaks = new Float32Array(nBins);
-    var binStep = Math.max(1, Math.floor(mono.length / nBins));
+    var binStep = Math.max(1, Math.floor(totalS * decoded.sampleRate / nBins));
     var maxPk = 0.01;
     for (var bi = 0; bi < nBins; bi++) {
       var b0 = bi * binStep;
-      var b1 = Math.min(mono.length, b0 + binStep);
+      var b1 = Math.min(ch0.length, b0 + binStep);
       var pk = 0;
-      for (var bj = b0; bj < b1; bj++) {
-        var av = Math.abs(mono[bj]);
+      for (var bj = b0; bj < b1; bj += 4) {
+        var av = Math.abs(ch0[bj]);
         if (av > pk) pk = av;
       }
       peaks[bi] = pk;
@@ -609,66 +695,19 @@
     }
     for (var bn = 0; bn < nBins; bn++) peaks[bn] = peaks[bn] / maxPk;
 
-    var win = Math.max(256, Math.round(effSr * 0.045));
-    var hop = Math.max(128, Math.round(effSr * 0.02));
-    var hopS = hop / effSr;
-    var pitches = [], rmsArr = [];
-    for (var pos = 0; pos + win < mono.length; pos += hop) {
-      var yr = yinPitchHz(mono, pos, win, effSr);
-      var mp = yr[0] > 0 ? Math.round(69 + 12 * Math.log2(yr[0] / 440)) : 0;
-      if (mp < 36 || mp > 96) mp = 0;
-      pitches.push(mp);
-      rmsArr.push(yr[1]);
-    }
-    for (var k = 1; k < pitches.length - 1; k++) {
-      if (pitches[k - 1] === pitches[k + 1] && pitches[k] !== pitches[k - 1]) pitches[k] = pitches[k - 1];
-    }
-    var flux = [];
-    for (var f = 1; f < rmsArr.length; f++) flux.push(Math.max(0, rmsArr[f] - rmsArr[f - 1]));
-    var bestBpm = 120, bestAc = -1;
-    if (flux.length >= 120) {
-      for (var cb = 78; cb <= 168; cb += 2) {
-        var lag = Math.round(60 / cb / hopS);
-        if (lag <= 2 || lag >= flux.length >> 1) continue;
-        var ac = 0;
-        for (var j = 0; j < flux.length - lag; j++) ac += flux[j] * flux[j + lag];
-        if (ac > bestAc) { bestAc = ac; bestBpm = cb; }
-      }
-    }
-    var mel = [], curP = 0, curS = 0, curPk = 0;
-    for (var m = 0; m < pitches.length; m++) {
-      var ts = m * hopS;
-      if (pitches[m] === curP && curP > 0) {
-        if (rmsArr[m] > curPk) curPk = rmsArr[m];
-      } else {
-        if (curP > 0 && ts - curS >= 0.055) {
-          mel.push({
-            start_s: curS,
-            dur_s: ts - curS,
-            pitch: curP,
-            velocity: Math.max(58, Math.min(122, Math.round(52 + curPk * 220))),
-            role: "melody"
-          });
-        }
-        curP = pitches[m];
-        curS = ts;
-        curPk = curP > 0 ? rmsArr[m] : 0;
-      }
-    }
-    if (curP > 0 && pitches.length * hopS - curS >= 0.055) {
-      mel.push({ start_s: curS, dur_s: pitches.length * hopS - curS, pitch: curP, velocity: 96, role: "melody" });
-    }
-    if (!mel.length) throw new Error("No clear melody notes were detected in this audio clip.");
-    var allEvents = mel.concat(addLightBacking(mel, bestBpm, [4, 4]));
+    var initDur = Math.min(DEFAULT_CLIP_S, Math.max(1.5, totalS));
+    var initStart = findBestAudioChorusStart(decoded, initDur);
+
     return {
       title: fallbackTitle || "Local Audio Ringtone",
-      bpm: bestBpm,
+      bpm: 120,
       meter: [4, 4],
-      events: allEvents,
+      events: [],
       audioBuffer: decoded,
-      audioTotalS: Math.min(300, decoded.duration),
+      audioTotalS: totalS,
+      autoChorusStart: initStart,
       waveformPeaks: peaks,
-      sourceLabel: "Local Audio Decoded In-Browser (Zero Upload)"
+      sourceLabel: "Local recording (Zero Upload)"
     };
   }
 
@@ -679,7 +718,7 @@
     });
     if (!pitched.length) return [];
     var melOnly = pitched.filter(function (e) { return e.role === "melody"; });
-    var pool = melOnly.length >= Math.max(4, Math.floor(pitched.length / 6))
+    var pool = melOnly.length >= 3
       ? melOnly
       : pitched.filter(function (e) { return e.role !== "bass"; });
     if (!pool.length) pool = pitched;
@@ -710,7 +749,8 @@
     var evs = score.events || [];
     var totalS = 0;
     evs.forEach(function (e) { if (e.start_s + e.dur_s > totalS) totalS = e.start_s + e.dur_s; });
-    totalS = Math.min(600, totalS);
+    if (score.audioBuffer) totalS = score.audioTotalS;
+    if (!score.audioBuffer) totalS = Math.min(600, totalS);
     var bpm = Math.max(40, Math.min(240, score.bpm || 120));
     var meter = score.meter || [4, 4];
     var beatsPerBar = Math.max(2, meter[0]) * (4 / Math.max(1, meter[1]));
@@ -718,7 +758,10 @@
     var durS = Math.max(1.0, Math.min(MAX_CLIP_S, Number.isFinite(Number(manualDur)) ? Number(manualDur) : DEFAULT_CLIP_S));
     var startS = Math.max(0, Number.isFinite(Number(manualStart)) ? Number(manualStart) : 0);
 
-    if (autoPick) {
+    if (autoPick && score.audioBuffer && typeof score.autoChorusStart === "number") {
+      startS = score.autoChorusStart;
+      durS = Math.min(DEFAULT_CLIP_S, Math.max(1.5, totalS - startS));
+    } else if (autoPick) {
       var barsInWin = Math.max(2, Math.floor((DEFAULT_CLIP_S - 0.2) / barS));
       var snapped = Math.min(MAX_CLIP_S, barsInWin * barS + 0.18);
       if (totalS <= snapped + 0.5) {
@@ -745,7 +788,8 @@
       }
     }
     if (totalS > 0 && startS >= Math.max(0, totalS - 0.5)) startS = Math.max(0, totalS - Math.min(durS, totalS));
-    if (totalS > 0) durS = Math.max(1.0, Math.min(durS, Math.max(1.0, totalS - startS + 0.18), MAX_CLIP_S));
+    if (score.audioBuffer) durS = Math.min(durS, totalS - startS);
+    else if (totalS > 0) durS = Math.max(1.0, Math.min(durS, Math.max(1.0, totalS - startS + 0.18), MAX_CLIP_S));
 
     var playLim = Math.max(0.5, durS - 0.16);
     var sliced = [];
@@ -755,7 +799,7 @@
       var rs = Math.max(0, e.start_s - startS);
       var re2 = Math.min(playLim, eEnd - startS);
       if (re2 - rs >= 0.025) {
-        sliced.push({ start_s: rs, dur_s: re2 - rs, pitch: e.pitch, velocity: e.velocity, role: e.role });
+        sliced.push({ start_s: rs, dur_s: re2 - rs, pitch: e.pitch, velocity: e.velocity, role: e.role, arpPitches: e.arpPitches });
       }
     });
     return { start_s: Math.round(startS * 100) / 100, duration_s: Math.round(durS * 100) / 100, total_s: Math.round(totalS * 100) / 100, bpm: bpm, events: sliced };
@@ -782,7 +826,7 @@
         var rd = nearDur(gap / spq);
         toks.push((rd[0] === "8" ? "" : rd[0]) + "p" + (rd[1] ? "." : ""));
       }
-      var mp = Math.max(60, Math.min(95, ev.pitch));
+      var mp = ev.pitch;
       while (mp < 60) mp += 12;
       while (mp > 95) mp -= 12;
       var oct = Math.max(4, Math.min(7, Math.floor(mp / 12) - 1));
@@ -822,7 +866,7 @@
   }
 
   function renderPresetPcm16(win, presetId, handsetOn) {
-    var nTotal = Math.max(SR, Math.round(win.duration_s * SR));
+    var nTotal = Math.max(1, Math.round(win.duration_s * SR));
     var left = new Float32Array(nTotal);
     var right = new Float32Array(nTotal);
     var i;
@@ -948,12 +992,14 @@
           }
         } else if (ev.role === "chords") {
           var arpFrame = Math.max(1, Math.round(SR / 55));
-          var incs = [0, 4, 7].map(function (sm) { return (midiHz(ev.pitch + sm) * TABLE_SIZE) / SR; });
+          var pitches = ev.arpPitches || [ev.pitch, ev.pitch + 4, ev.pitch + 7];
+          if (!pitches.length) return;
+          var incs = pitches.map(function (pitch) { return (midiHz(pitch) * TABLE_SIZE) / SR; });
           var aPh = 0;
           for (i = 0; i < dn; i++) {
             var as = SQUARE_TBL[aPh & MASK] * 0.28;
             left[st + i] += as * 0.75; right[st + i] += as * 0.95;
-            aPh += incs[Math.floor(i / arpFrame) % 3];
+            aPh += incs[Math.floor(i / arpFrame) % incs.length];
           }
         } else if (ev.role === "drums") {
           var dLen = Math.min(dn, Math.round((ev.pitch <= 36 ? 0.10 : 0.08) * SR)), kPh = 0;
@@ -1326,30 +1372,73 @@
     if (durInput) durInput.value = String(Math.round(win.duration_s * 10) / 10);
     drawCropCanvas(fullTotal, win.start_s, win.duration_s);
 
-    var rtttl = buildRtttl(state.score.title, win);
-    if (rtttlBox) rtttlBox.value = rtttl;
-    if (statusEl) {
-      statusEl.textContent =
-        state.score.title +
-        " · " +
-        state.score.sourceLabel +
-        " · " +
-        win.bpm +
-        " BPM · Window " +
-        win.start_s.toFixed(1) +
-        "s to " +
-        (win.start_s + win.duration_s).toFixed(1) +
-        "s (" +
-        win.duration_s.toFixed(1) +
-        "s <= 29s ringtone limit)";
-    }
-
+    cancelNoteWorker();
     gridEl.textContent = "";
     var stem = safeStem(state.score.title);
-    state.rendered = { rtttl: rtttl, stem: stem, takes: {} };
+    state.rendered = { rtttl: "", stem: stem, takes: {} };
+    var details = state.score.title + " · " + state.score.sourceLabel + " · Window " +
+      win.start_s.toFixed(1) + "s to " + (win.start_s + win.duration_s).toFixed(1) + "s";
+    function setNotesReady(show) {
+      var panel = rtttlBox.closest(".rt-rtttl-panel");
+      panel.hidden = !show;
+      var rtttl = show ? buildRtttl(state.score.title, win) : "";
+      rtttlBox.value = rtttl;
+      state.rendered.rtttl = rtttl;
+    }
+    function renderNotes() {
+      statusEl.textContent = details + " · " + win.bpm + " BPM";
+      setNotesReady(true);
+      PRESET_META.forEach(function (preset) {
+        appendTake(preset, renderPresetPcm16(win, preset.id, state.handsetSpeaker));
+      });
+    }
 
-    PRESET_META.forEach(function (pm) {
-      var pcm = renderPresetPcm16(win, pm.id, state.handsetSpeaker);
+    if (!state.score.audioBuffer) {
+      renderNotes();
+      return;
+    }
+    appendTake(PHONE_META, renderPhoneRecording(state.score.audioBuffer, win.start_s, win.duration_s));
+    setNotesReady(false);
+    var cropKey = win.start_s + "/" + win.duration_s;
+    var target = state.score;
+    function showAnalysis() {
+      if (!target.events.length) {
+        statusEl.textContent = details + " · No clear melody in this crop. Try another passage for synthesized takes.";
+        return;
+      }
+      win = selectHookWindow(target, win.start_s, win.duration_s, false);
+      renderNotes();
+    }
+    if (target.analysisKey === cropKey) {
+      showAnalysis();
+      return;
+    }
+    statusEl.textContent = details + " · Finding notes for the three synthesized takes…";
+    try {
+      var sliced = extractStereoSlice22k(target.audioBuffer, win.start_s, win.duration_s);
+      var worker = new Worker("/static/app/retro-ringtone-notes.js?v=92cbebacaf31");
+      activeNoteWorker = worker;
+      worker.onmessage = function ({data}) {
+        if (activeNoteWorker !== worker || state.score !== target) return;
+        cancelNoteWorker();
+        target.events = data.events;
+        target.bpm = data.bpm;
+        target.analysisKey = cropKey;
+        showAnalysis();
+      };
+      worker.onerror = function () {
+        if (activeNoteWorker !== worker) return;
+        cancelNoteWorker();
+        statusEl.textContent = details + " · Note analysis is unavailable. The phone recording is ready.";
+      };
+      worker.postMessage({ sliced: sliced, start: win.start_s }, [sliced.mid.buffer, sliced.side.buffer, sliced.leadFocus.buffer]);
+    } catch (_e) {
+      cancelNoteWorker();
+      statusEl.textContent = details + " · Note analysis is unavailable. The phone recording is ready.";
+    }
+
+    function appendTake(pm, pcm) {
+      var filenameStem = stem + "-" + (pm === PHONE_META ? "flip-phone-recording" : pm.id) + "-Ringtone";
       var wavBuf = packWavBytes(pcm.pcm16, pcm.frames, pcm.sampleRate);
       var m4rBuf = packAlacM4rBytes(pcm.pcm16, pcm.frames, pcm.sampleRate);
       var wavBlob = new Blob([wavBuf], { type: "audio/wav" });
@@ -1390,7 +1479,7 @@
       btnM4r.setAttribute("data-rt-dl", pm.id + ":m4r");
       btnM4r.textContent = "iPhone .M4R";
       btnM4r.addEventListener("click", function () {
-        triggerDownload(new Blob([m4rBuf], { type: "audio/x-m4r" }), stem + "-" + pm.id + "-Ringtone.m4r");
+        triggerDownload(new Blob([m4rBuf], { type: "audio/x-m4r" }), filenameStem + ".m4r");
       });
 
       var btnAndroid = document.createElement("button");
@@ -1399,7 +1488,7 @@
       btnAndroid.setAttribute("data-rt-dl", pm.id + ":m4a");
       btnAndroid.textContent = "Android .M4A";
       btnAndroid.addEventListener("click", function () {
-        triggerDownload(new Blob([m4rBuf], { type: "audio/mp4" }), stem + "-" + pm.id + "-Ringtone.m4a");
+        triggerDownload(new Blob([m4rBuf], { type: "audio/mp4" }), filenameStem + ".m4a");
       });
 
       var btnWav = document.createElement("button");
@@ -1408,7 +1497,7 @@
       btnWav.setAttribute("data-rt-dl", pm.id + ":wav");
       btnWav.textContent = "Lossless .WAV";
       btnWav.addEventListener("click", function () {
-        triggerDownload(new Blob([wavBuf], { type: "audio/wav" }), stem + "-" + pm.id + "-Ringtone.wav");
+        triggerDownload(new Blob([wavBuf], { type: "audio/wav" }), filenameStem + ".wav");
       });
 
       actions.appendChild(btnM4r);
@@ -1420,12 +1509,26 @@
       card.appendChild(audio);
       card.appendChild(actions);
       gridEl.appendChild(card);
-    });
+    }
+  }
+
+  function cancelNoteWorker() {
+    if (activeNoteWorker) activeNoteWorker.terminate();
+    activeNoteWorker = null;
   }
 
   async function handleLocalFile(file) {
     var statusEl = document.getElementById("rt-status");
     if (!file) return;
+    var selection = ++sourceSelection;
+    cancelNoteWorker();
+    stopCropPreview();
+    revokeOldUrls();
+    state.score = null;
+    state.rendered = null;
+    document.getElementById("rt-takes-grid").replaceChildren();
+    document.querySelector(".rt-rtttl-panel").hidden = true;
+    var score;
     var name = file.name || "local-file";
     var stem = name.replace(/\.[^.]+$/, "");
     var ext = (name.split(".").pop() || "").toLowerCase();
@@ -1433,31 +1536,34 @@
 
     try {
       if (ext === "mid" || ext === "midi") {
-        state.score = parseMidiArrayBuffer(await file.arrayBuffer(), stem);
+        score = parseMidiArrayBuffer(await file.arrayBuffer(), stem);
       } else if (ext === "musicxml" || ext === "xml") {
-        state.score = parseMusicXmlText(await file.text(), stem);
+        score = parseMusicXmlText(await file.text(), stem);
       } else if (ext === "abc") {
-        state.score = parseAbcScore(await file.text(), stem);
+        score = parseAbcScore(await file.text(), stem);
       } else if (ext === "pdf") {
         var pdfMod = await import("/static/app/local-pdf.mjs");
         var pdfRes = await pdfMod.readLocalPdfScore(file);
         if (pdfRes && pdfRes.musicxml) {
-          state.score = parseMusicXmlText(pdfRes.musicxml, stem);
-          state.score.sourceLabel = "Local PDF Sheet Music (In-Browser)";
+          score = parseMusicXmlText(pdfRes.musicxml, stem);
+          score.sourceLabel = "Local PDF Sheet Music (In-Browser)";
         } else {
           throw new Error("Could not extract notes from this PDF locally.");
         }
       } else {
-        state.score = await transcribeAudioArrayBufferInBrowser(await file.arrayBuffer(), stem);
+        score = await transcribeAudioArrayBufferInBrowser(await file.arrayBuffer(), stem);
       }
+      if (selection !== sourceSelection) return;
+      state.score = score;
       state.autoWindow = true;
       renderAllTakesUI();
     } catch (err) {
-      if (statusEl) statusEl.textContent = "Could not read file: " + (err && err.message ? err.message : String(err));
+      if (selection === sourceSelection && statusEl) statusEl.textContent = "Could not read file: " + (err && err.message ? err.message : String(err));
     }
   }
 
   function loadCurrentWorkstationScore() {
+    sourceSelection++;
     try {
       if (typeof window.eleMusicGetCurrentMidiSession === "function") {
         var sess = window.eleMusicGetCurrentMidiSession();
@@ -1471,6 +1577,7 @@
   }
 
   function loadClassic(classicId) {
+    sourceSelection++;
     var c = CLASSICS[classicId] || CLASSICS.fur_elise_1810;
     state.score = parseAbcScore(c.abc, c.title);
     state.score.sourceLabel = "Pre-1931 Public Domain Classic";
@@ -1620,6 +1727,16 @@
     var dlRtttlBtn = document.getElementById("rt-dl-rtttl");
     var classicsRow = document.getElementById("rt-classics-row");
 
+    var dialog = document.getElementById("retro-ringtone-modal");
+    if (dialog) dialog.addEventListener("close", function () {
+      sourceSelection++;
+      cancelNoteWorker();
+      stopCropPreview();
+      revokeOldUrls();
+      state.score = null;
+      state.rendered = null;
+      document.getElementById("rt-takes-grid").replaceChildren();
+    });
     if (openBtn) openBtn.addEventListener("click", openRetroModal);
     if (closeBtn) closeBtn.addEventListener("click", closeRetroModal);
     if (useScoreBtn) {
@@ -1721,7 +1838,7 @@
     }
     if (dlRtttlBtn) {
       dlRtttlBtn.addEventListener("click", function () {
-        if (!state.rendered) return;
+        if (!state.rendered || !state.rendered.rtttl) return;
         triggerDownload(new Blob([state.rendered.rtttl], { type: "text/plain;charset=utf-8" }), state.rendered.stem + "-Nokia.rtttl");
       });
     }

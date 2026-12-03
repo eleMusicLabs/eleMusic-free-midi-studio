@@ -437,66 +437,91 @@ def test_casio_key_lights_songbook_and_learn_mode(live_server_url: str) -> None:
         assert page.locator("#web-midi-keys .pop-key").count() == 61  # Full 5-Octave C2..C7 Casio keyboard!
 
         notes_before = page.locator("#web-midi-notes").text_content()
-        # Step 1 of Twinkle is C4 (MIDI 60, computer key 'A')
+        # Default layout is Full 2-Oct [CAPS-\]: at baseOctave=4 (C4..C6), Step 1 of Twinkle is C4 (MIDI 60 -> 'CAPS'), C6 (MIDI 84 -> '\')
+        expect(page.locator("#ms-kbd-map-btn")).to_have_text("Kbd Map: Full 2-Oct [CAPS-\\]")
         assert page.locator('#web-midi-keys .pop-key[data-midi="60"]').evaluate("el => el.classList.contains('casio-rh')") is True
-        expect(page.locator("#ms-learn-keycaps")).to_contain_text("A")
+        assert page.locator('#web-midi-keys .pop-key[data-midi="60"] .kbd-hint').text_content() == "CAPS"
+        assert page.locator('#web-midi-keys .pop-key[data-midi="84"] .kbd-hint').text_content() == "\\"
+        expect(page.locator("#ms-learn-keycaps")).to_contain_text("CAPS")
         expect(page.locator("#ms-learn-keycaps")).to_contain_text("C4")
         expect(page.locator("#ms-learn-progress")).to_contain_text("Step 1 / 42")
 
-        # 3. Wrong key ('s' -> D4 = MIDI 62) coaches without advancing or mutating the score
-        page.keyboard.press("s")
+        # 3. Wrong key ('a' -> D4 = MIDI 62 in Full 2-Oct mode) coaches without advancing or mutating the score
+        page.keyboard.press("a")
         expect(page.locator("#ms-learn-grade")).to_have_text("TRY AGAIN")
-        expect(page.locator("#ms-learn-next-hint")).to_contain_text("C4 [A]")
+        expect(page.locator("#ms-learn-next-hint")).to_contain_text("C4 [CAPS]")
         expect(page.locator("#ms-learn-progress")).to_contain_text("Step 1 / 42")
         assert page.locator("#web-midi-notes").text_content() == notes_before
 
-        # 4. Right key ('a' -> C4 = MIDI 60) advances to Step 2, then 'a' -> Step 3 (G4)
-        # Also verify CapsLock (B3 at baseOctave=4) badge & macOS/desktop key handling, plus Enter (G4) and ] (A4) at baseOctave=3!
-        assert page.locator('#web-midi-keys .pop-key[data-midi="59"] .kbd-hint').text_content() == "CAPS"
-        page.keyboard.press("a")
+        # 4. Right key ('CapsLock' -> C4 = MIDI 60) advances Step 1 & Step 2, then G4 ('f') & A4 ('g') at baseOctave=4
+        page.keyboard.press("CapsLock")
         expect(page.locator("#ms-learn-progress")).to_contain_text("Step 2 / 42")
-        page.keyboard.press("a")
+        page.keyboard.press("CapsLock")
         expect(page.locator("#ms-learn-progress")).to_contain_text("Step 3 / 42")
         assert page.locator('#web-midi-keys .pop-key[data-midi="67"]').evaluate("el => el.classList.contains('casio-rh')") is True
 
-        # Shift down to C3..C5 (2 Oct Wide, Josh's exact scenario!) and verify Enter plays G4 (Step 3 & 4) and ] plays A4 (Step 5 & 6)
-        # EVEN when a toolbar button (#ms-learn-toggle-btn) currently holds DOM focus!
+        # Shift down to C3..C5 (2 Oct Wide): in Full 2-Oct mode, G4 is "'" and A4 is "ENT" and C5 (MIDI 72) is "\"!
         page.click('.web-layout-btn[data-layout="wide"]')
         page.click("#web-midi-oct-down")  # baseOctave = 3 (C3 to C5)
-        assert page.locator('#web-midi-keys .pop-key[data-midi="67"] .kbd-hint').text_content() == "ENT"
-        assert page.locator('#web-midi-keys .pop-key[data-midi="69"] .kbd-hint').text_content() == "]"
-        expect(page.locator("#ms-learn-keycaps")).to_contain_text("ENT")
+        assert page.locator('#web-midi-keys .pop-key[data-midi="60"] .kbd-hint').text_content() == "J"
+        assert page.locator('#web-midi-keys .pop-key[data-midi="67"] .kbd-hint').text_content() == "'"
+        assert page.locator('#web-midi-keys .pop-key[data-midi="69"] .kbd-hint').text_content() == "ENT"
+        assert page.locator('#web-midi-keys .pop-key[data-midi="72"] .kbd-hint').text_content() == "\\"
+        expect(page.locator("#ms-learn-keycaps")).to_contain_text("'")
         expect(page.locator("#ms-learn-keycaps")).to_contain_text("G4")
 
+        page.keyboard.press("'")
+        expect(page.locator("#ms-learn-progress")).to_contain_text("Step 4 / 42")
+        page.keyboard.press("'")
+        expect(page.locator("#ms-learn-progress")).to_contain_text("Step 5 / 42")
+        expect(page.locator("#ms-learn-keycaps")).to_contain_text("ENT")
+        expect(page.locator("#ms-learn-keycaps")).to_contain_text("A4")
         page.focus("#ms-learn-toggle-btn")
         page.keyboard.press("Enter")
         expect(page.locator("#ms-learn-bar")).to_be_visible()  # Did NOT accidentally toggle button!
-        expect(page.locator("#ms-learn-progress")).to_contain_text("Step 4 / 42")
-        page.keyboard.press("Enter")
-        expect(page.locator("#ms-learn-progress")).to_contain_text("Step 5 / 42")
-        expect(page.locator("#ms-learn-keycaps")).to_contain_text("]")
-        expect(page.locator("#ms-learn-keycaps")).to_contain_text("A4")
-        page.keyboard.press("]")
         expect(page.locator("#ms-learn-progress")).to_contain_text("Step 6 / 42")
 
-        # Verify CapsLock plays B3 (MIDI 59) at baseOctave=4 on In the Hall of the Mountain King (Step 1 = B3!)
+        # 4b. Verify 1-click toggle to DAW Standard [A-DEL] (A = C, CapsLock = B-1, DEL = C+2)!
+        page.click("#ms-kbd-map-btn")
+        expect(page.locator("#ms-kbd-map-btn")).to_have_text("Kbd Map: DAW [A-DEL]")
+        assert page.locator('#web-midi-keys .pop-key[data-midi="48"] .kbd-hint').text_content() == "A"
+        assert page.locator('#web-midi-keys .pop-key[data-midi="69"] .kbd-hint').text_content() == "]"
+        assert page.locator('#web-midi-keys .pop-key[data-midi="72"] .kbd-hint').text_content() == "DEL"
+        # Step 6 of Twinkle is A4 (MIDI 69 -> ']' at baseOctave=3 in DAW mode)
+        expect(page.locator("#ms-learn-keycaps")).to_contain_text("]")
+        page.keyboard.press("]")
+        expect(page.locator("#ms-learn-progress")).to_contain_text("Step 7 / 42")
+
+        # Shift back up to baseOctave=4 (C4..C6) in DAW mode: verify C6 (MIDI 84) is labeled DEL and Backspace triggers MIDI 84!
+        page.click("#web-midi-oct-up")  # baseOctave = 4 (C4 to C6)
+        assert page.locator('#web-midi-keys .pop-key[data-midi="84"] .kbd-hint').text_content() == "DEL"
+        page.keyboard.down("Backspace")
+        assert page.locator('#web-midi-keys .pop-key[data-midi="84"]').evaluate("el => el.classList.contains('active')") is True
+        page.keyboard.up("Backspace")
+
+        # Verify CapsLock plays B3 (MIDI 59) at baseOctave=4 in DAW mode on In the Hall of the Mountain King (Step 1 = B3!)
         page.select_option("#ms-template-select", "hall-of-mountain-king")
         expect(page.locator("#ms-learn-keycaps")).to_contain_text("CAPS")
         expect(page.locator("#ms-learn-keycaps")).to_contain_text("B3")
-        page.keyboard.press("CapsLock")
+        # Full has no B below its low C. Switch in place and play B3 using the newly centered map.
+        page.click("#ms-kbd-map-btn")
+        expect(page.locator("#ms-learn-keycaps")).to_contain_text("H")
+        assert page.locator('#web-midi-keys .pop-key[data-midi="59"] .kbd-hint').text_content() == "H"
+        page.keyboard.press("h")
         expect(page.locator("#ms-learn-progress")).to_contain_text("Step 2 /")
 
-        # 5. Test 2-note dyad chord latch on Chopsticks ([F] F4 + [G] G4) and complete a 2-bar loop -> All Bars pass
+        # Keep the Full 2-Oct [CAPS-\] mode for 2-note dyad chord latch on Chopsticks ([D] F4 + [F] G4 at baseOctave=4)
+        expect(page.locator("#ms-kbd-map-btn")).to_have_text("Kbd Map: Full 2-Oct [CAPS-\\]")
         page.select_option("#ms-template-select", "chopsticks-waltz")
         expect(page.locator("#ms-title")).to_have_value("The Celebrated Chop Waltz (Chopsticks)")
         assert page.locator('#web-midi-keys .pop-key[data-midi="65"]').evaluate("el => el.classList.contains('casio-rh')") is True
         assert page.locator('#web-midi-keys .pop-key[data-midi="67"]').evaluate("el => el.classList.contains('casio-rh')") is True
 
-        # Hit F4 ('f') first -> latches green, waits for G4 ('g')
-        page.keyboard.press("f")
+        # Hit F4 ('d') first -> latches green, waits for G4 ('f')
+        page.keyboard.press("d")
         assert page.locator('#web-midi-keys .pop-key[data-midi="65"]').evaluate("el => el.classList.contains('casio-hit')") is True
         expect(page.locator("#ms-learn-progress")).to_contain_text("Step 1 /")
-        page.keyboard.press("g")
+        page.keyboard.press("f")
         expect(page.locator("#ms-learn-progress")).to_contain_text("Step 2 /")
 
         # Skip remaining steps via Tab to verify Song Complete 3-star celebration card
@@ -526,6 +551,113 @@ def test_casio_key_lights_songbook_and_learn_mode(live_server_url: str) -> None:
 
     assert page_errors == [], f"Uncaught page errors: {page_errors}"
     assert console_errors == [], f"Browser console errors: {console_errors}"
+
+
+# type, key, Caps Lock modifier, event timestamp, number of physical piano presses.
+# Safari on iOS can report a duplicate from a different clock. Android Chrome
+# can repeat a physical keydown with repeat=false and flip the flag on keyup.
+_CAPS_TRACES = {
+    "iPhone": [
+        ("keydown", "A", True, 12787, 0), ("keyup", "A", True, 12787, 0),
+        ("keyup", "CapsLock", False, 13327, 1), ("keyup", "CapsLock", False, 277292293436221060, 1),
+        ("keydown", "CapsLock", True, 13876, 2),
+        ("keyup", "CapsLock", False, 14415.000000000002, 3),
+        ("keyup", "CapsLock", False, 277293372604762050, 3),
+        ("keydown", "CapsLock", True, 14986, 4), ("keydown", "CapsLock", True, 277293938588971070, 4),
+        ("keydown", "A", True, 15555, 4), ("keyup", "A", True, 15555, 4),
+    ],
+    "Linux armv8l": [
+        ("keydown", "CapsLock", True, 40741.6, 1), ("keydown", "CapsLock", True, 41199.1, 1),
+        ("keydown", "CapsLock", True, 41224.1, 1), ("keydown", "CapsLock", True, 41255.9, 1),
+        ("keyup", "CapsLock", False, 41375.5, 1),
+        ("keydown", "CapsLock", False, 41943.6, 2), ("keydown", "CapsLock", False, 42338.2, 2),
+        ("keyup", "CapsLock", True, 42357.5, 2),
+        ("keydown", "CapsLock", True, 42762.6, 3), ("keydown", "CapsLock", True, 43164.8, 3),
+        ("keyup", "CapsLock", False, 43179.7, 3),
+        ("keydown", "CapsLock", False, 43638.8, 4), ("keydown", "CapsLock", False, 44039.7, 4),
+        ("keyup", "CapsLock", True, 44064.4, 4),
+    ],
+}
+
+
+@pytest.mark.parametrize("platform", _CAPS_TRACES)
+@pytest.mark.parametrize("browser_name", ["chromium", "webkit"])
+def test_caps_lock_advances_once_per_physical_press(live_server_url, browser_name, platform):
+    track = bytes.fromhex("00903c608360803c00") * 10 + bytes.fromhex("00ff2f00")
+    midi = bytes.fromhex("4d546864000000060000000101e04d54726b") + len(track).to_bytes(4, "big") + track
+    with sync_playwright() as pw, getattr(pw, browser_name).launch() as browser:
+        page = browser.new_page()
+        page.add_init_script(f"Object.defineProperty(navigator, 'platform', {{value: {json.dumps(platform)}}})")
+        page.goto(live_server_url, wait_until="networkidle")
+        page.locator("#ms-import-file").set_input_files({"name": "ten-cs.mid", "mimeType": "audio/midi", "buffer": midi})
+        page.click("#ms-banner-learn-btn")
+        page.locator("#web-midi-oct-ribbon").get_by_role("button", name="C4", exact=True).click()
+        progress = page.locator("#ms-learn-progress")
+        expect(progress).to_contain_text("Step 1 / 10")
+
+        def check(event_type, key, state, stamp, count):
+            page.evaluate("""([type, key, state, stamp]) => {
+                const event = new KeyboardEvent(type, {key, code: key === 'A' ? 'KeyA' : key, bubbles: true});
+                Object.defineProperties(event, {
+                    timeStamp: {value: stamp},
+                    getModifierState: {value: flag => flag === 'CapsLock' && state}
+                });
+                document.body.dispatchEvent(event);
+            }""", [event_type, key, state, stamp])
+            expect(progress).to_contain_text(f"Step {count + 1} / 10")
+
+        for event in _CAPS_TRACES[platform]:
+            check(*event)
+        # Losing focus clears stale duplicate history. A pending paired release remains a release.
+        page.evaluate("window.dispatchEvent(new Event('blur'))")
+        check("keyup", "CapsLock", True, 45000, 4)
+        check("keydown", "CapsLock", False, 45100, 5)
+        if platform == "Linux armv8l":
+            page.wait_for_timeout(350)
+            expect(page.locator('#web-midi-keys [data-midi="60"]')).to_have_class(re.compile(r"\bactive\b"))
+        check("keyup", "CapsLock", False, 45200, 5)
+        expect(page.locator('#web-midi-keys [data-midi="60"]')).not_to_have_class(re.compile(r"\bactive\b"))
+
+
+@pytest.mark.parametrize("browser_name", ["chromium", "webkit"])
+def test_two_octave_keyboard_plays_every_pitch(live_server_url, browser_name):
+    full = ["CapsLock", "q", "a", "w", "s", "d", "r", "f", "t", "g", "y", "h", "j",
+            "i", "k", "o", "l", ";", "[", "'", ".", "Enter", "/", "]", "\\"]
+    daw = ["a", "w", "s", "e", "d", "f", "t", "g", "y", "h", "u", "j", "k",
+           "o", "l", "p", ";", "'", "[", "Enter", ".", "]", "/", "\\", "Backspace"]
+    with sync_playwright() as pw, getattr(pw, browser_name).launch() as browser:
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        page.goto(live_server_url, wait_until="networkidle")
+        toggle = page.locator("#ms-kbd-map-top-btn")
+        for keys in (full, daw):
+            expect(toggle).to_have_attribute("aria-pressed", "true" if keys == full else "false")
+            page.evaluate("document.activeElement.blur()")
+            for midi, key in enumerate(keys, start=60):
+                note = page.locator(f'#web-midi-keys [data-midi="{midi}"]')
+                expected_label = {"CapsLock": "CAPS", "Enter": "ENT", "Backspace": "DEL"}.get(key, key.upper())
+                expect(note.locator(".kbd-hint")).to_have_text(expected_label)
+                page.keyboard.down(key)
+                assert note.evaluate("el => el.classList.contains('active')"), (key, midi)
+                page.keyboard.up(key)
+                expect(note).not_to_have_class(re.compile(r"\bactive\b"))
+            if keys == full:
+                # Changing maps while a note is down must release the original pitch.
+                page.keyboard.down("a")
+                toggle.click()
+                expect(page.locator('#web-midi-keys [data-midi="62"]')).not_to_have_class(re.compile(r"\bactive\b"))
+                page.keyboard.up("a")
+                page.reload(wait_until="networkidle")
+        page.keyboard.down("Delete")
+        expect(page.locator('#web-midi-keys [data-midi="84"]')).to_have_class(re.compile(r"\bactive\b"))
+        page.keyboard.up("Delete")
+        page.click("#ms-kbd-help-btn")
+        expect(page.locator("#kbd-card-black")).to_contain_text("G#5/Ab5")
+        expect(page.locator("#kbd-card-black")).to_contain_text("A#5/Bb5")
+        page.locator("#ms-title").focus()
+        title = page.locator("#ms-title").input_value()
+        page.keyboard.press("End")
+        page.keyboard.type("./")
+        assert page.locator("#ms-title").input_value() == title + "./"
 
 
 @pytest.mark.parametrize("browser_name", ["chromium", "webkit"])
@@ -755,3 +887,89 @@ def test_retro_2000s_ringtone_client_side_zero_upload_e2e(live_server_url: str, 
 
     assert page_errors == []
     assert console_errors == []
+
+
+def test_real_recording_crop_preserves_hook_and_transcribes_melody(live_server_url: str, tmp_path: Path) -> None:
+    import array
+    import cmath
+    import math
+    import shutil
+    import subprocess
+    import wave
+
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        pytest.skip("ffmpeg is required to encode the MP3 input")
+    rate = 22050
+    pitches = [72, 76, 79, 74, 77, 71, 72, 79]
+    score = array.array("h", [0] * (rate * 4))
+    for index, pitch in enumerate(pitches):
+        hz = 440 * 2 ** ((pitch - 69) / 12)
+        for sample in range(rate // 2):
+            t = sample / rate
+            phase = math.tau * t * hz
+            envelope = min(1, t / 0.01) * min(1, max(0, (0.46 - t) / 0.05))
+            lead = 0.24 * math.cos(phase) + 0.065 * math.cos(2 * phase) + 0.03 * math.cos(3 * phase)
+            bass = 0.10 * math.sin(math.tau * (130.81 if index < 4 else 98) * t)
+            kick = 0.055 * math.exp(-25 * t) * math.sin(math.tau * 60 * t)
+            score.append(round(32767 * (lead * envelope + bass + kick)))
+    score.extend([0] * (rate * 4))
+    wave_file = tmp_path / "source.wav"
+    with wave.open(str(wave_file), "wb") as wav:
+        wav.setparams((1, 2, rate, len(score), "NONE", "not compressed"))
+        wav.writeframes(score.tobytes())
+    mp3 = tmp_path / "known-hook.mp3"
+    subprocess.run([ffmpeg, "-loglevel", "error", "-i", str(wave_file), str(mp3)], check=True)
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(accept_downloads=True)
+        page = context.new_page()
+        page.goto(live_server_url, wait_until="networkidle")
+        page.click("#ms-retro-ringtone-open-top")
+        requests = []
+        context.on("request", lambda req: requests.append((req.method, req.url, req.post_data_buffer)))
+        page.set_input_files("#rt-local-file-input", str(mp3))
+        phone = page.locator('[data-preset="razr_realtone"]')
+        expect(phone).to_be_visible(timeout=30000)
+        page.locator("#rt-dur-sec").fill("4")
+        page.locator("#rt-dur-sec").press("Enter")
+        page.locator("#rt-start-sec").fill("4")
+        page.locator("#rt-start-sec").press("Enter")
+        expect(page.locator("#rt-status")).to_contain_text("4.0s to 8.0s")
+        expect(page.locator("#rt-takes-grid article")).to_have_count(4, timeout=45000)
+        assert page.locator("#rt-takes-grid article").first.get_attribute("data-preset") == "razr_realtone"
+        rtttl = page.locator("#rt-rtttl-code").input_value().split(":")[-1]
+        note_names = [n for n in re.findall(r"[a-g]#?|p", rtttl) if n != "p"]
+        assert note_names == ["c", "e", "g", "d", "f", "b", "c", "g"], rtttl
+        with page.expect_download() as download:
+            phone.get_by_text("Lossless .WAV").click()
+        output = tmp_path / "phone.wav"
+        download.value.save_as(output)
+        with wave.open(str(output)) as wav:
+            assert wav.getnframes() == 4 * rate
+            assert wav.getnchannels() == 2
+            samples = array.array("h", wav.readframes(wav.getnframes()))[::2]
+        # Every note in the exported phone recording has the selected hook's pitch.
+        for index, pitch in enumerate(pitches):
+            chunk = samples[int(rate * (index / 2 + 0.15)):int(rate * (index / 2 + 0.30)):2]
+            def energy(midi: int) -> float:
+                hz = 440 * 2 ** ((midi - 69) / 12)
+                return abs(sum(x * cmath.exp(-2j * math.tau * hz * i / rate) for i, x in enumerate(chunk)))
+            assert max(set(pitches), key=energy) == pitch
+
+        page.locator("#rt-start-sec").fill("9")
+        page.locator("#rt-start-sec").press("Enter")
+        expect(page.locator("#rt-status")).to_contain_text("No clear melody", timeout=45000)
+        expect(page.locator("#rt-takes-grid article")).to_have_count(1)
+        expect(page.locator("#rt-rtttl-code")).to_be_hidden()
+        with page.expect_download() as download:
+            phone.get_by_text("iPhone .M4R").click()
+        path = tmp_path / "silent.m4r"
+        download.value.save_as(path)
+        assert path.read_bytes()[4:12] == b"ftypM4A "
+        http_requests = [(method, url, body) for method, url, body in requests if url.startswith("http")]
+        assert all(method == "GET" and url.startswith(live_server_url + "/static/") and
+                   "known-hook" not in url and body is None for method, url, body in http_requests), http_requests
+        context.close()
+        browser.close()

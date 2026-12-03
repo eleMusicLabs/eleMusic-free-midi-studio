@@ -5,7 +5,7 @@
     <div class="studio-hero-copy">
       <h1>Free Multi-Track MIDI Studio &amp; Grand Staff Sheet Music Editor</h1>
       <p class="studio-hero-sub">
-        Play with your computer keyboard (<kbd>A</kbd>-<kbd>K</kbd>) or USB/Bluetooth MIDI controller, import a score photo, PDF, MusicXML, or MIDI file, and export <strong>.midi</strong>, <strong>.mid</strong>, <strong>Vector PDF</strong>, and <strong>MusicXML</strong> free with zero login and zero AI.
+        Play a full two-octave range with your computer keyboard (<kbd>CapsLock</kbd>-<kbd>\</kbd> or DAW <kbd>A</kbd>-<kbd>Delete</kbd>) or USB/Bluetooth MIDI controller, import a score photo, PDF, MusicXML, or MIDI file, and export <strong>.midi</strong>, <strong>.mid</strong>, <strong>Vector PDF</strong>, and <strong>MusicXML</strong> free with zero login and zero AI.
       </p>
     </div>
     <div class="hero-export-cluster" role="group" aria-label="Primary MIDI and Sheet Music Exports">
@@ -46,7 +46,8 @@
       </div>
 
       <div class="ms-kbd-midi-group" role="group" aria-label="Keyboard and Hardware MIDI Controls">
-        <button id="ms-kbd-toggle-btn" type="button" class="oct-pill ms-kbd-btn on" aria-pressed="true" title="Toggle laptop/desktop keyboard piano playing (A-K white keys, W-U sharps/flats, Z/X octave)">Keyboard Control: On [A-K]</button>
+        <button id="ms-kbd-toggle-btn" type="button" class="oct-pill ms-kbd-btn on" aria-pressed="true" title="Toggle laptop/desktop keyboard piano playing (Full 2-Octave CapsLock-\ or DAW A-Delete, Z/X octave)">Keyboard Control: On [CAPS-\]</button>
+        <button id="ms-kbd-map-top-btn" type="button" class="oct-pill on" aria-pressed="true" title="Switch computer keyboard piano layout between Full 2-Octave (CapsLock = C to \) and DAW Standard (A = C to Delete)">Kbd Map: Full 2-Oct [CAPS-\]</button>
         <button id="ms-note-labels-top-btn" type="button" class="oct-pill on" aria-pressed="true" title="Show or hide musical note names (C4, D4, F#4/Gb) directly on the piano keys (Shortcut: N)">Note Names: On</button>
         <button id="ms-kbd-help-btn" type="button" class="oct-pill" aria-expanded="false" aria-controls="ms-kbd-cheatsheet" title="Show computer keyboard map and MIDI shortcuts">Shortcuts</button>
         <button id="web-midi-usb" type="button" class="oct-pill" title="Connect USB or Bluetooth MIDI keyboard controller">Connect MIDI</button>
@@ -89,17 +90,14 @@
     <div id="ms-kbd-cheatsheet" class="kbd-cheatsheet" hidden>
       <div class="kbd-cheatsheet-head">
         <strong>Computer Keyboard Piano &amp; Hardware Web MIDI Control Map</strong>
-        <button id="ms-kbd-cheatsheet-close" type="button" class="oct-pill">Close Map</button>
+        <div class="ms-ctrl-group">
+          <button id="ms-kbd-map-sheet-btn" type="button" class="oct-pill">Switch to DAW [A-DEL]</button>
+          <button id="ms-kbd-cheatsheet-close" type="button" class="oct-pill">Close Map</button>
+        </div>
       </div>
       <div class="kbd-grid">
-        <div class="kbd-card">
-          <strong>White Piano Keys (2+ Octaves)</strong>
-          <kbd>CapsLock</kbd> B-1 · <kbd>A</kbd> C · <kbd>S</kbd> D · <kbd>D</kbd> E · <kbd>F</kbd> F · <kbd>G</kbd> G · <kbd>H</kbd> A · <kbd>J</kbd> B · <kbd>K</kbd> C+1 · <kbd>L</kbd> D+1 · <kbd>;</kbd> E+1 · <kbd>'</kbd> F+1 · <kbd>Enter</kbd> G+1 · <kbd>]</kbd> A+1 · <kbd>\</kbd> B+1
-        </div>
-        <div class="kbd-card">
-          <strong>Sharps / Flats (Black Keys)</strong>
-          <kbd>Q</kbd> Bb-1 · <kbd>W</kbd> C# · <kbd>E</kbd> Eb · <kbd>T</kbd> F# · <kbd>Y</kbd> Ab · <kbd>U</kbd> Bb · <kbd>O</kbd> C#+1 · <kbd>P</kbd> Eb+1 · <kbd>[</kbd> F#+1
-        </div>
+        <div id="kbd-card-white" class="kbd-card"></div>
+        <div id="kbd-card-black" class="kbd-card"></div>
         <div class="kbd-card">
           <strong>Octave, Labels &amp; Transport</strong>
           <kbd>Z</kbd> / <kbd>X</kbd> Octave -/+ · <kbd>N</kbd> Toggle Note Names · <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd>, <kbd>-</kbd>, <kbd>=</kbd> Chord Pads · <kbd>Space</kbd> Play / Stop · <kbd>M</kbd> Metronome
@@ -638,6 +636,7 @@
             <button type="button" class="oct-pill web-layout-btn" data-layout="stacked">2 Oct Stack</button>
             <button type="button" class="oct-pill web-layout-btn on" data-layout="wide">2 Oct Wide</button>
             <button type="button" class="oct-pill web-layout-btn" data-layout="wide61" title="Full 5-Octave 61-Key Casio Key-Light Piano (C2 to C7)">5 Oct Casio</button>
+            <button id="ms-kbd-map-btn" type="button" class="oct-pill on" aria-pressed="true" title="Switch computer keyboard piano layout between Full 2-Octave (CapsLock = C to \) and DAW Standard (A = C to Delete)">Kbd Map: Full 2-Oct [CAPS-\]</button>
             <button id="ms-note-labels-btn" type="button" class="oct-pill on" aria-pressed="true" title="Show or hide musical note names (C4, D4, F#4/Gb) on the piano keys (Shortcut: N)">Note Names: On</button>
           </div>
           <div class="ms-keys-assist">
@@ -811,7 +810,7 @@
       </article>
       <article class="spec-card">
         <h3>Keyboard Button &amp; Web MIDI Control</h3>
-        <p>Turn any laptop into a two-octave velocity instrument with visible keycaps (<kbd>A</kbd>-<kbd>K</kbd>, <kbd>W</kbd>-<kbd>U</kbd>, <kbd>Z</kbd>/<kbd>X</kbd> octave, <kbd>1</kbd>-<kbd>9</kbd> chord pads), or connect USB and Bluetooth MIDI keyboards with sustain pedal, pitch bend, mod wheel, split-hand routing, and 24 PPQN clock sync.</p>
+        <p>Turn any laptop into a full two-octave velocity instrument with a 1-click toggle between realistic <strong>Full 2-Octave</strong> (<kbd>CapsLock</kbd> to <kbd>\</kbd>) and <strong>DAW Standard</strong> (<kbd>A</kbd> to <kbd>Delete</kbd>), or connect USB and Bluetooth MIDI keyboards with sustain pedal, pitch bend, mod wheel, split-hand routing, and 24 PPQN clock sync.</p>
       </article>
       <article class="spec-card">
         <h3>100% Deterministic Music Theory</h3>
@@ -845,7 +844,7 @@
         <button id="rt-modal-close" type="button" class="button quiet small-btn">Close</button>
       </div>
       <p class="hint">
-        Convert your current MIDI/sheet music score, a public-domain classic, or any local MIDI, MusicXML, PDF, MP3, or WAV file into authentic 2000s ringtones directly on your device. Nothing leaves your browser.
+        Convert your current MIDI/sheet music score, a public-domain classic, or any local MIDI, MusicXML, PDF, MP3, or WAV file into 2000s ringtones. With a recording, you can keep the original voices and instruments in a phone-speaker take or hear the melody in three synthesized styles. Your file stays on this device.
       </p>
       <div class="rt-source-bar">
         <button id="rt-use-current-score" type="button" class="button small-btn">Use Current Workstation Score</button>
@@ -918,6 +917,6 @@
 {% block scripts %}
 <script src="/static/app/vexflow.js?v={{ version }}"></script>
 <script src="/static/app/sheetmusic.js?v={{ version }}"></script>
-<script src="/static/app/free-studio.js?v=fe10b2aeafcf"></script>
-<script src="/static/app/retro-ringtones.js?v=6bcd2cd52db5"></script>
+<script src="/static/app/free-studio.js?v=ee0eb3e668f1"></script>
+<script src="/static/app/retro-ringtones.js?v=34264c450415"></script>
 {% endblock %}

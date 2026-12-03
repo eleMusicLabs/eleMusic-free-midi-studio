@@ -365,16 +365,25 @@
   var FLAT_SPELL = { 1: "Db", 3: "Eb", 6: "Gb", 8: "Ab", 10: "Bb" };
   var SHARP_SPELL = { 1: "C#", 3: "D#", 6: "F#", 8: "G#", 10: "A#" };
 
-  var KBD_MAP = {
-    q: -2, capslock: -1,
-    a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8,
-    h: 9, u: 10, j: 11, k: 12, o: 13, l: 14, p: 15, ";": 16, "'": 17,
-    "[": 18, enter: 19, "]": 21, "\\": 23
+  var KBD_MAPS = {
+    full: {
+      capslock: 0, q: 1, a: 2, w: 3, s: 4, d: 5, r: 6, f: 7, t: 8, g: 9, y: 10, h: 11,
+      j: 12, i: 13, k: 14, o: 15, l: 16, ";": 17, "[": 18, "'": 19, ".": 20, enter: 21, "/": 22, "]": 23, "\\": 24
+    },
+    daw: {
+      q: -2, capslock: -1,
+      a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8,
+      h: 9, u: 10, j: 11, k: 12, o: 13, l: 14, p: 15, ";": 16, "'": 17,
+      "[": 18, enter: 19, ".": 20, "]": 21, "/": 22, "\\": 23, backspace: 24, "delete": 24
+    }
   };
   var KBD_DISPLAY_LABELS = {
     capslock: "CAPS",
-    enter: "ENT"
+    enter: "ENT",
+    backspace: "DEL",
+    "delete": "DEL"
   };
+  var KBD_MAP = KBD_MAPS.full;
 
   var CORE_TRACK_DEFS = [
     { id: "lead", name: "Lead Melody", short: "Lead", tone: 0, color: "#8fc1b5", patch: "piano", defaultOct: 4, role: "melody" },
@@ -551,6 +560,7 @@
     midiRouting: "armed",
     velCurve: "natural",
     kbdEnabled: prefRead("elemusic-kbd-enabled-v1", "on") !== "off",
+    kbdMode: prefRead("elemusic-kbd-map-v1", "full") === "daw" ? "daw" : "full",
     showNoteNames: prefRead("elemusic-note-names-v1", "on") !== "off",
     keyLightsOn: prefRead("elemusic-keylights-v1", "on") !== "off",
     activeTemplateId: "ode-to-joy",
@@ -3675,30 +3685,112 @@
     }
   }
 
+  var INV_KBD_OFFSET = {};
+  var releaseHeldKeyboardNotesFn = null;
+
+  function rebuildActiveKbdMap() {
+    KBD_MAP = webMidi.kbdMode === "daw" ? KBD_MAPS.daw : KBD_MAPS.full;
+    INV_KBD_OFFSET = {};
+    Object.keys(KBD_MAP).forEach(function (k) {
+      var off = KBD_MAP[k];
+      if (INV_KBD_OFFSET[off] === undefined) {
+        INV_KBD_OFFSET[off] = KBD_DISPLAY_LABELS[k] || k.toUpperCase();
+      }
+    });
+  }
+  rebuildActiveKbdMap();
+
+  function renderCheatsheetCards() {
+    var whiteEl = dom.byId("kbd-card-white");
+    var blackEl = dom.byId("kbd-card-black");
+    if (!whiteEl || !blackEl) { return; }
+    dom.clear(whiteEl);
+    dom.clear(blackEl);
+    whiteEl.appendChild(dom.make("strong", "", "White Piano Keys"));
+    blackEl.appendChild(dom.make("strong", "", "Sharps / Flats (Black Keys)"));
+    Object.keys(INV_KBD_OFFSET).map(Number).sort(function (a, b) { return a - b; }).forEach(function (off) {
+      var pc = (off + 12) % 12;
+      var card = SHARP_SPELL[pc] ? blackEl : whiteEl;
+      var oct = Math.floor((webMidi.baseOctave * 12 + off) / 12);
+      var note = midiToName((webMidi.baseOctave + 1) * 12 + off);
+      if (SHARP_SPELL[pc]) { note = SHARP_SPELL[pc] + oct + "/" + FLAT_SPELL[pc] + oct; }
+      if (card.childElementCount > 1) { card.appendChild(document.createTextNode(DOT)); }
+      var shortcut = INV_KBD_OFFSET[off];
+      var keyName = { CAPS: "CapsLock", ENT: "Enter", DEL: "Backspace/Delete" }[shortcut] || shortcut;
+      card.appendChild(dom.make("kbd", "", keyName));
+      card.appendChild(document.createTextNode(" " + note));
+    });
+  }
+
+  function syncKeyboardMapButtons() {
+    var isFull = webMidi.kbdMode !== "daw";
+    var lbl = isFull ? "Kbd Map: Full 2-Oct [CAPS-\\]" : "Kbd Map: DAW [A-DEL]";
+    ["ms-kbd-map-btn", "ms-kbd-map-top-btn"].forEach(function (id) {
+      var b = dom.byId(id);
+      if (b) {
+        b.classList.toggle("on", isFull);
+        b.setAttribute("aria-pressed", String(isFull));
+        b.textContent = lbl;
+      }
+    });
+    var sheetBtn = dom.byId("ms-kbd-map-sheet-btn");
+    if (sheetBtn) {
+      sheetBtn.textContent = isFull ? "Switch to DAW [A-DEL]" : "Switch to Full 2-Oct [CAPS-\\]";
+    }
+    renderCheatsheetCards();
+  }
+
+  function toggleKeyboardMapMode(forceMode) {
+    if (releaseHeldKeyboardNotesFn) { releaseHeldKeyboardNotesFn(); }
+    var nextMode = (forceMode === "daw" || forceMode === "full")
+      ? forceMode
+      : (webMidi.kbdMode === "daw" ? "full" : "daw");
+    webMidi.kbdMode = nextMode;
+    prefWrite("elemusic-kbd-map-v1", nextMode);
+    rebuildActiveKbdMap();
+    if (learnState.active && learnState.steps && learnState.steps[learnState.stepIdx]) {
+      autoCenterOctaveForTargets(learnState.steps[learnState.stepIdx].required);
+    }
+    renderWebPianoKeys();
+    if (webSheetCtrl) { webSheetCtrl.invalidate(); }
+    drawWebPianoRoll();
+    if (dom.byId("web-midi-badge")) {
+      dom.byId("web-midi-badge").textContent = nextMode === "full"
+        ? "Keyboard Map: Full 2-Octave (CapsLock = C to \\ = C+2)"
+        : "Keyboard Map: DAW Standard (A = C to DEL = C+2, CapsLock = B-1)";
+      dom.byId("web-midi-badge").className = "rec-badge on";
+    }
+  }
+
   function syncKeyboardControlButton() {
     var on = Boolean(webMidi.kbdEnabled);
+    var rangeTag = webMidi.kbdMode === "daw" ? "[A-DEL]" : "[CAPS-\\]";
     var btn = dom.byId("ms-kbd-toggle-btn");
     if (btn) {
       btn.classList.toggle("on", on);
       btn.setAttribute("aria-pressed", String(on));
-      btn.textContent = on ? "Keyboard Control: On [A-K]" : "Keyboard Control: Off";
+      btn.textContent = on ? ("Keyboard Control: On " + rangeTag) : "Keyboard Control: Off";
     }
     var stage = dom.byId("web-midi-keys");
     if (stage) {
       stage.classList.toggle("piano-hide-kbd", !on);
     }
+    syncKeyboardMapButtons();
   }
 
   function toggleKeyboardControl(forceOn) {
     webMidi.kbdEnabled = forceOn !== undefined ? Boolean(forceOn) : !webMidi.kbdEnabled;
     prefWrite("elemusic-kbd-enabled-v1", webMidi.kbdEnabled ? "on" : "off");
+    if (!webMidi.kbdEnabled && releaseHeldKeyboardNotesFn) { releaseHeldKeyboardNotesFn(); }
     syncKeyboardControlButton();
     if (webMidi.kbdEnabled && webMidi.activeDeck !== "keys") {
       switchMsDeck("keys");
     }
     if (dom.byId("web-midi-badge")) {
       dom.byId("web-midi-badge").textContent = webMidi.kbdEnabled
-        ? "Computer Keyboard Active (Play A-K white keys, W-U sharps/flats, Z/X octave)"
+        ? (webMidi.kbdMode === "daw"
+          ? "Computer Keyboard Active (DAW A-DEL white keys, see Shortcuts for sharps, Z/X octave)"
+          : "Computer Keyboard Active (Full 2-Octave CapsLock-\\ white keys, see Shortcuts for sharps, Z/X octave)")
         : "Computer Keyboard Piano Off";
       dom.byId("web-midi-badge").className = "rec-badge on";
     }
@@ -3725,11 +3817,6 @@
       })(oct);
     }
   }
-
-  var INV_KBD_OFFSET = {};
-  Object.keys(KBD_MAP).forEach(function (k) {
-    INV_KBD_OFFSET[KBD_MAP[k]] = KBD_DISPLAY_LABELS[k] || k.toUpperCase();
-  });
 
   function kbdLabelForMidi(midi) {
     if (!webMidi.kbdEnabled) { return ""; }
@@ -3798,8 +3885,8 @@
     var lockChoice = (dom.byId("ms-scale-lock") && dom.byId("ms-scale-lock").value) || "dots";
     var scalePcs = lockChoice === "off" ? null : (SCALE_PCS[effScaleKey] || SCALE_PCS.C);
     var kbdLabels = {};
-    Object.keys(KBD_MAP).forEach(function (k) {
-      kbdLabels[startMidi + KBD_MAP[k]] = KBD_DISPLAY_LABELS[k] || k.toUpperCase();
+    Object.keys(INV_KBD_OFFSET).forEach(function (off) {
+      kbdLabels[startMidi + Number(off)] = INV_KBD_OFFSET[off];
     });
 
     var tr = getTrack(webMidi.armedTrack);
@@ -3812,7 +3899,10 @@
       wrap.appendChild(buildWebDeckRow(upperMidi, 1, true, tName + " Upper: " + midiToName(upperMidi) + " to " + midiToName(upperMidi + 12), kbdLabels, scalePcs));
       wrap.appendChild(buildWebDeckRow(startMidi, 1, true, tName + " Lower: " + midiToName(startMidi) + " to " + midiToName(startMidi + 12), kbdLabels, scalePcs));
     } else if (webMidi.layout === "wide61" && !narrowViewport) {
-      wrap.appendChild(buildWebDeckRow(36, 5, false, "Casio 61-Key (C2 to C7)" + DOT + "Keys [CAPS..ENT/] ]: " + midiToName(startMidi - 1) + " to " + midiToName(startMidi + 23), kbdLabels, scalePcs));
+      var kbdSpanTag = webMidi.kbdMode === "daw"
+        ? ("Keys [CAPS..DEL]: " + midiToName(startMidi - 1) + " to " + midiToName(startMidi + 24))
+        : ("Keys [CAPS..\\]: " + midiToName(startMidi) + " to " + midiToName(startMidi + 24));
+      wrap.appendChild(buildWebDeckRow(36, 5, false, "Casio 61-Key (C2 to C7)" + DOT + kbdSpanTag, kbdLabels, scalePcs));
     } else {
       wrap.appendChild(buildWebDeckRow(startMidi, 2, false, tName + " Wide: " + midiToName(startMidi) + " to " + midiToName(startMidi + 24), kbdLabels, scalePcs));
     }
@@ -6417,7 +6507,7 @@
   function connectWebMidiControllers(showFeedback) {
     if (!navigator.requestMIDIAccess) {
       if (showFeedback) {
-        showStatusBanner("Web MIDI requires Chrome, Edge, Opera, or a compatible desktop browser. You can still play with your computer keyboard (A-K) or import .mid/.midi files.", { warn: true });
+        showStatusBanner("Web MIDI requires Chrome, Edge, Opera, or a compatible desktop browser. You can still play with your computer keyboard or import .mid/.midi files.", { warn: true });
       }
       return;
     }
@@ -7470,13 +7560,22 @@
   /* ---- Bind All UI Controls & Shortcuts ---- */
 
   function bindAllControls() {
-    /* Keyboard Control & Note Names Toggles */
+    /* Keyboard Control, Keyboard Map & Note Names Toggles */
     if (dom.byId("ms-kbd-toggle-btn")) {
       dom.byId("ms-kbd-toggle-btn").addEventListener("click", function () {
         unlockAudioCtx();
         toggleKeyboardControl();
       });
     }
+    ["ms-kbd-map-btn", "ms-kbd-map-top-btn", "ms-kbd-map-sheet-btn"].forEach(function (id) {
+      var mb = dom.byId(id);
+      if (mb) {
+        mb.addEventListener("click", function () {
+          unlockAudioCtx();
+          toggleKeyboardMapMode();
+        });
+      }
+    });
     ["ms-note-labels-btn", "ms-note-labels-top-btn"].forEach(function (id) {
       var b = dom.byId(id);
       if (b) {
@@ -8408,11 +8507,24 @@
     /* Computer Keyboard Piano, Chord Hotkeys, Octave Z/X, Note Names N, Metronome M & Undo/Redo */
     var held = new Map();
     var heldPadKeys = new Set();
-    var lastCapsDownMs = 0;
+    var appleCapsLock = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+    var lastCapsType = "";
+    var lastCapsState = false;
+    var releasedCapsDownState = null;
     var capsReleaseTimer = 0;
 
+    releaseHeldKeyboardNotesFn = function () {
+      clearTimeout(capsReleaseTimer);
+      if (lastCapsType === "keydown") { releasedCapsDownState = lastCapsState; }
+      lastCapsType = "";
+      held.forEach(function (entry, hk) {
+        webNoteOff(entry.midi, false, entry.tid, "kbd_" + hk);
+      });
+      held.clear();
+    };
+
     function triggerCapsLockPianoNote() {
-      if (!webMidi.kbdEnabled) { return; }
+      if (!webMidi.kbdEnabled || KBD_MAP.capslock === undefined) { return; }
       clearTimeout(capsReleaseTimer);
       if (held.has("capslock")) {
         var prev = held.get("capslock");
@@ -8424,6 +8536,7 @@
       held.set("capslock", { midi: playedMidi, tid: playedTid });
       unlockAudioCtx();
       webNoteOn(playedMidi, 100, playedTid, "kbd_capslock");
+      if (!appleCapsLock) { return; } // Paired hardware events hold the note until keyup.
       capsReleaseTimer = setTimeout(function () {
         if (held.has("capslock")) {
           var cur = held.get("capslock");
@@ -8433,9 +8546,34 @@
       }, 240);
     }
 
+    function keyboardReservedForControl(ev) {
+      var el = ev.target;
+      return Boolean(el && (el.isContentEditable || (el.closest && el.closest("input, textarea, select, dialog[open]"))));
+    }
+
+    function handleCapsLock(ev) {
+      var state = ev.getModifierState("CapsLock");
+      if (ev.repeat || (lastCapsType === ev.type && (!appleCapsLock || lastCapsState === state))) { return; }
+      // Apple can send only keyup for an off-toggle. Android can flip the flag on an ordinary release.
+      var press = ev.type === "keydown" || (appleCapsLock && (lastCapsType !== "keydown" || lastCapsState !== state));
+      if (ev.type === "keyup" && releasedCapsDownState === state) { press = false; }
+      releasedCapsDownState = null;
+      lastCapsType = ev.type;
+      lastCapsState = state;
+      if (press && webMidi.kbdEnabled && !keyboardReservedForControl(ev) && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+        triggerCapsLockPianoNote();
+      } else if (ev.type === "keyup" && held.has("capslock")) {
+        clearTimeout(capsReleaseTimer);
+        var entry = held.get("capslock");
+        held.delete("capslock");
+        webNoteOff(entry.midi, false, entry.tid, "kbd_capslock");
+      }
+    }
+
     window.addEventListener("keydown", function (ev) {
+      if (ev.code === "CapsLock" || ev.key === "CapsLock") { handleCapsLock(ev); return; }
       var tag = (ev.target && ev.target.tagName) || "";
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") { return; }
+      if (keyboardReservedForControl(ev)) { return; }
 
       if ((ev.metaKey || ev.ctrlKey) && String(ev.key || "").toLowerCase() === "z") {
         ev.preventDefault();
@@ -8465,7 +8603,7 @@
           return;
         }
       }
-      if (webSheetCtrl && webSheetCtrl.handleSelectedNoteKey(ev)) {
+      if (!learnState.active && webSheetCtrl && webSheetCtrl.handleSelectedNoteKey(ev)) {
         ev.preventDefault();
         return;
       }
@@ -8480,14 +8618,6 @@
       }
 
       var k = String(ev.key || "").toLowerCase();
-      if (ev.code === "CapsLock" || k === "capslock") {
-        if (!ev.repeat && webMidi.kbdEnabled) {
-          lastCapsDownMs = Date.now();
-          triggerCapsLockPianoNote();
-        }
-        return;
-      }
-
       if (k === "n" && !ev.repeat) {
         toggleNoteNamesOnKeys();
         drawWebPianoRoll();
@@ -8507,7 +8637,8 @@
       }
 
       if (!webMidi.kbdEnabled) { return; }
-      if (k === "enter" && (tag === "A" || tag === "SUMMARY")) { return; }
+      if (k === "enter" && (tag === "A" || tag === "SUMMARY" ||
+          (tag === "BUTTON" && !learnState.active && ev.target.matches(":focus-visible")))) { return; }
 
       var padIdx = CHORD_PAD_HOTKEYS.indexOf(k);
       if (padIdx >= 0 && !heldPadKeys.has(k)) {
@@ -8521,10 +8652,10 @@
       }
 
       if (KBD_MAP[k] !== undefined) {
-        if (k === "enter" || k === "'" || k === "[" || k === "]" || k === "\\") {
+        if (k === "enter" || k === "backspace" || k === "delete" || k === "'" || k === "[" || k === "]" || k === "\\") {
           ev.preventDefault();
         }
-        if (!held.has(k)) {
+        if (!ev.repeat && !held.has(k)) {
           var playedMidi = webMidi.baseOctave * 12 + 12 + KBD_MAP[k];
           var playedTid = webMidi.armedTrack || "lead";
           held.set(k, { midi: playedMidi, tid: playedTid });
@@ -8536,18 +8667,7 @@
 
     window.addEventListener("keyup", function (ev) {
       var k = String(ev.key || "").toLowerCase();
-      if (ev.code === "CapsLock" || k === "capslock") {
-        /* On macOS, turning CapsLock OFF fires keyup without a preceding keydown */
-        if (webMidi.kbdEnabled && Date.now() - lastCapsDownMs > 260) {
-          triggerCapsLockPianoNote();
-        } else if (held.has("capslock")) {
-          clearTimeout(capsReleaseTimer);
-          var cEntry = held.get("capslock");
-          held.delete("capslock");
-          webNoteOff(cEntry.midi, false, cEntry.tid, "kbd_capslock");
-        }
-        return;
-      }
+      if (ev.code === "CapsLock" || k === "capslock") { handleCapsLock(ev); return; }
       var padIdx = CHORD_PAD_HOTKEYS.indexOf(k);
       if (padIdx >= 0 && heldPadKeys.has(k)) {
         heldPadKeys.delete(k);
@@ -8562,8 +8682,7 @@
     }, true);
 
     window.addEventListener("blur", function () {
-      held.forEach(function (entry, k) { webNoteOff(entry.midi, false, entry.tid, "kbd_" + k); });
-      held.clear();
+      releaseHeldKeyboardNotesFn();
       heldPadKeys.forEach(function (k) {
         var pIdx = CHORD_PAD_HOTKEYS.indexOf(k);
         if (pIdx >= 0) { releaseChordPadUp("hkpad_" + pIdx); syncWebChordPadCardActive(pIdx); }
