@@ -67,14 +67,17 @@ def test_pages_seo_aeo_and_paid_service_links() -> None:
         assert "script-src 'self'" in res.headers["Content-Security-Policy"]
         assert "style-src 'self'" in res.headers["Content-Security-Policy"]
         assert "Strict-Transport-Security" in res.headers
-        assert "https://elemusiclabs.com" in html
+        assert "https://create.elemusiclabs.com/login" in html
         assert "https://elemusic.fm" in html
         assert "https://github.com/eleMusicLabs/eleMusic-free-midi-studio" in html
         assert "eleMusic-AI" not in html
         assert "application/ld+json" in html
 
     home_html = client.get("/").text
-    assert "https://studio.elemusiclabs.com" in home_html
+    assert "eleMusic Free MIDI Studio" in home_html
+    assert "eleMusic Create (Paid Songs)" in home_html
+    assert "https://create.elemusiclabs.com/login?utm_source=elemusic.studio" in home_html
+    assert "studio.elemusiclabs.com" not in home_html
     assert "ms-note-labels-btn" in home_html
     assert "ms-note-labels-top-btn" in home_html
     assert "ms-kbd-toggle-btn" in home_html

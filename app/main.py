@@ -138,7 +138,7 @@ async def about_page(request: Request) -> Response:
     ctx["page_title"] = "About eleMusic Free MIDI Studio & eleMusic Inc. Services"
     ctx["page_description"] = (
         "Learn how eleMusic Free MIDI Studio delivers free zero-AI multi-track MIDI and sheet music engraving, "
-        "and explore eleMusic Studio (elemusiclabs.com) and elemusic.fm."
+        "and explore eleMusic Create (create.elemusiclabs.com) and elemusic.fm."
     )
     return templates.TemplateResponse(request, "about.html", ctx)
 

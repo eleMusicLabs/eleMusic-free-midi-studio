@@ -304,7 +304,7 @@ def test_studio_desktop_and_mobile_e2e(live_server_url: str, tmp_path: Path) -> 
         assert revision_download.suggested_filename in page.locator("#ms-status-banner-text").inner_text()
         workspace = page.get_by_role("link", name="Open Beethoven workspace")
         assert workspace.is_visible()
-        assert workspace.get_attribute("href") == "https://studio.elemusiclabs.com/daw#guide-file"
+        assert workspace.get_attribute("href") == "https://create.elemusiclabs.com/daw#guide-file"
 
 
         with page.expect_download() as dl_mid_info:
@@ -378,7 +378,7 @@ def test_studio_desktop_and_mobile_e2e(live_server_url: str, tmp_path: Path) -> 
         mob_page.goto(live_server_url + "/", wait_until="networkidle")
         mob_overflow = mob_page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
         assert mob_overflow <= 0, f"Mobile horizontal overflow: {mob_overflow}px"
-        assert mob_page.locator('a[href^="https://elemusiclabs.com"]').first.is_visible()
+        assert mob_page.locator('a[href^="https://create.elemusiclabs.com/login"]').first.is_visible()
         assert mob_page.locator('a[href^="https://elemusic.fm"]').first.is_visible()
 
         with contextlib.suppress(Exception):
