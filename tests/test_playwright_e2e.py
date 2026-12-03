@@ -450,13 +450,41 @@ def test_casio_key_lights_songbook_and_learn_mode(live_server_url: str) -> None:
         expect(page.locator("#ms-learn-progress")).to_contain_text("Step 1 / 42")
         assert page.locator("#web-midi-notes").text_content() == notes_before
 
-        # 4. Right key ('a' -> C4 = MIDI 60) advances to Step 2, then 'a' -> Step 3 (G4 = 'G')
+        # 4. Right key ('a' -> C4 = MIDI 60) advances to Step 2, then 'a' -> Step 3 (G4)
+        # Also verify CapsLock (B3 at baseOctave=4) badge & macOS/desktop key handling, plus Enter (G4) and ] (A4) at baseOctave=3!
+        assert page.locator('#web-midi-keys .pop-key[data-midi="59"] .kbd-hint').text_content() == "CAPS"
         page.keyboard.press("a")
         expect(page.locator("#ms-learn-progress")).to_contain_text("Step 2 / 42")
         page.keyboard.press("a")
         expect(page.locator("#ms-learn-progress")).to_contain_text("Step 3 / 42")
         assert page.locator('#web-midi-keys .pop-key[data-midi="67"]').evaluate("el => el.classList.contains('casio-rh')") is True
+
+        # Shift down to C3..C5 (2 Oct Wide, Josh's exact scenario!) and verify Enter plays G4 (Step 3 & 4) and ] plays A4 (Step 5 & 6)
+        # EVEN when a toolbar button (#ms-learn-toggle-btn) currently holds DOM focus!
+        page.click('.web-layout-btn[data-layout="wide"]')
+        page.click("#web-midi-oct-down")  # baseOctave = 3 (C3 to C5)
+        assert page.locator('#web-midi-keys .pop-key[data-midi="67"] .kbd-hint').text_content() == "ENT"
+        assert page.locator('#web-midi-keys .pop-key[data-midi="69"] .kbd-hint').text_content() == "]"
+        expect(page.locator("#ms-learn-keycaps")).to_contain_text("ENT")
         expect(page.locator("#ms-learn-keycaps")).to_contain_text("G4")
+
+        page.focus("#ms-learn-toggle-btn")
+        page.keyboard.press("Enter")
+        expect(page.locator("#ms-learn-bar")).to_be_visible()  # Did NOT accidentally toggle button!
+        expect(page.locator("#ms-learn-progress")).to_contain_text("Step 4 / 42")
+        page.keyboard.press("Enter")
+        expect(page.locator("#ms-learn-progress")).to_contain_text("Step 5 / 42")
+        expect(page.locator("#ms-learn-keycaps")).to_contain_text("]")
+        expect(page.locator("#ms-learn-keycaps")).to_contain_text("A4")
+        page.keyboard.press("]")
+        expect(page.locator("#ms-learn-progress")).to_contain_text("Step 6 / 42")
+
+        # Verify CapsLock plays B3 (MIDI 59) at baseOctave=4 on In the Hall of the Mountain King (Step 1 = B3!)
+        page.select_option("#ms-template-select", "hall-of-mountain-king")
+        expect(page.locator("#ms-learn-keycaps")).to_contain_text("CAPS")
+        expect(page.locator("#ms-learn-keycaps")).to_contain_text("B3")
+        page.keyboard.press("CapsLock")
+        expect(page.locator("#ms-learn-progress")).to_contain_text("Step 2 /")
 
         # 5. Test 2-note dyad chord latch on Chopsticks ([F] F4 + [G] G4) and complete a 2-bar loop -> All Bars pass
         page.select_option("#ms-template-select", "chopsticks-waltz")

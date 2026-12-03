@@ -366,8 +366,14 @@
   var SHARP_SPELL = { 1: "C#", 3: "D#", 6: "F#", 8: "G#", 10: "A#" };
 
   var KBD_MAP = {
+    q: -2, capslock: -1,
     a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8,
-    h: 9, u: 10, j: 11, k: 12, o: 13, l: 14, p: 15, ";": 16, "'": 17
+    h: 9, u: 10, j: 11, k: 12, o: 13, l: 14, p: 15, ";": 16, "'": 17,
+    "[": 18, enter: 19, "]": 21, "\\": 23
+  };
+  var KBD_DISPLAY_LABELS = {
+    capslock: "CAPS",
+    enter: "ENT"
   };
 
   var CORE_TRACK_DEFS = [
@@ -3722,7 +3728,7 @@
 
   var INV_KBD_OFFSET = {};
   Object.keys(KBD_MAP).forEach(function (k) {
-    INV_KBD_OFFSET[KBD_MAP[k]] = k.toUpperCase();
+    INV_KBD_OFFSET[KBD_MAP[k]] = KBD_DISPLAY_LABELS[k] || k.toUpperCase();
   });
 
   function kbdLabelForMidi(midi) {
@@ -3793,7 +3799,7 @@
     var scalePcs = lockChoice === "off" ? null : (SCALE_PCS[effScaleKey] || SCALE_PCS.C);
     var kbdLabels = {};
     Object.keys(KBD_MAP).forEach(function (k) {
-      kbdLabels[startMidi + KBD_MAP[k]] = k.toUpperCase();
+      kbdLabels[startMidi + KBD_MAP[k]] = KBD_DISPLAY_LABELS[k] || k.toUpperCase();
     });
 
     var tr = getTrack(webMidi.armedTrack);
@@ -3806,7 +3812,7 @@
       wrap.appendChild(buildWebDeckRow(upperMidi, 1, true, tName + " Upper: " + midiToName(upperMidi) + " to " + midiToName(upperMidi + 12), kbdLabels, scalePcs));
       wrap.appendChild(buildWebDeckRow(startMidi, 1, true, tName + " Lower: " + midiToName(startMidi) + " to " + midiToName(startMidi + 12), kbdLabels, scalePcs));
     } else if (webMidi.layout === "wide61" && !narrowViewport) {
-      wrap.appendChild(buildWebDeckRow(36, 5, false, "Casio 61-Key (C2 to C7)" + DOT + "[A-K]: " + midiToName(startMidi) + " to " + midiToName(startMidi + 17), kbdLabels, scalePcs));
+      wrap.appendChild(buildWebDeckRow(36, 5, false, "Casio 61-Key (C2 to C7)" + DOT + "Keys [CAPS..ENT/] ]: " + midiToName(startMidi - 1) + " to " + midiToName(startMidi + 23), kbdLabels, scalePcs));
     } else {
       wrap.appendChild(buildWebDeckRow(startMidi, 2, false, tName + " Wide: " + midiToName(startMidi) + " to " + midiToName(startMidi + 24), kbdLabels, scalePcs));
     }
@@ -3824,6 +3830,7 @@
     webMidi.latchedNotes.forEach(function (it) { markWebKeyActive(it.midi, true); });
     webMidi.arpKeyGlowUntil.forEach(function (_offAt, m) { markWebKeyArpLit(m, true); });
     syncCasioKeyLights(webMidi.playheadQ || 0);
+    if (learnState.active) { renderLearnPromptHUD(); }
     syncNoteNamesButtons();
     syncKeyboardControlButton();
     drawWebWheelsCanvas();
@@ -5285,18 +5292,58 @@
     learnState.backingTimers = [];
   }
 
-  function hasLiveHardwareMidi() {
-    return Boolean(webMidi.midiAccess && webMidi.midiAccess.inputs && webMidi.midiAccess.inputs.size > 0);
+  function isMidiPlayableOnKbdAtOctave(midi, oct, narrow) {
+    var base = oct * 12 + 12;
+    if (narrow) {
+      var visSpan = webMidi.layout === "oct1" ? 12 : 24;
+      return midi >= base && midi <= base + visSpan;
+    }
+    return INV_KBD_OFFSET[midi - base] !== undefined;
+  }
+
+  function autoPickSongHomeOctave(steps) {
+    if (!steps || !steps.length) { return; }
+    var narrow = typeof window !== "undefined" && window.innerWidth <= 760;
+    if (!narrow && !webMidi.kbdEnabled) { return; }
+    var allMidis = [];
+    for (var s = 0; s < steps.length; s++) {
+      var req = steps[s].required;
+      for (var r = 0; r < req.length; r++) { allMidis.push(req[r]); }
+    }
+    if (!allMidis.length) { return; }
+
+    var bestOct = webMidi.baseOctave;
+    var bestScore = -1;
+    var bestDist = 9999;
+    var avgM = allMidis.reduce(function (sum, v) { return sum + v; }, 0) / allMidis.length;
+    for (var oct = 1; oct <= 6; oct++) {
+      var base = oct * 12 + 12;
+      var visHi = base + (webMidi.layout === "oct1" ? 12 : 24);
+      var score = 0;
+      for (var i = 0; i < allMidis.length; i++) {
+        var m = allMidis[i];
+        if (isMidiPlayableOnKbdAtOctave(m, oct, narrow)) {
+          score += (webMidi.layout === "wide61" || (m >= base && m <= visHi)) ? 10 : 7;
+        }
+      }
+      var dist = Math.abs((base + 10) - avgM) + (oct === 4 ? 0 : 0.35);
+      if (score > bestScore || (score === bestScore && dist < bestDist)) {
+        bestScore = score;
+        bestDist = dist;
+        bestOct = oct;
+      }
+    }
+    if (bestOct !== webMidi.baseOctave) {
+      webMidi.baseOctave = bestOct;
+      renderWebPianoKeys();
+    }
   }
 
   function autoCenterOctaveForTargets(midis) {
     if (!midis || !midis.length) { return; }
     var narrow = typeof window !== "undefined" && window.innerWidth <= 760;
-    if (!narrow && (!webMidi.kbdEnabled || hasLiveHardwareMidi())) { return; }
-    var spanSemis = narrow ? (webMidi.layout === "oct1" ? 12 : 24) : 17;
-    var curLo = webMidi.baseOctave * 12 + 12;
-    var curHi = curLo + spanSemis;
-    var allFit = midis.every(function (m) { return m >= curLo && m <= curHi; });
+    if (!narrow && !webMidi.kbdEnabled) { return; }
+    var allFit = midis.every(function (m) { return isMidiPlayableOnKbdAtOctave(m, webMidi.baseOctave, narrow); });
     if (allFit) { return; }
 
     var bestOct = webMidi.baseOctave;
@@ -5305,12 +5352,11 @@
     var avgM = midis.reduce(function (s, v) { return s + v; }, 0) / midis.length;
     for (var oct = 1; oct <= 6; oct++) {
       var lo = oct * 12 + 12;
-      var hi = lo + spanSemis;
       var hits = 0;
       for (var i = 0; i < midis.length; i++) {
-        if (midis[i] >= lo && midis[i] <= hi) { hits += 1; }
+        if (isMidiPlayableOnKbdAtOctave(midis[i], oct, narrow)) { hits += 1; }
       }
-      var centerDist = Math.abs((lo + spanSemis * 0.5) - avgM) + Math.abs(oct - webMidi.baseOctave) * 0.5;
+      var centerDist = Math.abs((lo + 10) - avgM) + Math.abs(oct - webMidi.baseOctave) * 0.5;
       if (hits > bestHits || (hits === bestHits && centerDist < bestDist)) {
         bestHits = hits;
         bestDist = centerDist;
@@ -5442,6 +5488,7 @@
     learnState.steps = steps;
     learnState.allBackingEvents = allBacking;
     learnState.flowTargetNoteRefs = flowTargetRefs;
+    autoPickSongHomeOctave(steps);
     syncLearnLoopUI();
   }
 
@@ -8361,6 +8408,31 @@
     /* Computer Keyboard Piano, Chord Hotkeys, Octave Z/X, Note Names N, Metronome M & Undo/Redo */
     var held = new Map();
     var heldPadKeys = new Set();
+    var lastCapsDownMs = 0;
+    var capsReleaseTimer = 0;
+
+    function triggerCapsLockPianoNote() {
+      if (!webMidi.kbdEnabled) { return; }
+      clearTimeout(capsReleaseTimer);
+      if (held.has("capslock")) {
+        var prev = held.get("capslock");
+        held.delete("capslock");
+        webNoteOff(prev.midi, false, prev.tid, "kbd_capslock");
+      }
+      var playedMidi = webMidi.baseOctave * 12 + 12 + KBD_MAP.capslock;
+      var playedTid = webMidi.armedTrack || "lead";
+      held.set("capslock", { midi: playedMidi, tid: playedTid });
+      unlockAudioCtx();
+      webNoteOn(playedMidi, 100, playedTid, "kbd_capslock");
+      capsReleaseTimer = setTimeout(function () {
+        if (held.has("capslock")) {
+          var cur = held.get("capslock");
+          held.delete("capslock");
+          webNoteOff(cur.midi, false, cur.tid, "kbd_capslock");
+        }
+      }, 240);
+    }
+
     window.addEventListener("keydown", function (ev) {
       var tag = (ev.target && ev.target.tagName) || "";
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") { return; }
@@ -8408,6 +8480,14 @@
       }
 
       var k = String(ev.key || "").toLowerCase();
+      if (ev.code === "CapsLock" || k === "capslock") {
+        if (!ev.repeat && webMidi.kbdEnabled) {
+          lastCapsDownMs = Date.now();
+          triggerCapsLockPianoNote();
+        }
+        return;
+      }
+
       if (k === "n" && !ev.repeat) {
         toggleNoteNamesOnKeys();
         drawWebPianoRoll();
@@ -8427,6 +8507,7 @@
       }
 
       if (!webMidi.kbdEnabled) { return; }
+      if (k === "enter" && (tag === "A" || tag === "SUMMARY")) { return; }
 
       var padIdx = CHORD_PAD_HOTKEYS.indexOf(k);
       if (padIdx >= 0 && !heldPadKeys.has(k)) {
@@ -8439,17 +8520,34 @@
         return;
       }
 
-      if (KBD_MAP[k] !== undefined && !held.has(k)) {
-        var playedMidi = webMidi.baseOctave * 12 + 12 + KBD_MAP[k];
-        var playedTid = webMidi.armedTrack || "lead";
-        held.set(k, { midi: playedMidi, tid: playedTid });
-        unlockAudioCtx();
-        webNoteOn(playedMidi, 100, playedTid, "kbd_" + k);
+      if (KBD_MAP[k] !== undefined) {
+        if (k === "enter" || k === "'" || k === "[" || k === "]" || k === "\\") {
+          ev.preventDefault();
+        }
+        if (!held.has(k)) {
+          var playedMidi = webMidi.baseOctave * 12 + 12 + KBD_MAP[k];
+          var playedTid = webMidi.armedTrack || "lead";
+          held.set(k, { midi: playedMidi, tid: playedTid });
+          unlockAudioCtx();
+          webNoteOn(playedMidi, 100, playedTid, "kbd_" + k);
+        }
       }
-    });
+    }, true);
 
     window.addEventListener("keyup", function (ev) {
       var k = String(ev.key || "").toLowerCase();
+      if (ev.code === "CapsLock" || k === "capslock") {
+        /* On macOS, turning CapsLock OFF fires keyup without a preceding keydown */
+        if (webMidi.kbdEnabled && Date.now() - lastCapsDownMs > 260) {
+          triggerCapsLockPianoNote();
+        } else if (held.has("capslock")) {
+          clearTimeout(capsReleaseTimer);
+          var cEntry = held.get("capslock");
+          held.delete("capslock");
+          webNoteOff(cEntry.midi, false, cEntry.tid, "kbd_capslock");
+        }
+        return;
+      }
       var padIdx = CHORD_PAD_HOTKEYS.indexOf(k);
       if (padIdx >= 0 && heldPadKeys.has(k)) {
         heldPadKeys.delete(k);
@@ -8461,7 +8559,7 @@
         held.delete(k);
         webNoteOff(entry.midi, false, entry.tid, "kbd_" + k);
       }
-    });
+    }, true);
 
     window.addEventListener("blur", function () {
       held.forEach(function (entry, k) { webNoteOff(entry.midi, false, entry.tid, "kbd_" + k); });

@@ -1347,8 +1347,9 @@ input[type="range"].ms-synth-slider {
 }
 
 .piano-deck.casio-61 .pop-key .kbd-hint {
-  font-size: 0.54rem;
-  padding: 1px 3px;
+  font-size: 0.48rem;
+  letter-spacing: -0.02em;
+  padding: 1px 2px;
   font-weight: 800;
   background: rgba(15, 23, 42, 0.85);
   color: #fde68a;
