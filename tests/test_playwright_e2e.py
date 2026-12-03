@@ -821,3 +821,89 @@ def test_retro_2000s_ringtone_client_side_zero_upload_e2e(live_server_url: str, 
 
     assert page_errors == []
     assert console_errors == []
+
+
+def test_real_recording_crop_preserves_hook_and_transcribes_melody(live_server_url: str, tmp_path: Path) -> None:
+    import array
+    import cmath
+    import math
+    import shutil
+    import subprocess
+    import wave
+
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        pytest.skip("ffmpeg is required to encode the MP3 input")
+    rate = 22050
+    pitches = [72, 76, 79, 74, 77, 71, 72, 79]
+    score = array.array("h", [0] * (rate * 4))
+    for index, pitch in enumerate(pitches):
+        hz = 440 * 2 ** ((pitch - 69) / 12)
+        for sample in range(rate // 2):
+            t = sample / rate
+            phase = math.tau * t * hz
+            envelope = min(1, t / 0.01) * min(1, max(0, (0.46 - t) / 0.05))
+            lead = 0.24 * math.cos(phase) + 0.065 * math.cos(2 * phase) + 0.03 * math.cos(3 * phase)
+            bass = 0.10 * math.sin(math.tau * (130.81 if index < 4 else 98) * t)
+            kick = 0.055 * math.exp(-25 * t) * math.sin(math.tau * 60 * t)
+            score.append(round(32767 * (lead * envelope + bass + kick)))
+    score.extend([0] * (rate * 4))
+    wave_file = tmp_path / "source.wav"
+    with wave.open(str(wave_file), "wb") as wav:
+        wav.setparams((1, 2, rate, len(score), "NONE", "not compressed"))
+        wav.writeframes(score.tobytes())
+    mp3 = tmp_path / "known-hook.mp3"
+    subprocess.run([ffmpeg, "-loglevel", "error", "-i", str(wave_file), str(mp3)], check=True)
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        context = browser.new_context(accept_downloads=True)
+        page = context.new_page()
+        page.goto(live_server_url, wait_until="networkidle")
+        page.click("#ms-retro-ringtone-open-top")
+        requests = []
+        context.on("request", lambda req: requests.append((req.method, req.url, req.post_data_buffer)))
+        page.set_input_files("#rt-local-file-input", str(mp3))
+        phone = page.locator('[data-preset="razr_realtone"]')
+        expect(phone).to_be_visible(timeout=30000)
+        page.locator("#rt-dur-sec").fill("4")
+        page.locator("#rt-dur-sec").press("Enter")
+        page.locator("#rt-start-sec").fill("4")
+        page.locator("#rt-start-sec").press("Enter")
+        expect(page.locator("#rt-status")).to_contain_text("4.0s to 8.0s")
+        expect(page.locator("#rt-takes-grid article")).to_have_count(4, timeout=45000)
+        assert page.locator("#rt-takes-grid article").first.get_attribute("data-preset") == "razr_realtone"
+        rtttl = page.locator("#rt-rtttl-code").input_value().split(":")[-1]
+        note_names = [n for n in re.findall(r"[a-g]#?|p", rtttl) if n != "p"]
+        assert note_names == ["c", "e", "g", "d", "f", "b", "c", "g"], rtttl
+        with page.expect_download() as download:
+            phone.get_by_text("Lossless .WAV").click()
+        output = tmp_path / "phone.wav"
+        download.value.save_as(output)
+        with wave.open(str(output)) as wav:
+            assert wav.getnframes() == 4 * rate
+            assert wav.getnchannels() == 2
+            samples = array.array("h", wav.readframes(wav.getnframes()))[::2]
+        # Every note in the exported phone recording has the selected hook's pitch.
+        for index, pitch in enumerate(pitches):
+            chunk = samples[int(rate * (index / 2 + 0.15)):int(rate * (index / 2 + 0.30)):2]
+            def energy(midi: int) -> float:
+                hz = 440 * 2 ** ((midi - 69) / 12)
+                return abs(sum(x * cmath.exp(-2j * math.tau * hz * i / rate) for i, x in enumerate(chunk)))
+            assert max(set(pitches), key=energy) == pitch
+
+        page.locator("#rt-start-sec").fill("9")
+        page.locator("#rt-start-sec").press("Enter")
+        expect(page.locator("#rt-status")).to_contain_text("No clear melody", timeout=45000)
+        expect(page.locator("#rt-takes-grid article")).to_have_count(1)
+        expect(page.locator("#rt-rtttl-code")).to_be_hidden()
+        with page.expect_download() as download:
+            phone.get_by_text("iPhone .M4R").click()
+        path = tmp_path / "silent.m4r"
+        download.value.save_as(path)
+        assert path.read_bytes()[4:12] == b"ftypM4A "
+        http_requests = [(method, url, body) for method, url, body in requests if url.startswith("http")]
+        assert all(method == "GET" and url.startswith(live_server_url + "/static/") and
+                   "known-hook" not in url and body is None for method, url, body in http_requests), http_requests
+        context.close()
+        browser.close()
