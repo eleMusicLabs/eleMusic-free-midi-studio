@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import re
 from pathlib import Path
 import socket
 import threading
@@ -457,3 +458,68 @@ def test_score_photo_import_recovers_editable_notes(live_server_url, browser_nam
         expect(banner).to_contain_text("up to 64 megapixels")
         assert page.locator("#web-midi-notes").text_content() == "Notes: 6"
         assert not any(url.endswith("/api/import") for url in imports)
+
+
+@pytest.mark.parametrize("first_action", ["blank", "write", "import", "untouched"])
+def test_late_welcome_score_respects_first_action(live_server_url, first_action):
+    # Hold the decoded response until the musician has had time to use the canvas.
+    with sync_playwright() as pw, pw.chromium.launch() as browser:
+        page = browser.new_page()
+        page.add_init_script(r"""(() => {
+          const originalFetch = window.fetch.bind(window);
+          window.fetch = async (...args) => {
+            const response = await originalFetch(...args);
+            if (/\/ode-to-joy(?:\.json)?$/.test(new URL(response.url).pathname)) {
+              const json = response.json.bind(response);
+              response.json = async () => {
+                const data = await json();
+                await new Promise(resolve => {
+                  window.releaseWelcome = resolve;
+                  document.documentElement.dataset.welcome = 'waiting';
+                });
+                setTimeout(() => { document.documentElement.dataset.welcome = 'settled'; }, 0);
+                return data;
+              };
+            }
+            return response;
+          };
+        })()""")
+        page.goto(live_server_url)
+        expect(page.locator("html")).to_have_attribute("data-welcome", "waiting")
+        notes = page.locator("#web-midi-notes")
+        if first_action == "blank":
+            page.click("#ms-new-blank-btn")
+        elif first_action == "write":
+            page.click("#ms-freeplay-btn")
+            page.keyboard.press("a")
+            expect(notes).to_have_text("Notes: 1")
+        elif first_action == "import":
+            # One C4 quarter note, written as standard format 0 MIDI.
+            midi = bytes.fromhex("4d546864000000060000000101e0"
+                                 "4d54726b0000000d00903c608360803c0000ff2f00")
+            page.evaluate("""() => {
+              const read = Blob.prototype.arrayBuffer;
+              Blob.prototype.arrayBuffer = async function () {
+                await new Promise(resolve => {
+                  window.releaseImport = resolve;
+                  document.documentElement.dataset.importRead = 'waiting';
+                });
+                Blob.prototype.arrayBuffer = read;
+                return read.call(this);
+              };
+            }""")
+            page.set_input_files("#ms-import-file", {
+                "name": "first-note.mid", "mimeType": "audio/midi", "buffer": midi,
+            })
+            expect(page.locator("html")).to_have_attribute("data-import-read", "waiting")
+        page.evaluate("window.releaseWelcome()")
+        expect(page.locator("html")).to_have_attribute("data-welcome", "settled")
+        if first_action == "untouched":
+            expect(page.locator("#ms-title")).to_have_value(re.compile(r"^Ode to Joy"))
+            assert int(notes.inner_text().split(": ")[1]) > 60
+        elif first_action == "import":
+            expect(notes).to_have_text("Notes: 0")
+            page.evaluate("window.releaseImport()")
+            expect(notes).to_have_text("Notes: 1")
+        else:
+            expect(notes).to_have_text("Notes: 0" if first_action == "blank" else "Notes: 1")

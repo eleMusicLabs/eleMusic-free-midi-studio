@@ -750,6 +750,7 @@
 
   /* ---- Undo / Redo & IndexedDB Local Draft Storage ---- */
 
+  var startupScoreSuperseded = false;
   var midiDraft = { db: null, ready: false, dirty: false, writing: false, timer: 0, suppressMark: false };
 
   function showDraftStatus(msg) {
@@ -758,8 +759,10 @@
   }
 
   function markMidiDraftChanged() {
-    if (midiDraft.suppressMark || !midiDraft.ready) { return; }
+    if (midiDraft.suppressMark) { return; }
+    startupScoreSuperseded = true;
     midiDraft.dirty = true;
+    if (!midiDraft.ready) { return; }
     showDraftStatus("Saving local draft...");
     clearTimeout(midiDraft.timer);
     midiDraft.timer = setTimeout(saveMidiDraftNow, 300);
@@ -1933,6 +1936,7 @@
   }
 
   function rawWebNoteOn(midi, velocity, targetTid, batchOpts) {
+    startupScoreSuperseded = true;
     var tid = targetTid || webMidi.armedTrack || "lead";
     var vKey = tid + ":" + midi;
     var ctx = webAudioCtx || getAudioCtx();
@@ -6067,6 +6071,7 @@
 
   async function importScoreOrMidiFile(file) {
     if (!file) { return; }
+    startupScoreSuperseded = true;
     if (webMidi.importAbort) { webMidi.importAbort.abort(); }
     var controller = new AbortController();
     webMidi.importAbort = controller;
@@ -6329,6 +6334,11 @@
 
   function loadTemplateById(tplId, opts) {
     var options = opts || {};
+    if (options.startup) {
+      if (startupScoreSuperseded) { return; }
+    } else {
+      startupScoreSuperseded = true;
+    }
     var primaryUrl = resolveApiBase()
       ? ("static/templates/" + encodeURIComponent(tplId) + ".json")
       : apiUrl("/api/templates/" + encodeURIComponent(tplId));
@@ -6341,6 +6351,7 @@
       })
       .then(function (r) { return r.json(); })
       .then(function (data) {
+        if (options.startup && startupScoreSuperseded) { return; }
         if (!data || !data.ok || !data.session) { throw new Error("Template not found."); }
         applyImportedWebSession(data.session, options);
         if (!options.silent) {
@@ -7348,20 +7359,25 @@
     var mainEl = dom.byId("main-content");
     var sharedSlug = (mainEl && mainEl.getAttribute("data-shared-slug")) || "";
     openLocalDraftDb().then(function (savedSnap) {
+      if (startupScoreSuperseded) {
+        if (midiDraft.dirty) { markMidiDraftChanged(); }
+        return;
+      }
       if (sharedSlug) {
         fetch(apiUrl("/api/share/" + encodeURIComponent(sharedSlug)))
           .then(function (r) { return r.json(); })
           .then(function (data) {
+            if (startupScoreSuperseded) { return; }
             if (data && data.ok && data.session) {
               applyImportedWebSession(data.session, { skipUndo: true, suppressDraft: true });
               setWebMsViewKind("split");
               showStatusBanner("Opened shared arrangement: " + data.session.title, { autoHideMs: 6000 });
             } else {
-              loadTemplateById("ode-to-joy", { skipUndo: true, suppressDraft: true, silent: true });
+              loadTemplateById("ode-to-joy", { startup: true, skipUndo: true, suppressDraft: true, silent: true });
             }
           })
           .catch(function () {
-            loadTemplateById("ode-to-joy", { skipUndo: true, suppressDraft: true, silent: true });
+            loadTemplateById("ode-to-joy", { startup: true, skipUndo: true, suppressDraft: true, silent: true });
           });
         return;
       }
@@ -7385,7 +7401,7 @@
         restoreSnapshot(savedSnap, true);
         showDraftStatus("Restored local draft");
       } else {
-        loadTemplateById("ode-to-joy", { skipUndo: true, suppressDraft: true, silent: true });
+        loadTemplateById("ode-to-joy", { startup: true, skipUndo: true, suppressDraft: true, silent: true });
       }
     });
   }
