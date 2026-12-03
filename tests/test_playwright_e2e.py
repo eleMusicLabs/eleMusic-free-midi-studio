@@ -553,6 +553,72 @@ def test_casio_key_lights_songbook_and_learn_mode(live_server_url: str) -> None:
     assert console_errors == [], f"Browser console errors: {console_errors}"
 
 
+# type, key, Caps Lock modifier, event timestamp, number of physical piano presses.
+# Safari on iOS can report a duplicate from a different clock. Android Chrome
+# can repeat a physical keydown with repeat=false and flip the flag on keyup.
+_CAPS_TRACES = {
+    "iPhone": [
+        ("keydown", "A", True, 12787, 0), ("keyup", "A", True, 12787, 0),
+        ("keyup", "CapsLock", False, 13327, 1), ("keyup", "CapsLock", False, 277292293436221060, 1),
+        ("keydown", "CapsLock", True, 13876, 2),
+        ("keyup", "CapsLock", False, 14415.000000000002, 3),
+        ("keyup", "CapsLock", False, 277293372604762050, 3),
+        ("keydown", "CapsLock", True, 14986, 4), ("keydown", "CapsLock", True, 277293938588971070, 4),
+        ("keydown", "A", True, 15555, 4), ("keyup", "A", True, 15555, 4),
+    ],
+    "Linux armv8l": [
+        ("keydown", "CapsLock", True, 40741.6, 1), ("keydown", "CapsLock", True, 41199.1, 1),
+        ("keydown", "CapsLock", True, 41224.1, 1), ("keydown", "CapsLock", True, 41255.9, 1),
+        ("keyup", "CapsLock", False, 41375.5, 1),
+        ("keydown", "CapsLock", False, 41943.6, 2), ("keydown", "CapsLock", False, 42338.2, 2),
+        ("keyup", "CapsLock", True, 42357.5, 2),
+        ("keydown", "CapsLock", True, 42762.6, 3), ("keydown", "CapsLock", True, 43164.8, 3),
+        ("keyup", "CapsLock", False, 43179.7, 3),
+        ("keydown", "CapsLock", False, 43638.8, 4), ("keydown", "CapsLock", False, 44039.7, 4),
+        ("keyup", "CapsLock", True, 44064.4, 4),
+    ],
+}
+
+
+@pytest.mark.parametrize("platform", _CAPS_TRACES)
+@pytest.mark.parametrize("browser_name", ["chromium", "webkit"])
+def test_caps_lock_advances_once_per_physical_press(live_server_url, browser_name, platform):
+    track = bytes.fromhex("00903c608360803c00") * 10 + bytes.fromhex("00ff2f00")
+    midi = bytes.fromhex("4d546864000000060000000101e04d54726b") + len(track).to_bytes(4, "big") + track
+    with sync_playwright() as pw, getattr(pw, browser_name).launch() as browser:
+        page = browser.new_page()
+        page.add_init_script(f"Object.defineProperty(navigator, 'platform', {{value: {json.dumps(platform)}}})")
+        page.goto(live_server_url, wait_until="networkidle")
+        page.locator("#ms-import-file").set_input_files({"name": "ten-cs.mid", "mimeType": "audio/midi", "buffer": midi})
+        page.click("#ms-banner-learn-btn")
+        page.locator("#web-midi-oct-ribbon").get_by_role("button", name="C4", exact=True).click()
+        progress = page.locator("#ms-learn-progress")
+        expect(progress).to_contain_text("Step 1 / 10")
+
+        def check(event_type, key, state, stamp, count):
+            page.evaluate("""([type, key, state, stamp]) => {
+                const event = new KeyboardEvent(type, {key, code: key === 'A' ? 'KeyA' : key, bubbles: true});
+                Object.defineProperties(event, {
+                    timeStamp: {value: stamp},
+                    getModifierState: {value: flag => flag === 'CapsLock' && state}
+                });
+                document.body.dispatchEvent(event);
+            }""", [event_type, key, state, stamp])
+            expect(progress).to_contain_text(f"Step {count + 1} / 10")
+
+        for event in _CAPS_TRACES[platform]:
+            check(*event)
+        # Losing focus clears stale duplicate history. A pending paired release remains a release.
+        page.evaluate("window.dispatchEvent(new Event('blur'))")
+        check("keyup", "CapsLock", True, 45000, 4)
+        check("keydown", "CapsLock", False, 45100, 5)
+        if platform == "Linux armv8l":
+            page.wait_for_timeout(350)
+            expect(page.locator('#web-midi-keys [data-midi="60"]')).to_have_class(re.compile(r"\bactive\b"))
+        check("keyup", "CapsLock", False, 45200, 5)
+        expect(page.locator('#web-midi-keys [data-midi="60"]')).not_to_have_class(re.compile(r"\bactive\b"))
+
+
 @pytest.mark.parametrize("browser_name", ["chromium", "webkit"])
 def test_two_octave_keyboard_plays_every_pitch(live_server_url, browser_name):
     full = ["CapsLock", "q", "a", "w", "s", "d", "r", "f", "t", "g", "y", "h", "j",

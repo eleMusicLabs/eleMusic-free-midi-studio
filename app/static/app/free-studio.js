@@ -8507,13 +8507,16 @@
     /* Computer Keyboard Piano, Chord Hotkeys, Octave Z/X, Note Names N, Metronome M & Undo/Redo */
     var held = new Map();
     var heldPadKeys = new Set();
-    // macOS can report the next physical press as only a keyup as Caps Lock switches off.
-    var capsWasDown = false;
-    var capsStateOnDown = false;
+    var appleCapsLock = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+    var lastCapsType = "";
+    var lastCapsState = false;
+    var releasedCapsDownState = null;
     var capsReleaseTimer = 0;
 
     releaseHeldKeyboardNotesFn = function () {
       clearTimeout(capsReleaseTimer);
+      if (lastCapsType === "keydown") { releasedCapsDownState = lastCapsState; }
+      lastCapsType = "";
       held.forEach(function (entry, hk) {
         webNoteOff(entry.midi, false, entry.tid, "kbd_" + hk);
       });
@@ -8533,6 +8536,7 @@
       held.set("capslock", { midi: playedMidi, tid: playedTid });
       unlockAudioCtx();
       webNoteOn(playedMidi, 100, playedTid, "kbd_capslock");
+      if (!appleCapsLock) { return; } // Paired hardware events hold the note until keyup.
       capsReleaseTimer = setTimeout(function () {
         if (held.has("capslock")) {
           var cur = held.get("capslock");
@@ -8547,7 +8551,27 @@
       return Boolean(el && (el.isContentEditable || (el.closest && el.closest("input, textarea, select, dialog[open]"))));
     }
 
+    function handleCapsLock(ev) {
+      var state = ev.getModifierState("CapsLock");
+      if (ev.repeat || (lastCapsType === ev.type && (!appleCapsLock || lastCapsState === state))) { return; }
+      // Apple can send only keyup for an off-toggle. Android can flip the flag on an ordinary release.
+      var press = ev.type === "keydown" || (appleCapsLock && (lastCapsType !== "keydown" || lastCapsState !== state));
+      if (ev.type === "keyup" && releasedCapsDownState === state) { press = false; }
+      releasedCapsDownState = null;
+      lastCapsType = ev.type;
+      lastCapsState = state;
+      if (press && webMidi.kbdEnabled && !keyboardReservedForControl(ev) && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+        triggerCapsLockPianoNote();
+      } else if (ev.type === "keyup" && held.has("capslock")) {
+        clearTimeout(capsReleaseTimer);
+        var entry = held.get("capslock");
+        held.delete("capslock");
+        webNoteOff(entry.midi, false, entry.tid, "kbd_capslock");
+      }
+    }
+
     window.addEventListener("keydown", function (ev) {
+      if (ev.code === "CapsLock" || ev.key === "CapsLock") { handleCapsLock(ev); return; }
       var tag = (ev.target && ev.target.tagName) || "";
       if (keyboardReservedForControl(ev)) { return; }
 
@@ -8594,15 +8618,6 @@
       }
 
       var k = String(ev.key || "").toLowerCase();
-      if (ev.code === "CapsLock" || k === "capslock") {
-        if (!ev.repeat && webMidi.kbdEnabled) {
-          capsWasDown = true;
-          capsStateOnDown = ev.getModifierState("CapsLock");
-          triggerCapsLockPianoNote();
-        }
-        return;
-      }
-
       if (k === "n" && !ev.repeat) {
         toggleNoteNamesOnKeys();
         drawWebPianoRoll();
@@ -8652,20 +8667,7 @@
 
     window.addEventListener("keyup", function (ev) {
       var k = String(ev.key || "").toLowerCase();
-      if (ev.code === "CapsLock" || k === "capslock") {
-        /* On macOS, turning CapsLock OFF fires keyup without a preceding keydown */
-        if (webMidi.kbdEnabled && !keyboardReservedForControl(ev) && !ev.metaKey && !ev.ctrlKey && !ev.altKey &&
-            (!capsWasDown || capsStateOnDown !== ev.getModifierState("CapsLock"))) {
-          triggerCapsLockPianoNote();
-        } else if (held.has("capslock")) {
-          clearTimeout(capsReleaseTimer);
-          var cEntry = held.get("capslock");
-          held.delete("capslock");
-          webNoteOff(cEntry.midi, false, cEntry.tid, "kbd_capslock");
-        }
-        capsWasDown = false;
-        return;
-      }
+      if (ev.code === "CapsLock" || k === "capslock") { handleCapsLock(ev); return; }
       var padIdx = CHORD_PAD_HOTKEYS.indexOf(k);
       if (padIdx >= 0 && heldPadKeys.has(k)) {
         heldPadKeys.delete(k);
