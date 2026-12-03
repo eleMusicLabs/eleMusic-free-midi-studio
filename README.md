@@ -17,7 +17,7 @@
 |---|---|---|
 | **Export (MIDI & Audio)** | `.midi`, `.mid`, `.wav` | Multi-track **Format-1 480 PPQ** (full arrangement or harmony/backing only), **Format-0** single-track, Channel 10 GM drums, tempo/meter/key meta events, and stereo **16-bit 44.1 kHz PCM WAV** |
 | **Export (Sheet Music)** | `.pdf`, `.musicxml`, `.mxl`, `.svg`, `.png`, `.abc` | Multi-page **Vector PDF** (`612x792 pt` US Letter), uncompressed **MusicXML 4.0**, compressed **`.mxl`** ZIP container, **Vector SVG**, **Concert PNG**, and **ABC Notation** across all 30 major/minor keys |
-| **Import** | `.pdf`, `.musicxml`, `.mxl`, `.xml`, `.mid`, `.midi`, `.abc`, `.wav`, `.json` | Client-side vector & scanned **PDF Optical Music Recognition (OMR)** via Apache-2.0 PDF.js, MusicXML, Standard MIDI Files, ABC lead sheets, monophonic PCM WAV pitch tracking, and Studio JSON |
+| **Import** | `.svg`, `.jpg`, `.jpeg`, `.png`, `.webp`, device-supported `.heic` / `.heif`, `.pdf`, `.musicxml`, `.mxl`, `.xml`, `.mid`, `.midi`, `.abc`, `.wav`, `.json` | Client-side vector & scanned **PDF Optical Music Recognition (OMR)** via Apache-2.0 PDF.js, MusicXML, Standard MIDI Files, ABC lead sheets, monophonic PCM WAV pitch tracking, and Studio JSON |
 
 ---
 
@@ -27,6 +27,7 @@
   - Multi-track **Format-1 480 PPQ `.midi` & `.mid`** (full arrangement, harmony/backing-only, and single-track Format-0) with tempo, meter, key signature, GM program numbers, and Channel 10 percussion preserved for Logic Pro, Ableton Live, FL Studio, Pro Tools, Reaper, Cubase, and GarageBand.
   - **Sheet Music Exports:** Multi-Page **Vector PDF** (`.pdf`), uncompressed **MusicXML 4.0** (`.musicxml`), compressed **MusicXML** (`.mxl` for MuseScore, Dorico, Sibelius, Finale), **Vector SVG** (`.svg`), **Concert PNG** (`.png`), **ABC Notation** (`.abc`), and **Stereo 16-Bit WAV** (`.wav`).
 - **Import Sheet Music & MIDI:**
+  - Self-contained SVG scores and single-page photos of printed scores are transcribed into editable tracks on-device. JPEG, PNG and WebP work across browsers. HEIC/HEIF requires a device decoder.
   - Engraved vector & scanned PDF sheet music (decoded locally in the browser via Apache-2.0 PDF.js + deterministic vector/pixel optical music recognition).
   - Uncompressed & compressed MusicXML (`.musicxml`, `.mxl`, `.xml`), Standard MIDI Files (`.mid`, `.midi`), ABC notation (`.abc`), PCM `.wav` melodies, and Studio JSON projects.
 - **Keyboard Button, Note Names Toggle & Hardware Web MIDI Control:**

@@ -33,6 +33,7 @@ def test_health_and_root_assets() -> None:
         ("/logo-512.png", "image/png"),
         ("/og-image.png", "image/png"),
         ("/static/app/local-pdf.mjs", "javascript"),
+        ("/static/app/local-photo.mjs", "javascript"),
     ]:
         res = client.get(route)
         assert res.status_code == 200, f"Failed GET {route}"
@@ -42,6 +43,19 @@ def test_health_and_root_assets() -> None:
         assert head_res.status_code == 200, f"Failed HEAD {route}"
     assert client.head("/").status_code == 200
     assert client.head("/healthz").status_code == 200
+
+
+def test_score_photo_import_uses_device_reader() -> None:
+    assert {".svg", ".jpeg", ".png", ".webp", ".heic"}.issubset(client.get("/api/info").json()["import_formats"])
+    result = client.post("/api/import", content=(ROOT_DIR / "tests/fixtures/printed-duet.png").read_bytes())
+    assert result.status_code == 400
+    assert result.json()["error"] == "use_browser_photo_reader"
+    svg = (ROOT_DIR / "tests/fixtures/printed-duet.svg").read_bytes()
+    for headers in ({"content-type": "image/svg+xml; charset=utf-8"}, {"x-file-name": "duet.SVG"}):
+        result = client.post("/api/import", content=svg, headers=headers)
+        assert result.status_code == 400
+        assert result.json()["error"] == "use_browser_photo_reader"
+
 
 
 def test_pages_seo_aeo_and_paid_service_links() -> None:

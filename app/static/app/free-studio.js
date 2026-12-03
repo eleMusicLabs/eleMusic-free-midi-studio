@@ -3943,14 +3943,15 @@
 
   /* ---- Harmony Detection, Piano Roll & VexFlow Sheet Music Controller ---- */
 
-  function detectWebMidiKeyCode() {
+  function detectWebMidiKeyCode(importedTracks, fifths) {
     var majorP = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
     var minorP = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
     var weights = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     var total = 0;
-    allTrackIds().forEach(function (tid) {
+    var tids = importedTracks ? Object.keys(importedTracks) : allTrackIds();
+    tids.forEach(function (tid) {
       if (tid === "perc") { return; }
-      var tr = webMidi.tracks[tid];
+      var tr = importedTracks ? { role: tid, notes: importedTracks[tid] } : webMidi.tracks[tid];
       if (!tr || tr.mute || !(tr.notes || []).length) { return; }
       var mult = tr.role === "bass" ? 1.35 : tr.role === "chords" ? 1.2 : 1.0;
       tr.notes.forEach(function (n) {
@@ -3963,14 +3964,15 @@
     var majNames = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
     var minNames = ["Cm", "C#m", "Dm", "Ebm", "Em", "Fm", "F#m", "Gm", "G#m", "Am", "Bbm", "Bm"];
     var bestKey = "C", bestScore = -1e9;
+    var writtenRoot = Number.isInteger(fifths) ? ((fifths * 7) % 12 + 12) % 12 : null;
     for (var root = 0; root < 12; root++) {
       var majS = 0, minS = 0;
       for (var i = 0; i < 12; i++) {
         majS += weights[(root + i) % 12] * majorP[i];
         minS += weights[(root + i) % 12] * minorP[i];
       }
-      if (majS > bestScore) { bestScore = majS; bestKey = majNames[root]; }
-      if (minS > bestScore) { bestScore = minS; bestKey = minNames[root]; }
+      if ((writtenRoot === null || root === writtenRoot) && majS > bestScore) { bestScore = majS; bestKey = majNames[root]; }
+      if ((writtenRoot === null || root === (writtenRoot + 9) % 12) && minS > bestScore) { bestScore = minS; bestKey = minNames[root]; }
     }
     return bestKey;
   }
@@ -6061,68 +6063,97 @@
 
   async function importScoreOrMidiFile(file) {
     if (!file) { return; }
+    if (webMidi.importAbort) { webMidi.importAbort.abort(); }
+    var controller = new AbortController();
+    webMidi.importAbort = controller;
+    try {
+      await readScoreOrMidiFile(file, controller.signal);
+    } catch (err) {
+      if (webMidi.importAbort === controller) {
+        if (controller.signal.aborted) {
+          showStatusBanner("Import canceled.", { autoHideMs: 3500 });
+        } else {
+          showStatusBanner((err && err.message) || "Could not import this file.", { warn: true });
+        }
+      }
+    } finally {
+      if (webMidi.importAbort === controller) { webMidi.importAbort = null; }
+    }
+  }
+
+  async function readScoreOrMidiFile(file, signal) {
     stopWebMidiPlaybackOnly();
-    var name = String(file.name || "imported.mid");
+    var name = String(file.name || "Imported score");
     var ext = (name.match(/\.([^.\/]+)$/) || ["", ""])[1].toLowerCase();
     var stem = name.replace(/\.[^.]+$/, "") || "Imported Score";
 
-    var headBytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+    var headBytes = new Uint8Array(await file.slice(0, 16384).arrayBuffer());
     var magic = String.fromCharCode.apply(null, Array.from(headBytes));
     var isPdf = ext === "pdf" || magic.trimStart().indexOf("%PDF-") === 0;
-
-    if (isPdf) {
-      if (webMidi.importAbort) { webMidi.importAbort.abort(); }
-      var abortCtrl = new AbortController();
-      webMidi.importAbort = abortCtrl;
-      showStatusBanner("Reading PDF sheet music in browser (0%)...", { showCancelImport: true });
-      try {
-        var mod = await import("/static/app/local-pdf.mjs");
-        var parsedPdf = await mod.readPdf(file, {
-          signal: abortCtrl.signal,
-          maxNotes: 12000,
-          onProgress: function (ratio) {
-            showStatusBanner("Reading PDF sheet music in browser (" + Math.round(ratio * 100) + "%)...", { showCancelImport: true });
-          }
-        });
-        parsedPdf.title = stem;
-        if (parsedPdf.pdfReview && parsedPdf.pdfReview.signatures && parsedPdf.pdfReview.signatures.length) {
-          var sig0 = parsedPdf.pdfReview.signatures[0];
-          var fifths = sig0.fifths;
-          var majList = ["Cb", "Gb", "Db", "Ab", "Eb", "Bb", "F", "C", "G", "D", "A", "E", "B", "F#", "C#"];
-          var minList = ["Abm", "Ebm", "Bbm", "Fm", "Cm", "Gm", "Dm", "Am", "Em", "Bm", "F#m", "C#m", "G#m", "D#m", "A#m"];
-          if (Number.isInteger(fifths) && fifths >= -7 && fifths <= 7) {
-            parsedPdf.key = (sig0.mode === "minor" ? minList[fifths + 7] : majList[fifths + 7]) || "auto";
+    var photo = await import("/static/app/local-photo.mjs");
+    signal.throwIfAborted();
+    var isPhoto = photo.isScorePhoto(file, headBytes);
+    if (isPdf || isPhoto) {
+      var kind = photo.isScoreSvg(file, headBytes) ? "SVG score" : isPhoto ? "score photo" : "PDF sheet music";
+      var read = isPhoto ? photo.readPhoto : (await import("/static/app/local-pdf.mjs")).readPdf;
+      showStatusBanner("Reading " + kind + " in browser (0%)...", { showCancelImport: true });
+      var parsed = await read(file, {
+        signal: signal,
+        maxNotes: 12000,
+        onProgress: function (ratio) {
+          if (!signal.aborted) {
+            showStatusBanner("Reading " + kind + " in browser (" + Math.round(ratio * 100) + "%)...", { showCancelImport: true });
           }
         }
-        applyImportedWebSession(parsedPdf);
-        if (webSheetCtrl && webSheetCtrl.state.viewKind === "roll") {
-          setWebMsViewKind("split");
+      });
+      signal.throwIfAborted();
+      parsed.title = stem;
+      if (parsed.pdfReview && parsed.pdfReview.signatures && parsed.pdfReview.signatures.length) {
+        var sig0 = parsed.pdfReview.signatures[0];
+        var fifths = sig0.fifths;
+        var majList = ["Cb", "Gb", "Db", "Ab", "Eb", "Bb", "F", "C", "G", "D", "A", "E", "B", "F#", "C#"];
+        var minList = ["Abm", "Ebm", "Bbm", "Fm", "Cm", "Gm", "Dm", "Am", "Em", "Bm", "F#m", "C#m", "G#m", "D#m", "A#m"];
+        if (Number.isInteger(fifths) && fifths >= -7 && fifths <= 7) {
+          parsed.key = isPhoto && !sig0.mode ? detectWebMidiKeyCode(parsed.tracks, fifths)
+            : (sig0.mode === "minor" ? minList[fifths + 7] : majList[fifths + 7]) || "auto";
         }
-        showStatusBanner("Imported PDF sheet music: " + name + " (" + totalNotesCount() + " notes across " + getMsBars() + " bars).", { autoHideMs: 7000 });
-      } catch (err) {
-        if (err && err.name === "AbortError") {
-          showStatusBanner("PDF import canceled.", { autoHideMs: 3500 });
-        } else {
-          showStatusBanner((err && err.message) || "Could not read sheet music from this PDF.", { warn: true });
-        }
-      } finally {
-        webMidi.importAbort = null;
       }
+      applyImportedWebSession(parsed);
+      if (webSheetCtrl && webSheetCtrl.state.viewKind === "roll") {
+        setWebMsViewKind("split");
+      }
+      var status = "Imported " + kind + ": " + name + " (" + totalNotesCount() + " notes across " + getMsBars() + " bars).";
+      var review = parsed.pdfReview && parsed.pdfReview.rhythmMeasures;
+      if (isPhoto && review && review.length) {
+        status += " Check the notes and timing in measures " + review.slice(0, 12).join(", ") + (review.length > 12 ? " and later measures." : ".");
+      }
+      showStatusBanner(status, { autoHideMs: 7000 });
       return;
     }
+    if (/^image\//i.test(file.type) || /^(?:gif|tiff?|bmp|avif)$/.test(ext)) {
+      throw Error("Choose an SVG, JPEG, PNG, WebP or HEIC file of the printed score.");
+    }
+
+    var knownFormat = /^(?:mid|midi|musicxml|mxl|xml|abc|wav|json|elemusic-midi|elemusic-score)$/.test(ext)
+      || magic.startsWith("MThd") || magic.startsWith("PK\x03\x04")
+      || (magic.startsWith("RIFF") && magic.slice(8, 12) === "WAVE") || /^<(?:\?xml|score)/.test(magic.trimStart());
+    if (!knownFormat) { throw Error("Choose a score photo, PDF, MIDI, MusicXML, ABC, WAV or Studio project."); }
 
     showStatusBanner("Importing " + name + "...", {});
     try {
       var rawBuf = await file.arrayBuffer();
+      signal.throwIfAborted();
       var resp = await fetch(apiUrl("/api/import"), {
         method: "POST",
         headers: {
           "Content-Type": "application/octet-stream",
           "X-File-Name": encodeURIComponent(name)
         },
+        signal: signal,
         body: rawBuf
       });
       var data = await resp.json();
+      signal.throwIfAborted();
       if (!resp.ok || !data.ok) {
         throw new Error((data && data.message) || "Could not import this file.");
       }
@@ -6135,8 +6166,10 @@
         { autoHideMs: 7000 }
       );
     } catch (err) {
+      signal.throwIfAborted();
       if ((ext === "musicxml" || ext === "xml") && window.EleSheetLive && window.EleSheetLive.parseMusicXmlToSession) {
         var xmlFallback = window.EleSheetLive.parseMusicXmlToSession(await file.text(), stem);
+        signal.throwIfAborted();
         if (xmlFallback) {
           applyImportedWebSession(xmlFallback);
           setWebMsViewKind("split");

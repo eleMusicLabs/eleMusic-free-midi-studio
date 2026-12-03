@@ -106,7 +106,7 @@ async def home_page(request: Request) -> Response:
     ctx["page_title"] = "eleMusic Free MIDI Studio: Free Browser MIDI Editor, Sheet Music & .MIDI Export"
     ctx["page_description"] = (
         "Free, zero-AI browser multi-track MIDI workstation and VexFlow grand staff sheet music editor. "
-        "Play with your keyboard or MIDI controller, import PDF/MusicXML/MIDI scores, and export .midi, .mid, Vector PDF, and MusicXML."
+        "Play with your keyboard or MIDI controller, import SVG scores, score photos, PDFs, MusicXML and MIDI, and export .midi, .mid, Vector PDF, and MusicXML."
     )
     return templates.TemplateResponse(request, "index.html", ctx)
 
@@ -231,7 +231,7 @@ async def api_info() -> JSONResponse:
         "name": SEO.SITE_NAME,
         "version": __version__,
         "ai": False,
-        "import_formats": [".pdf", ".musicxml", ".mxl", ".xml", ".mid", ".midi", ".abc", ".wav", ".json"],
+        "import_formats": [".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".svg", ".pdf", ".musicxml", ".mxl", ".xml", ".mid", ".midi", ".abc", ".wav", ".json"],
         "export_formats": [".midi", ".mid", ".pdf", ".musicxml", ".mxl", ".svg", ".png", ".abc", ".wav", ".json"],
         "meters": list(ME.SUPPORTED_METERS),
         "patches": list(ME.PATCH_GM_PROGRAM.keys()),
@@ -322,6 +322,16 @@ async def api_import_file(request: Request) -> JSONResponse:
             "ok": False,
             "error": "use_browser_pdf_reader",
             "message": "PDF sheet music (engraved and scanned) is transcribed directly in your browser. Use the Import Sheet / MIDI button.",
+        }, status_code=400)
+    if (ext in (".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".svg")
+            or request.headers.get("content-type", "").split(";")[0].strip().lower() == "image/svg+xml"
+            or raw.startswith((b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n"))
+            or (raw[:4] == b"RIFF" and raw[8:12] == b"WEBP")
+            or (raw[4:8] == b"ftyp" and raw[8:12] in (b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"msf1"))):
+        return JSONResponse({
+            "ok": False,
+            "error": "use_browser_photo_reader",
+            "message": "Use Import Sheet / MIDI in the browser to read an SVG or photo of printed music on your device.",
         }, status_code=400)
     is_supported = (
         raw[:4] in (b"MThd", b"PK\x03\x04")

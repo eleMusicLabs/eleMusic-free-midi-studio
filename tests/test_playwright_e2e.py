@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import contextlib
+import json
 from pathlib import Path
 import socket
 import threading
 import time
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 import pytest
 import uvicorn
 
@@ -368,3 +369,75 @@ def test_studio_desktop_and_mobile_e2e(live_server_url: str, tmp_path: Path) -> 
 
     assert page_errors == [], f"Uncaught page errors: {page_errors}"
     assert console_errors == [], f"Browser console errors: {console_errors}"
+
+
+@pytest.mark.parametrize("browser_name", ["chromium", "webkit"])
+def test_score_photo_import_recovers_editable_notes(live_server_url, browser_name):
+    """The original two-bar piano fixture includes a printed natural in D major."""
+
+    fixtures = Path(__file__).parent / "fixtures"
+    with sync_playwright() as pw, getattr(pw, browser_name).launch() as browser:
+        page = browser.new_page(accept_downloads=True)
+        imports = []
+        page.on("request", lambda req: imports.append(req.url) if req.method == "POST" else None)
+        page.goto(live_server_url)
+        picker = page.locator("#ms-import-file")
+        assert {"image/jpeg", "image/png", "image/webp", "image/svg+xml"}.issubset(picker.get_attribute("accept").split(","))
+        for fixture in ("printed-duet.png", "photographed-duet.jpg", "printed-duet.svg", "viewbox.svg", "studio.svg"):
+            if fixture == "viewbox.svg":
+                text = (fixtures / "printed-duet.svg").read_text().replace('width="595pt" height="298pt" ', '')
+                picker.set_input_files({"name": fixture, "mimeType": "image/svg+xml", "buffer": text.encode()})
+            elif fixture == "studio.svg":
+                page.select_option("#ms-export-sheet-fmt", "svg")
+                with page.expect_download() as exported:
+                    page.click("#ms-export-sheet-btn")
+                picker.set_input_files({"name": fixture, "mimeType": "image/svg+xml",
+                                        "buffer": exported.value.path().read_bytes()})
+            else:
+                picker.set_input_files(fixtures / fixture)
+            banner = page.locator("#ms-status-banner-text")
+            kind = "SVG score" if fixture.endswith(".svg") else "score photo"
+            expect(banner).to_contain_text(f"Imported {kind}: {fixture}", timeout=60000)
+            assert page.locator("#ms-meter-only").input_value() == "3/4"
+            page.select_option("#ms-export-sheet-fmt", "json")
+            with page.expect_download() as download:
+                page.click("#ms-export-sheet-btn")
+            score = json.loads(download.value.path().read_text())
+            assert score["key_code"] == "D"
+            assert [(n["midi"], n["onset_q"], n["dur_q"]) for n in score["tracks"]["lead"]["notes"]] == [
+                (62, 0, 1), (66, 1, 1), (69, 3, 1), (72, 4, 1), (74, 5, 1)]
+            assert [(n["midi"], n["onset_q"], n["dur_q"]) for n in score["tracks"]["bass"]["notes"]] == [
+                (50, 0, 2), (45, 2, 1), (50, 3, 3)]
+        # A linked glyph is an ordinary but non-portable SVG. It must not trigger a fetch.
+        linked = (fixtures / "printed-duet.svg").read_bytes().replace(b'xlink:href="#glyph-', b'xlink:href="glyphs.svg#glyph-')
+        reads = []
+        page.on("request", lambda req: reads.append(req.url))
+        picker.set_input_files({"name": "linked.svg", "mimeType": "image/svg+xml", "buffer": linked})
+        expect(banner).to_contain_text("self-contained SVG")
+        assert not any("glyphs.svg" in url for url in reads)
+        picker.set_input_files({"name": "invalid.svg", "mimeType": "image/svg+xml", "buffer": b"<not-a-score/>"})
+        expect(banner).to_contain_text("well-formed SVG")
+        assert page.locator("#web-midi-notes").text_content() == "Notes: 8"
+
+        picker.set_input_files(fixtures / "printed-viola.png")
+        expect(banner).to_contain_text("Imported score photo: printed-viola.png", timeout=60000)
+        assert page.locator("#ms-meter-only").input_value() == "2/4"
+        assert page.locator("#web-midi-key").input_value() == "Gm"
+        assert page.locator("#web-midi-notes").text_content() == "Notes: 6"
+
+        blank = page.evaluate("""() => {
+            const c = document.createElement('canvas');
+            c.width = 300; c.height = 180;
+            return Array.from(Uint8Array.from(atob(c.toDataURL().split(',')[1]), ch => ch.charCodeAt(0)));
+        }""")
+        picker.set_input_files({"name": "blank.png", "mimeType": "image/png", "buffer": bytes(blank)})
+        expect(banner).to_contain_text("No readable staff lines")
+        picker.set_input_files({"name": "invalid.jpg", "mimeType": "image/jpeg", "buffer": b"broken"})
+        expect(banner).to_contain_text("Choose a JPEG")
+        assert page.locator("#web-midi-notes").text_content() == "Notes: 6"
+        huge = bytearray((fixtures / "printed-duet.png").read_bytes())
+        huge[16:20] = (1_000_000).to_bytes(4, "big")
+        picker.set_input_files({"name": "oversized.png", "mimeType": "image/png", "buffer": bytes(huge)})
+        expect(banner).to_contain_text("up to 64 megapixels")
+        assert page.locator("#web-midi-notes").text_content() == "Notes: 6"
+        assert not any(url.endswith("/api/import") for url in imports)

@@ -65,7 +65,7 @@ FAQ_ITEMS = (
     {
         "q": "What sheet music and MIDI formats can I import?",
         "a": (
-            "You can import PDF sheet music (both vector-engraved PDFs and scanned sheet music via on-device optical music "
+            "You can import self-contained SVG scores, photos of printed scores (JPEG, PNG, WebP, or device-supported HEIC) and PDF sheet music (both vector-engraved and scanned via on-device optical music "
             "recognition), uncompressed MusicXML (.musicxml / .xml), compressed MusicXML (.mxl), Standard MIDI Files (.mid and .midi), "
             "ABC notation (.abc), PCM WAV melodies (.wav), and saved studio JSON projects."
         ),
@@ -181,7 +181,7 @@ def build_home_jsonld() -> str:
             "featureList": [
                 "Free export to Format-1 480 PPQ .midi and .mid files (Full Arrangement, Backing Harmony, and Format-0)",
                 "Free export to Multi-Page Vector PDF Sheet Music, MusicXML 4.0 (.musicxml & .mxl), Vector SVG, Concert PNG, ABC, and Stereo WAV",
-                "Import PDF sheet music (vector engraved & scanned optical music recognition), MusicXML (.musicxml, .mxl, .xml), MIDI (.mid, .midi), and ABC",
+                "Import SVG scores, photos of printed scores and PDF sheet music (on-device optical music recognition), MusicXML (.musicxml, .mxl, .xml), MIDI (.mid, .midi), and ABC",
                 "Multi-track sequencer (Lead, Chords, Bass, Percussion & Kit, Counter/Strings, plus up to 12 custom instrument parts)",
                 "Real-time VexFlow 4.2.5 Double-Bar Piano Grand Staff editor, Piano Roll, and Split View",
                 "Computer keyboard piano playability (A-K / W-U), Quick Touch Piano bar, and USB/Bluetooth Hardware Web MIDI controller support",
@@ -199,7 +199,7 @@ def build_home_jsonld() -> str:
                     "@type": "HowToStep",
                     "position": 1,
                     "name": "Play, Draw, or Import Sheet Music",
-                    "text": "Play notes with your computer keyboard (A-K), on-screen piano, chord pads, or a USB/Bluetooth MIDI controller, or click Import Sheet / MIDI to open any PDF score, MusicXML (.musicxml/.mxl), or .mid/.midi file.",
+                    "text": "Play notes with your computer keyboard (A-K), on-screen piano, chord pads, or a USB/Bluetooth MIDI controller, or click Import Sheet / MIDI to read an SVG, score photo, PDF, MusicXML (.musicxml/.mxl), or .mid/.midi file.",
                 },
                 {
                     "@type": "HowToStep",
@@ -336,7 +336,7 @@ Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816,
 
 ## What eleMusic Free MIDI Studio Does (100% Free, Zero Login, Zero AI)
 - **Export .MIDI, .MID & Sheet Music Free**: Export multi-track Format-1 480 PPQ `.midi` and `.mid` files (full arrangement, harmony/backing only, or Format-0 single-track) plus print-ready Multi-Page Vector PDF scores, MusicXML 4.0 (`.musicxml` and compressed `.mxl`), Vector SVG, Concert PNG, ABC notation (`.abc`), and stereo 16-bit WAV audio (`.wav`).
-- **Import Sheet Music & MIDI**: Import vector-engraved and scanned PDF sheet music (on-device optical music recognition), uncompressed and compressed MusicXML (`.musicxml`, `.mxl`, `.xml`), Standard MIDI Files (`.mid`, `.midi`), ABC notation (`.abc`), and PCM `.wav` melodies.
+- **Import Sheet Music & MIDI**: Import a self-contained SVG, a photo of a printed score, or vector-engraved and scanned PDF sheet music (on-device optical music recognition), uncompressed and compressed MusicXML (`.musicxml`, `.mxl`, `.xml`), Standard MIDI Files (`.mid`, `.midi`), ABC notation (`.abc`), and PCM `.wav` melodies.
 - **Multi-Track Browser DAW + Grand Staff**: Compose across Lead/Melody, Chords & Keys, Bass, Percussion & Kit (GM Ch. 10), Counter/Strings, and up to 12 additional custom instrument tracks. Switch live between Interactive Piano Roll, VexFlow 4.2.5 Double-Bar Piano Grand Staff Sheet Music, and Split View.
 - **Keyboard Button & Hardware Web MIDI Control**: Play directly from your computer keyboard (`A-K` white keys, `W-U` sharps/flats, `Z/X` octave shift, `N` note labels toggle, `1-9` chord pads, `M` metronome, `Space` play/stop), Touch Piano strip, or plug-and-play USB/Bluetooth MIDI controllers (sustain CC64, pitch bend, mod wheel CC1, split-hand routing, velocity curves, 24 PPQN clock sync).
 - **19 Instruments, Chord Pads, Arpeggiator & Drum Sequencer**: Includes 5-knob filter/envelope/chorus synth strip, 12 diatonic + borrowed chord pads with 1-click 4-bar progression stamping, beat-locked arpeggiator with latch, 16-step percussion sequencer with 7 studio grooves, and a 100% deterministic Lerdahl-Jackendoff + Viterbi music-theory rhythm cleaner (zero AI).
