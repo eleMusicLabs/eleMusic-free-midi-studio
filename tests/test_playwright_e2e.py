@@ -115,6 +115,10 @@ def test_studio_desktop_and_mobile_e2e(live_server_url: str, tmp_path: Path) -> 
 
         page.click("#ms-new-blank-btn")
         assert page.locator("#web-midi-notes").text_content() == "Notes: 0"
+        page.get_by_role("button", name="Revise with Beethoven").click()
+        assert page.locator("#ms-banner-revise").is_hidden()
+        assert "before exporting MIDI" in page.locator("#ms-status-banner-text").inner_text()
+
 
         # Switch Freeplay: Off so typing A, D, G writes step-captured notes onto armed Lead track
         page.click("#ms-freeplay-btn")
@@ -289,6 +293,18 @@ def test_studio_desktop_and_mobile_e2e(live_server_url: str, tmp_path: Path) -> 
         dl_midi.save_as(str(midi_path))
         assert midi_path.suffix == ".midi"
         assert midi_path.read_bytes()[:4] == b"MThd"
+
+        with page.expect_download() as revision_file:
+            page.get_by_role("button", name="Revise with Beethoven").click()
+        revision_download = revision_file.value
+        revision_path = tmp_path / "revision.mid"
+        revision_download.save_as(str(revision_path))
+        assert revision_path.read_bytes() == midi_path.read_bytes()
+        assert revision_download.suggested_filename in page.locator("#ms-status-banner-text").inner_text()
+        workspace = page.get_by_role("link", name="Open Beethoven workspace")
+        assert workspace.is_visible()
+        assert workspace.get_attribute("href") == "https://studio.elemusiclabs.com/daw#guide-file"
+
 
         with page.expect_download() as dl_mid_info:
             page.click("#ms-export-mid-top")
