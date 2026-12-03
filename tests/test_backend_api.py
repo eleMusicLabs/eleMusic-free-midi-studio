@@ -19,7 +19,7 @@ def test_health_and_root_assets() -> None:
     body = r.json()
     assert body["ok"] is True
     assert body["ai"] is False
-    assert body["templates"] >= 6
+    assert body["templates"] >= 24
 
     for route, expected_ct in [
         ("/robots.txt", "text/plain"),
@@ -78,6 +78,9 @@ def test_pages_seo_aeo_and_paid_service_links() -> None:
     assert "ms-note-labels-btn" in home_html
     assert "ms-note-labels-top-btn" in home_html
     assert "ms-kbd-toggle-btn" in home_html
+    assert "ms-learn-toggle-btn" in home_html
+    assert "ms-songbook-btn" in home_html
+    assert "ms-keylights-btn" in home_html
 
     m = re.search(r'<script type="application/ld\+json">\s*(\{.*?\})\s*</script>', home_html, re.S)
     assert m is not None

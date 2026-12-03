@@ -388,6 +388,118 @@ def test_studio_desktop_and_mobile_e2e(live_server_url: str, tmp_path: Path) -> 
     assert console_errors == [], f"Browser console errors: {console_errors}"
 
 
+def test_casio_key_lights_songbook_and_learn_mode(live_server_url: str) -> None:
+    console_errors: list[str] = []
+    page_errors: list[str] = []
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=True)
+        context = browser.new_context(viewport={"width": 1440, "height": 900})
+        page = context.new_page()
+        page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
+        page.on("pageerror", lambda exc: page_errors.append(str(exc)))
+        page.add_init_script(
+            """
+            window.__cspViolations = [];
+            document.addEventListener("securitypolicyviolation", function (e) {
+              window.__cspViolations.push(e.violatedDirective + ":" + e.blockedURI);
+            });
+            """
+        )
+
+        page.goto(live_server_url + "/", wait_until="networkidle")
+        page.wait_for_function(
+            """() => {
+              const m = document.getElementById('web-midi-notes').textContent.match(/(\\d+)/);
+              return m && Number(m[1]) >= 60;
+            }""",
+            timeout=10000,
+        )
+
+        # 1. Open Casio Songbook Jukebox and verify >= 24 built-in songs + difficulty filters
+        page.click("#ms-songbook-btn")
+        assert page.locator("#ms-songbook-drawer").is_visible()
+        page.wait_for_function("() => document.querySelectorAll('#ms-songbook-grid .ms-song-card').length >= 24", timeout=8000)
+        page.click('.ms-sb-filter[data-sb-filter="easy"]')
+        easy_cnt = page.locator("#ms-songbook-grid .ms-song-card").count()
+        assert easy_cnt >= 6
+        page.click('.ms-sb-filter[data-sb-filter="pro"]')
+        pro_cnt = page.locator("#ms-songbook-grid .ms-song-card").count()
+        assert pro_cnt >= 5
+        page.click('.ms-sb-filter[data-sb-filter="all"]')
+
+        # 2. Launch Learn Mode directly on Twinkle, Twinkle, Little Star
+        twinkle_card = page.locator('#ms-songbook-grid .ms-song-card[data-song-id="twinkle-little-star"]')
+        twinkle_card.locator("button", has_text="Learn").click()
+
+        expect(page.locator("#ms-learn-bar")).to_be_visible()
+        expect(page.locator("#ms-sheet-pane")).to_be_visible()
+        assert page.locator("#web-midi-keys .pop-key").count() == 61  # Full 5-Octave C2..C7 Casio keyboard!
+
+        notes_before = page.locator("#web-midi-notes").text_content()
+        # Step 1 of Twinkle is C4 (MIDI 60, computer key 'A')
+        assert page.locator('#web-midi-keys .pop-key[data-midi="60"]').evaluate("el => el.classList.contains('casio-rh')") is True
+        expect(page.locator("#ms-learn-keycaps")).to_contain_text("A")
+        expect(page.locator("#ms-learn-keycaps")).to_contain_text("C4")
+        expect(page.locator("#ms-learn-progress")).to_contain_text("Step 1 / 42")
+
+        # 3. Wrong key ('s' -> D4 = MIDI 62) coaches without advancing or mutating the score
+        page.keyboard.press("s")
+        expect(page.locator("#ms-learn-grade")).to_have_text("TRY AGAIN")
+        expect(page.locator("#ms-learn-next-hint")).to_contain_text("C4 [A]")
+        expect(page.locator("#ms-learn-progress")).to_contain_text("Step 1 / 42")
+        assert page.locator("#web-midi-notes").text_content() == notes_before
+
+        # 4. Right key ('a' -> C4 = MIDI 60) advances to Step 2, then 'a' -> Step 3 (G4 = 'G')
+        page.keyboard.press("a")
+        expect(page.locator("#ms-learn-progress")).to_contain_text("Step 2 / 42")
+        page.keyboard.press("a")
+        expect(page.locator("#ms-learn-progress")).to_contain_text("Step 3 / 42")
+        assert page.locator('#web-midi-keys .pop-key[data-midi="67"]').evaluate("el => el.classList.contains('casio-rh')") is True
+        expect(page.locator("#ms-learn-keycaps")).to_contain_text("G4")
+
+        # 5. Test 2-note dyad chord latch on Chopsticks ([F] F4 + [G] G4) and complete a 2-bar loop -> All Bars pass
+        page.select_option("#ms-template-select", "chopsticks-waltz")
+        expect(page.locator("#ms-title")).to_have_value("The Celebrated Chop Waltz (Chopsticks)")
+        assert page.locator('#web-midi-keys .pop-key[data-midi="65"]').evaluate("el => el.classList.contains('casio-rh')") is True
+        assert page.locator('#web-midi-keys .pop-key[data-midi="67"]').evaluate("el => el.classList.contains('casio-rh')") is True
+
+        # Hit F4 ('f') first -> latches green, waits for G4 ('g')
+        page.keyboard.press("f")
+        assert page.locator('#web-midi-keys .pop-key[data-midi="65"]').evaluate("el => el.classList.contains('casio-hit')") is True
+        expect(page.locator("#ms-learn-progress")).to_contain_text("Step 1 /")
+        page.keyboard.press("g")
+        expect(page.locator("#ms-learn-progress")).to_contain_text("Step 2 /")
+
+        # Skip remaining steps via Tab to verify Song Complete 3-star celebration card
+        total_steps = int((page.locator("#ms-learn-progress").text_content() or "1 / 1").split("/")[1].strip())
+        for _ in range(total_steps - 1):
+            page.keyboard.press("Tab")
+        expect(page.locator("#ms-learn-summary")).to_be_visible()
+        expect(page.locator("#ms-learn-summary-title")).to_contain_text("Complete!")
+
+        overflow_desktop = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+        assert overflow_desktop <= 0, f"Desktop Learn Mode overflow: {overflow_desktop}px"
+        assert page.evaluate("() => window.__cspViolations || []") == []
+
+        # 6. Mobile viewport (390x844) with Learn Mode open stays 0px overflow and tappable 1-octave auto-follow
+        mob = browser.new_page(viewport={"width": 390, "height": 844})
+        mob.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
+        mob.on("pageerror", lambda exc: page_errors.append(str(exc)))
+        mob.goto(live_server_url + "/", wait_until="networkidle")
+        mob.click("#ms-learn-toggle-btn")
+        expect(mob.locator("#ms-learn-bar")).to_be_visible()
+        assert mob.locator("#web-midi-keys .pop-key").count() == 13  # Keeps tappable 1-oct auto-panning deck on <=680px phones
+        mob_overflow = mob.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+        assert mob_overflow <= 0, f"Mobile Learn Mode overflow: {mob_overflow}px"
+
+        with contextlib.suppress(Exception):
+            browser.close()
+
+    assert page_errors == [], f"Uncaught page errors: {page_errors}"
+    assert console_errors == [], f"Browser console errors: {console_errors}"
+
+
 @pytest.mark.parametrize("browser_name", ["chromium", "webkit"])
 def test_score_photo_import_recovers_editable_notes(live_server_url, browser_name):
     """The original two-bar piano fixture includes a printed natural in D major."""

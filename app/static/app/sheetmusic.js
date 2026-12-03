@@ -1580,6 +1580,7 @@
                 absEndQ: segNote.absEndQ,
                 trackId: segNote.trackId,
                 live: segNote.live,
+                tiePrev: Boolean(segNote.tiePrev),
                 noteRef: segNote.noteRef
               });
             }
@@ -2551,8 +2552,38 @@
       var phQ = playheadQOverride !== undefined ? Number(playheadQOverride) : Number(snap.playheadQ || 0);
       var isTransportActive = Boolean(snap.playing || snap.recording);
       var soundingMidis = snap.soundingMidis || new Set();
+      var learnOv = snap.learnOverlay || null;
+      var qPerBar = eng.scoreModel.meter.qPerBar;
 
-      /* 1. Highlight sounding notes during Playback / Recording + Live Held MIDI notes + Selected/Hovered note */
+      /* 0. Casio Learn Mode: A-B Phrase Loop Measure Shading & Repeat Brackets */
+      if (learnOv && learnOv.active && learnOv.loopStartBar >= 0 && learnOv.loopEndBar > learnOv.loopStartBar) {
+        ctx.save();
+        for (var lb = learnOv.loopStartBar; lb < Math.min(eng.measureRects.length, learnOv.loopEndBar); lb++) {
+          var lmr = eng.measureRects[lb];
+          if (!lmr) { continue; }
+          var lTop = lmr.trebleTopY - 26;
+          var lBot = lmr.bassBottomY + 14;
+          ctx.fillStyle = "rgba(251, 191, 36, 0.075)";
+          ctx.fillRect(lmr.x, lTop, lmr.w, lBot - lTop);
+          ctx.fillStyle = "rgba(245, 158, 11, 0.28)";
+          ctx.fillRect(lmr.x, lTop, lmr.w, 4);
+          if (lb === learnOv.loopStartBar) {
+            ctx.fillStyle = "#d97706";
+            ctx.fillRect(lmr.x, lTop, 3, lBot - lTop);
+            ctx.font = "700 8.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+            ctx.textAlign = "left";
+            ctx.fillText("LOOP A", lmr.x + 5, lTop - 3);
+          }
+          if (lb === learnOv.loopEndBar - 1) {
+            ctx.fillStyle = "#d97706";
+            ctx.fillRect(lmr.x + lmr.w - 3, lTop, 3, lBot - lTop);
+          }
+        }
+        ctx.restore();
+      }
+
+      /* 1. Highlight sounding notes + Casio Learn Target / Latched Noteheads + Score Keycap Badges */
+      var targetLabelQueue = [];
       for (var i = 0; i < eng.noteHits.length; i++) {
         var nh = eng.noteHits[i];
         var isSounding = nh.live
@@ -2561,7 +2592,48 @@
         var isSelected = Boolean(state.selectedRef && nh.noteRef === state.selectedRef.noteRef);
         var isHovered = Boolean(state.hoverHit && nh.noteRef === state.hoverHit.noteRef && !isSelected);
 
-        if (isSounding) {
+        var isLearnStepTarget = false;
+        var isLearnLatched = false;
+        var isLearnUpcoming = false;
+        if (learnOv && learnOv.active && !nh.tiePrev && Math.abs(nh.segStartQ - nh.absStartQ) < 0.04) {
+          if (learnOv.stepOnsetQ !== null && Math.abs(nh.absStartQ - learnOv.stepOnsetQ) <= 0.06 && learnOv.targetMidis && learnOv.targetMidis.has(nh.midi)) {
+            isLearnStepTarget = true;
+            isLearnLatched = Boolean(learnOv.latchedMidis && learnOv.latchedMidis.has(nh.midi));
+          } else if (learnOv.showScoreKeycaps && learnOv.stepOnsetQ !== null && nh.absStartQ > learnOv.stepOnsetQ + 0.06 && nh.absStartQ <= learnOv.stepOnsetQ + qPerBar * 1.5) {
+            if ((learnOv.hand === "both") || (learnOv.hand === "lh" && nh.staff === "bass") || ((learnOv.hand === "rh" || learnOv.hand === "melody") && nh.staff === "treble")) {
+              isLearnUpcoming = true;
+            }
+          }
+        }
+
+        if (isLearnStepTarget) {
+          var isBassTarget = nh.staff === "bass" || Boolean(learnOv.lhMidis && learnOv.lhMidis.has(nh.midi) && !(learnOv.rhMidis && learnOv.rhMidis.has(nh.midi)));
+          var haloFill = isLearnLatched
+            ? "rgba(16, 185, 129, 0.34)"
+            : (isBassTarget ? "rgba(20, 230, 199, 0.32)" : "rgba(255, 46, 76, 0.32)");
+          var haloCore = isLearnLatched
+            ? "#10b981"
+            : (isBassTarget ? "#0891b2" : "#e11d48");
+          ctx.fillStyle = haloFill;
+          ctx.beginPath();
+          ctx.arc(nh.x, nh.y, 14.0, 0, Math.PI * 2, false);
+          ctx.fill();
+
+          ctx.strokeStyle = haloCore;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(nh.x, nh.y, 9.5, 0, Math.PI * 2, false);
+          ctx.stroke();
+
+          ctx.fillStyle = haloCore;
+          ctx.beginPath();
+          ctx.arc(nh.x, nh.y, 5.2, 0, Math.PI * 2, false);
+          ctx.fill();
+
+          if (learnOv.showScoreKeycaps) {
+            targetLabelQueue.push({ nh: nh, active: true, latched: isLearnLatched, bass: isBassTarget });
+          }
+        } else if (isSounding) {
           var glowCol = nh.live ? theme.liveGlow : theme.activeGlow;
           var coreCol = nh.live ? theme.liveFill : theme.activeFill;
           ctx.fillStyle = glowCol;
@@ -2573,6 +2645,8 @@
           ctx.beginPath();
           ctx.arc(nh.x, nh.y, 5.4, 0, Math.PI * 2, false);
           ctx.fill();
+        } else if (isLearnUpcoming && learnOv.showScoreKeycaps) {
+          targetLabelQueue.push({ nh: nh, active: false, latched: false, bass: nh.staff === "bass" });
         }
 
         if (isSelected || isHovered) {
@@ -2588,8 +2662,54 @@
         }
       }
 
+      /* Draw non-overlapping Note + [Keycap] helper pills on Grand Staff when Score Keycaps is On */
+      if (targetLabelQueue.length > 0 && learnOv) {
+        ctx.save();
+        var lastRightTreble = -999;
+        var lastRightBass = -999;
+        var activeStackTreble = 0;
+        var activeStackBass = 0;
+        for (var tq = 0; tq < targetLabelQueue.length; tq++) {
+          var item = targetLabelQueue[tq];
+          var hit = item.nh;
+          var mRectForHit = eng.measureRects[hit.barIndex];
+          if (!mRectForHit) { continue; }
+          var pStr = host.midiToName ? host.midiToName(hit.midi) : String(hit.midi);
+          var kCap = learnOv.kbdLabelForMidi ? learnOv.kbdLabelForMidi(hit.midi) : "";
+          var pillTxt = kCap ? (pStr + " [" + kCap + "]") : pStr;
+          ctx.font = (item.active ? "700 9.5px " : "600 8.5px ") + "ui-monospace, SFMono-Regular, Menlo, monospace";
+          var pw = ctx.measureText(pillTxt).width + (item.active ? 10 : 7);
+          var ph = item.active ? 14 : 12;
+          var px = Math.max(8, Math.min(eng.width - pw - 8, hit.x - pw * 0.5));
+          var py;
+          if (!item.bass) {
+            if (!item.active && px < lastRightTreble + 3) { continue; }
+            py = mRectForHit.trebleTopY - (item.active ? (34 + activeStackTreble * 15) : 32);
+            if (item.active) { activeStackTreble += 1; }
+            lastRightTreble = Math.max(lastRightTreble, px + pw);
+          } else {
+            if (!item.active && px < lastRightBass + 3) { continue; }
+            py = mRectForHit.bassBottomY + (item.active ? (8 + activeStackBass * 15) : 8);
+            if (item.active) { activeStackBass += 1; }
+            lastRightBass = Math.max(lastRightBass, px + pw);
+          }
+          ctx.fillStyle = item.active
+            ? (item.latched ? "#065f46" : (item.bass ? "#0e7490" : "#be123c"))
+            : "rgba(15, 23, 42, 0.82)";
+          ctx.fillRect(px, py, pw, ph);
+          ctx.strokeStyle = item.active
+            ? (item.latched ? "#34d399" : (item.bass ? "#22d3ee" : "#fb7185"))
+            : "rgba(148, 163, 184, 0.45)";
+          ctx.lineWidth = item.active ? 1.2 : 0.8;
+          ctx.strokeRect(px, py, pw, ph);
+          ctx.fillStyle = item.active ? "#ffffff" : "#f8fafc";
+          ctx.textAlign = "center";
+          ctx.fillText(pillTxt, px + pw * 0.5, py + (item.active ? 10.2 : 8.8));
+        }
+        ctx.restore();
+      }
+
       /* 2. Draw Beat-Exact Engraved Playhead Cursor + Live Metronome Beat Guide across active measure */
-      var qPerBar = eng.scoreModel.meter.qPerBar;
       var activeBarIdx = Math.min(eng.measureRects.length - 1, Math.max(0, Math.floor(Math.max(0, phQ) / qPerBar)));
       var mRect = eng.measureRects[activeBarIdx];
       if (mRect) {
@@ -2657,11 +2777,11 @@
         // Focus the actual grand staff on entry and when playback moves to a new system.
         // The title stays above it and can still be scrolled into view and edited.
         var scrollBox = getScrollBox();
-        if (scrollBox && scrollBox.clientHeight && (state.focusCurrentMeasure || isTransportActive || snap.hasLiveHeld)) {
+        if (scrollBox && scrollBox.clientHeight && (state.focusCurrentMeasure || isTransportActive || snap.hasLiveHeld || (learnOv && learnOv.active))) {
           if (state.focusCurrentMeasure || mRect.systemIndex !== state.lastAutoScrollSys) {
             var scaleY = canvasEl.clientHeight / Math.max(1, eng.height);
-            var staffTop = (mRect.trebleTopY - 20) * scaleY;
-            var staffBottom = (mRect.bassBottomY + 12) * scaleY;
+            var staffTop = (mRect.trebleTopY - 54) * scaleY;
+            var staffBottom = (mRect.bassBottomY + 28) * scaleY;
             if (state.focusCurrentMeasure || staffTop < scrollBox.scrollTop || staffBottom > scrollBox.scrollTop + scrollBox.clientHeight) {
               scrollBox.scrollTop = Math.max(0, staffTop);
             }
@@ -3566,6 +3686,7 @@
     detectKeyFromNotes: detectKeyFromNotes,
     spellMidiPitch: spellMidiPitch,
     staffLineToMidi: staffLineToMidi,
+    assignNotesToGrandStaff: assignNotesToGrandStaff,
     transcribeScoreModel: transcribeScoreModel,
     engraveSystemsOnContext: engraveSystemsOnContext,
     exportVectorPdfBytes: exportVectorPdfBytes,

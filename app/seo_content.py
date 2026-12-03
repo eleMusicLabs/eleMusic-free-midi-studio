@@ -31,17 +31,17 @@ PAID_SERVICES = (
     {
         "id": "elemusic-fm",
         "name": "elemusic.fm",
-        "kicker": "Public Originals Library & 24/7 Radio",
+        "kicker": "Free Public, Business Venue & API Radio",
         "url": "https://elemusic.fm/?utm_source=elemusic.studio&utm_medium=referral&utm_campaign=free_midi_studio",
-        "app_url": "https://elemusic.fm/listen?utm_source=elemusic.studio&utm_medium=referral",
-        "midi_page_url": "https://elemusic.fm/originals?utm_source=elemusic.studio&utm_medium=referral",
-        "headline": "Stream original AI vocal songs, showcase albums & 24/7 genre radio",
+        "app_url": "https://elemusic.fm/for-business?utm_source=elemusic.studio&utm_medium=referral",
+        "midi_page_url": "https://elemusic.fm/developers?utm_source=elemusic.studio&utm_medium=referral",
+        "headline": "Stream original AI songs & 24/7 radio free for home, business & custom apps",
         "summary": (
-            "Press play with zero login on full-length original vocal songs, curated showcase albums like Spectrum, Vol. 1, "
-            "and eight continuous 24/7 instrumental stations across soft piano, light jazz, classical, ambient, and lounge."
+            "Press play with zero login on original vocal songs, curated showcase albums like Spectrum, Vol. 1, "
+            "and eight 24/7 instrumental stations, including free Google Cast and AirPlay for cafes, shops, and salons plus a zero-key OpenAPI 3.1 Streaming API."
         ),
         "cta": "Stream on elemusic.fm",
-        "secondary_cta": "Open Web Player",
+        "secondary_cta": "Free Business & API Guide",
     },
 )
 
@@ -68,6 +68,15 @@ FAQ_ITEMS = (
             "You can import self-contained SVG scores, photos of printed scores (JPEG, PNG, WebP, or device-supported HEIC) and PDF sheet music (both vector-engraved and scanned via on-device optical music "
             "recognition), uncompressed MusicXML (.musicxml / .xml), compressed MusicXML (.mxl), Standard MIDI Files (.mid and .midi), "
             "ABC notation (.abc), PCM WAV melodies (.wav), and saved studio JSON projects."
+        ),
+    },
+    {
+        "q": "Can I learn how to play imported sheet music or MIDI with lit-up piano keys?",
+        "a": (
+            "Yes. Click Learn to Play (or choose any of the 24 built-in public-domain and original songs in the Songbook) "
+            "to activate Casio-style Key-Lighting across a 5-octave 61-key piano, with Right-Hand (Ruby) and Left-Hand (Cyan) LEDs, "
+            "visible computer-keyboard shortcuts (A through K and W through P) and note names on both the keys and the Grand Staff, "
+            "Wait-for-Note step lessons that pause until you hit the right notes, and in-tempo Arcade Flow grading."
         ),
     },
     {
@@ -184,6 +193,7 @@ def build_home_jsonld() -> str:
                 "Import SVG scores, photos of printed scores and PDF sheet music (on-device optical music recognition), MusicXML (.musicxml, .mxl, .xml), MIDI (.mid, .midi), and ABC",
                 "Multi-track sequencer (Lead, Chords, Bass, Percussion & Kit, Counter/Strings, plus up to 12 custom instrument parts)",
                 "Real-time VexFlow 4.2.5 Double-Bar Piano Grand Staff editor, Piano Roll, and Split View",
+                "Casio-style 61-key LED Key-Lighting, 24-song built-in Songbook, Wait-for-Note Step-Up Lessons, and Arcade Flow practice with score keycaps",
                 "Computer keyboard piano playability (A-K / W-U), Quick Touch Piano bar, and USB/Bluetooth Hardware Web MIDI controller support",
                 "19 synthesized instruments with 5-knob filter/envelope/chorus synth strip, 12 diatonic chord pads, arpeggiator with latch, and 16-step drum sequencer",
                 "100% deterministic music-theory score rhythm & barline cleaner with zero AI and no account required",
@@ -343,7 +353,7 @@ Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816,
 
 ## Connected eleMusic Inc. Surfaces (Create in Studio & Stream on elemusic.fm)
 1. **eleMusic Studio (https://elemusiclabs.com/ | https://studio.elemusiclabs.com/)**: Full-stack music production studio by eleMusic Inc. Import your `.midi` or sheet music from elemusic.studio to render finished 48 kHz studio masters, custom sung vocals, commercial brand jingles, clean style parodies, licensed cover arrangements, 2K artwork, 24 fps music videos, and OAuth 2.1 MCP workflows.
-2. **elemusic.fm (https://elemusic.fm/)**: Public, zero-login streaming library and 24/7 genre radio by eleMusic Inc. showcasing full-length original vocal songs, curated albums like Spectrum, Vol. 1, and eight continuous mastered instrumental stations across soft piano, light jazz, classical, ambient, and lounge.
+2. **elemusic.fm (https://elemusic.fm/ | https://elemusic.fm/for-business | https://elemusic.fm/developers)**: Free public, commercial-venue, livestream, and developer-API streaming library and 24/7 genre radio by eleMusic Inc. showcasing original vocal songs, albums like Spectrum, Vol. 1, eight continuous mastered instrumental stations with free Google Cast and AirPlay, and a zero-key OpenAPI 3.1 Public Streaming API.
 
 ## Open-Source Music Information Retrieval (MIR) & Research Releases (eleMusicLabs)
 - [elemusic-melodia](https://github.com/eleMusicLabs/elemusic-melodia) ([Hugging Face](https://huggingface.co/elemusic/elemusic-melodia-v1)): Apache-2.0 clean-room Python/NumPy/SciPy implementation of Salamon & Gomez (2012) predominant-melody pitch contour extraction (AGPL-free).

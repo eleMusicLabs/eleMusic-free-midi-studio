@@ -28,13 +28,18 @@
       </div>
 
       <div class="ms-import-template-group">
-        <label class="toolbar-label" for="ms-template-select">Score</label>
-        <select id="ms-template-select" class="ms-mini-select" aria-label="Starter example score">
-          {% for tpl in starter_templates %}
-          <option value="{{ tpl.id }}">{{ tpl.title }} ({{ tpl.meter }} · {{ tpl.bpm }} BPM)</option>
+        <label class="toolbar-label" for="ms-template-select">Song</label>
+        <select id="ms-template-select" class="ms-mini-select" aria-label="Built-in songbook arrangement">
+          {% for cat, items in starter_templates | groupby('category') %}
+          <optgroup label="{{ cat }}">
+            {% for tpl in items %}
+            <option value="{{ tpl.id }}">[{{ tpl.difficulty_badge }}] {{ tpl.title }} ({{ tpl.meter }} · {{ tpl.bpm }} BPM)</option>
+            {% endfor %}
+          </optgroup>
           {% endfor %}
         </select>
-        <button id="ms-load-template-btn" type="button" class="oct-pill" title="Load selected starter arrangement">Load Example</button>
+        <button id="ms-load-template-btn" type="button" class="oct-pill" title="Load selected song">Load Song</button>
+        <button id="ms-songbook-btn" type="button" class="oct-pill ms-songbook-pill" aria-expanded="false" aria-controls="ms-songbook-drawer" title="Browse all {{ starter_templates | length }} built-in songs with difficulty badges and star ratings">Songbook ({{ starter_templates | length }})</button>
         <button id="ms-import-open-btn" type="button" class="oct-pill ms-import-btn-accent" title="Import a score photo (SVG, JPEG, PNG, WebP, or device-supported HEIC), PDF sheet music, MusicXML (.musicxml/.mxl/.xml), MIDI (.mid/.midi), ABC (.abc), WAV (.wav), or JSON">Import Sheet / MIDI</button>
         <input id="ms-import-file" type="file" accept=".svg,image/svg+xml,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf,.musicxml,.mxl,.xml,.mid,.midi,.abc,.wav,.json,.elemusic-midi,.elemusic-score" hidden>
       </div>
@@ -52,12 +57,31 @@
     <div id="ms-status-banner" class="ms-status-banner" role="status" aria-live="polite" hidden>
       <span id="ms-status-banner-text"></span>
       <div class="ms-status-banner-actions">
+        <button id="ms-banner-learn-btn" type="button" class="oct-pill ms-learn-cta-pill" hidden>Learn on Keys</button>
         <button id="ms-import-cancel-btn" type="button" class="oct-pill danger-pill" hidden>Cancel Import</button>
         <button id="ms-clean-undo-btn" type="button" class="oct-pill" hidden>Undo Clean</button>
         <a id="ms-banner-studio-cta" class="oct-pill ms-sheet-export-pill" href="{{ paid_services[0].midi_page_url }}" target="_blank" rel="noopener" hidden>Master in eleMusic Studio &#8599;</a>
         <a id="ms-banner-revise" class="oct-pill" href="https://studio.elemusiclabs.com/daw#guide-file" target="_blank" rel="noopener noreferrer" hidden>Open Beethoven workspace &#8599;</a>
         <button id="ms-status-banner-close" type="button" class="oct-pill" aria-label="Dismiss notice">Dismiss</button>
       </div>
+    </div>
+
+    <!-- Collapsible Built-In Casio Songbook & Jukebox Drawer -->
+    <div id="ms-songbook-drawer" class="ms-songbook-drawer" hidden>
+      <div class="ms-songbook-head">
+        <div>
+          <strong>Casio Key-Light Songbook ({{ starter_templates | length }} Built-In Songs)</strong>
+          <span class="hint">Pick any song to watch the lit keys or play step-by-step with computer keys (<kbd>A</kbd>-<kbd>K</kbd>) or Web MIDI.</span>
+        </div>
+        <div class="ms-songbook-filters" role="group" aria-label="Filter songbook by difficulty">
+          <button type="button" class="oct-pill ms-sb-filter on" data-sb-filter="all">All ({{ starter_templates | length }})</button>
+          <button type="button" class="oct-pill ms-sb-filter" data-sb-filter="easy">Easy</button>
+          <button type="button" class="oct-pill ms-sb-filter" data-sb-filter="medium">Medium</button>
+          <button type="button" class="oct-pill ms-sb-filter" data-sb-filter="pro">Showstoppers</button>
+          <button id="ms-songbook-close" type="button" class="oct-pill">Close</button>
+        </div>
+      </div>
+      <div id="ms-songbook-grid" class="ms-songbook-grid" role="list" aria-label="Built-in songs"></div>
     </div>
 
     <!-- Collapsible Keyboard Button & MIDI Control Cheatsheet -->
@@ -376,6 +400,8 @@
             </select>
           </label>
           <button id="ms-freeplay-btn" type="button" class="oct-pill ms-freeplay-pill on" aria-pressed="true" title="When Freeplay is On, keys audition without writing until Record is pressed. Toggle Off to step-capture live notes.">Freeplay: On</button>
+          <button id="ms-keylights-btn" type="button" class="oct-pill ms-keylights-pill on" aria-pressed="true" title="Toggle Casio-style Right-Hand (Ruby) and Left-Hand (Cyan) LED key lights across the piano">Key Lights: On</button>
+          <button id="ms-learn-toggle-btn" type="button" class="oct-pill ms-learn-cta-pill" aria-pressed="false" title="Enter Casio Step-Up Lesson Mode: lights up piano keys and keyboard shortcuts and waits for you to hit the right notes">Learn to Play</button>
         </div>
       </div>
 
@@ -406,6 +432,80 @@
           <div class="ms-session-readout">
             <span id="web-midi-badge" class="rec-badge on">Ready to play</span>
             <span id="web-midi-notes" class="rec-pitch">Notes: 0</span>
+          </div>
+        </div>
+
+        <!-- Casio Step-Up Lesson & Arcade Coach HUD (shown when Learn Mode is active) -->
+        <div id="ms-learn-bar" class="ms-learn-bar" role="region" aria-label="Casio Key-Light Step-Up Lesson Controls" hidden>
+          <div class="ms-learn-controls-row">
+            <div class="ms-learn-modes" role="group" aria-label="Lesson Stage">
+              <button type="button" class="oct-pill ms-learn-mode-btn" data-learn-mode="watch" title="Stage 1: Watch the Casio key lights and sheet music play at your chosen speed">1. Watch Lights</button>
+              <button type="button" class="oct-pill ms-learn-mode-btn on" data-learn-mode="wait" title="Stage 2: Playhead waits at each note or chord until you hit the lit keys">2. Wait for Note</button>
+              <button type="button" class="oct-pill ms-learn-mode-btn" data-learn-mode="flow" title="Stage 3: Backing band plays in tempo while grading your timing and combo streak">3. Arcade Flow</button>
+            </div>
+
+            <div class="ms-learn-selects" role="group" aria-label="Practice Hand, Speed, and Loop">
+              <label class="ms-pair"><span class="toolbar-label">Hand</span>
+                <select id="ms-learn-hand" class="ms-mini-select" aria-label="Practice hand selection">
+                  <option value="rh" selected>Right Hand (Treble)</option>
+                  <option value="melody">Easy Melody (1-Note)</option>
+                  <option value="lh">Left Hand (Bass)</option>
+                  <option value="both">Both Hands (Full)</option>
+                </select>
+              </label>
+              <label class="ms-pair"><span class="toolbar-label">Speed</span>
+                <select id="ms-learn-speed" class="ms-mini-select" aria-label="Practice speed">
+                  <option value="0.5">50% Slow</option>
+                  <option value="0.75">75% Steady</option>
+                  <option value="1" selected>100% Tempo</option>
+                  <option value="1.25">125% Turbo</option>
+                </select>
+              </label>
+              <label class="ms-pair"><span class="toolbar-label">Loop</span>
+                <select id="ms-learn-loop" class="ms-mini-select" aria-label="Practice loop bars">
+                  <option value="all" selected>All Bars</option>
+                  <option value="2">Loop 2 Bars</option>
+                  <option value="4">Loop 4 Bars</option>
+                </select>
+              </label>
+              <button id="ms-learn-loop-prev" type="button" class="oct-pill" title="Previous phrase bars" hidden>&lt;</button>
+              <span id="ms-learn-loop-label" class="ms-pos-pill" hidden>Bars 1-2</span>
+              <button id="ms-learn-loop-next" type="button" class="oct-pill" title="Next phrase bars" hidden>&gt;</button>
+              <button id="ms-learn-score-hints" type="button" class="oct-pill on" aria-pressed="true" title="Show note names and computer keyboard keycaps directly on the sheet music targets">Score Keycaps: On</button>
+            </div>
+
+            <div class="ms-learn-actions">
+              <button id="ms-learn-restart-btn" type="button" class="oct-pill" title="Restart lesson from first bar">Restart</button>
+              <button id="ms-learn-skip-btn" type="button" class="oct-pill" title="Play and skip current step (Shortcut: Tab)">Skip Step -&gt;</button>
+              <button id="ms-learn-exit-btn" type="button" class="oct-pill danger-pill" title="Exit Learn Mode">Exit</button>
+            </div>
+          </div>
+
+          <div class="ms-learn-hud-row">
+            <div id="ms-learn-prompt" class="ms-learn-prompt" aria-live="polite">
+              <span class="ms-learn-prompt-kicker">HIT NOW</span>
+              <div id="ms-learn-keycaps" class="ms-learn-keycaps"></div>
+              <span id="ms-learn-next-hint" class="ms-learn-next-hint"></span>
+            </div>
+            <div class="ms-learn-scoreboard">
+              <span id="ms-learn-grade" class="ms-learn-grade">READY</span>
+              <span id="ms-learn-streak" class="ms-learn-stat">Streak: 0</span>
+              <span id="ms-learn-progress" class="ms-learn-stat">Step 1 / 1</span>
+              <span id="ms-learn-accuracy" class="ms-learn-stat">100%</span>
+            </div>
+          </div>
+
+          <div id="ms-learn-summary" class="ms-learn-summary" hidden>
+            <div class="ms-learn-summary-copy">
+              <span id="ms-learn-stars" class="ms-learn-stars" aria-label="Star rating"></span>
+              <strong id="ms-learn-summary-title">Song Complete!</strong>
+              <span id="ms-learn-summary-stats" class="hint"></span>
+            </div>
+            <div class="ms-learn-summary-btns">
+              <button id="ms-learn-again-btn" type="button" class="button small-btn">Play Again</button>
+              <button id="ms-learn-faster-btn" type="button" class="oct-pill ms-sheet-export-pill">Speed Up +25%</button>
+              <button id="ms-learn-next-song-btn" type="button" class="oct-pill ms-songbook-pill">Open Songbook</button>
+            </div>
           </div>
         </div>
 
@@ -536,6 +636,7 @@
             <button type="button" class="oct-pill web-layout-btn" data-layout="oct1">1 Oct</button>
             <button type="button" class="oct-pill web-layout-btn" data-layout="stacked">2 Oct Stack</button>
             <button type="button" class="oct-pill web-layout-btn on" data-layout="wide">2 Oct Wide</button>
+            <button type="button" class="oct-pill web-layout-btn" data-layout="wide61" title="Full 5-Octave 61-Key Casio Key-Light Piano (C2 to C7)">5 Oct Casio</button>
             <button id="ms-note-labels-btn" type="button" class="oct-pill on" aria-pressed="true" title="Show or hide musical note names (C4, D4, F#4/Gb) on the piano keys (Shortcut: N)">Note Names: On</button>
           </div>
           <div class="ms-keys-assist">
@@ -737,5 +838,5 @@
 {% block scripts %}
 <script src="/static/app/vexflow.js?v={{ version }}"></script>
 <script src="/static/app/sheetmusic.js?v={{ version }}"></script>
-<script src="/static/app/free-studio.js?v=5d6800f6a99a"></script>
+<script src="/static/app/free-studio.js?v=eb8eb9d21cde"></script>
 {% endblock %}

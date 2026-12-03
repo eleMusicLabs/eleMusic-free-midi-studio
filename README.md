@@ -30,6 +30,9 @@
   - Self-contained SVG scores and single-page photos of printed scores are transcribed into editable tracks on-device. JPEG, PNG and WebP work across browsers. HEIC/HEIF requires a device decoder.
   - Engraved vector & scanned PDF sheet music (decoded locally in the browser via Apache-2.0 PDF.js + deterministic vector/pixel optical music recognition).
   - Uncompressed & compressed MusicXML (`.musicxml`, `.mxl`, `.xml`), Standard MIDI Files (`.mid`, `.midi`), ABC notation (`.abc`), PCM `.wav` melodies, and Studio JSON projects.
+- **Casio-Style 61-Key LED Key-Lighting, Step-Up Learn Mode & 24-Song Songbook:**
+  - **5-Octave 61-Key Casio Deck (`C2` to `C7`)** with Right-Hand (Ruby) and Left-Hand (Cyan) LED lenses, look-ahead pre-glow, visible computer-keyboard keycaps (`[A-K]`, `[W-P]`) and note names on both keys and the VexFlow Grand Staff, and Auto-Follow Octave.
+  - **3-Stage Step-Up Lessons (`Watch Lights`, `Wait for Note`, `Arcade Flow`)** with Smart Chord Latch, directional miss hints, A-B phrase loops, 3-star completion summaries, and **24 built-in public-domain and original songs** across Easy, Medium, Showstoppers, and Studio Grooves.
 - **Keyboard Button, Note Names Toggle & Hardware Web MIDI Control:**
   - Dedicated **Keyboard Control (`[A-K]`)** toggle, **Note Names (`On / Off`, shortcut `N`)** key-label toggle (`C4`, `D4`, `F#4` / `Gb`), and visual shortcuts cheatsheet (`A-K` white keys, `W-U` sharps/flats, `Z/X` octave shift, `1-9` chord pads, `Space` play/stop, `M` metronome).
   - Plug-and-play **USB & Bluetooth Web MIDI** controller support with sustain pedal (`CC64`), pitch bend, mod wheel (`CC1`), filter cutoff (`CC74`), split-hand routing, velocity curves, and `24 PPQN` external clock sync.
