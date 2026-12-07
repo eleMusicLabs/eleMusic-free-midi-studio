@@ -6,11 +6,14 @@ When disabled (default static mode), Free MIDI Studio performs zero server audio
 """
 from __future__ import annotations
 
+import collections
 import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
+import threading
+import time
 from typing import Any
 
 import httpx
@@ -18,6 +21,54 @@ import httpx
 ENGINE_ID = "elemusic-clean-ringtone-rip-v1"
 MAX_RINGTONE_AUDIO_BYTES = 25 * 1024 * 1024
 ALLOWED_AUDIO_EXTS = {".mp3", ".wav", ".m4a", ".flac", ".ogg", ".aac", ".webm"}
+DEFAULT_HOURLY_PER_IP = 10
+DEFAULT_DAILY_GLOBAL_CAP = 250
+
+_RATE_LOCK = threading.Lock()
+_IP_TIMESTAMPS: dict[str, collections.deque[float]] = {}
+_GLOBAL_TIMESTAMPS: collections.deque[float] = collections.deque()
+
+
+class RateLimitExceeded(PermissionError):
+    """Raised when per-IP hourly or global daily clean-room rip cap is reached."""
+
+
+def reset_rate_limiter() -> None:
+    with _RATE_LOCK:
+        _IP_TIMESTAMPS.clear()
+        _GLOBAL_TIMESTAMPS.clear()
+
+
+def check_and_record_rate_limit(client_ip: str, *, now: float | None = None) -> None:
+    """Bounded per-IP (hourly) and global (24h) sliding-window circuit breaker for public cloud spend."""
+    ts = time.monotonic() if now is None else float(now)
+    ip_key = (client_ip or "unknown").strip()[:128] or "unknown"
+    hourly_cap = max(1, int(os.environ.get("FREE_RINGTONE_RIP_HOURLY_PER_IP", str(DEFAULT_HOURLY_PER_IP)) or DEFAULT_HOURLY_PER_IP))
+    daily_cap = max(1, int(os.environ.get("FREE_RINGTONE_RIP_DAILY_CAP", str(DEFAULT_DAILY_GLOBAL_CAP)) or DEFAULT_DAILY_GLOBAL_CAP))
+
+    with _RATE_LOCK:
+        cutoff_day = ts - 86400.0
+        while _GLOBAL_TIMESTAMPS and _GLOBAL_TIMESTAMPS[0] <= cutoff_day:
+            _GLOBAL_TIMESTAMPS.popleft()
+        if len(_GLOBAL_TIMESTAMPS) >= daily_cap:
+            raise RateLimitExceeded("Daily server ringtone rip allowance reached; falling back to local browser analysis.")
+
+        dq = _IP_TIMESTAMPS.get(ip_key)
+        if dq is None:
+            dq = collections.deque()
+            _IP_TIMESTAMPS[ip_key] = dq
+        cutoff_hour = ts - 3600.0
+        while dq and dq[0] <= cutoff_hour:
+            dq.popleft()
+        if len(dq) >= hourly_cap:
+            raise RateLimitExceeded("Hourly ringtone rip limit reached for this connection; falling back to local browser analysis.")
+
+        dq.append(ts)
+        _GLOBAL_TIMESTAMPS.append(ts)
+        if len(_IP_TIMESTAMPS) > 4096:
+            stale = [k for k, q in _IP_TIMESTAMPS.items() if not q or q[-1] <= cutoff_hour]
+            for k in stale:
+                _IP_TIMESTAMPS.pop(k, None)
 
 
 def _default_labs_home() -> Path:

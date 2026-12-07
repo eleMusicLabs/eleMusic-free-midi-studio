@@ -62,6 +62,70 @@ def test_clean_rip_disabled_by_default_and_fail_closed_on_encumbered_receipt(mon
         })
 
 
+def test_remote_worker_bearer_auth_and_spend_rate_caps(monkeypatch: pytest.MonkeyPatch) -> None:
+    RR.reset_rate_limiter()
+    monkeypatch.setenv("FREE_RINGTONE_RIP_URL", "https://elemusic-rnd--labs-free-ringtone-rip-web.modal.run/rip")
+    monkeypatch.setenv("FREE_RINGTONE_RIP_TOKEN", "test-secret-token")
+    monkeypatch.setenv("FREE_RINGTONE_RIP_HOURLY_PER_IP", "2")
+    monkeypatch.setenv("FREE_RINGTONE_RIP_DAILY_CAP", "3")
+
+    captured: list[dict] = []
+
+    class FakeResp:
+        status_code = 200
+
+        @staticmethod
+        def json() -> dict:
+            return {
+                "ok": True,
+                "title": "Hook",
+                "bpm": 120,
+                "meter": [4, 4],
+                "key": "C",
+                "start_s": 0.0,
+                "duration_s": 8.0,
+                "events": [{"start_s": 0.0, "dur_s": 0.5, "pitch": 60, "velocity": 96, "role": "melody"}],
+                "receipt": {"clean_room": True, "encumbered_dependencies": False, "sheetsage2": False},
+            }
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def post(self, url, *, content, headers):
+            captured.append({"url": url, "len": len(content), "headers": dict(headers)})
+            return FakeResp()
+
+    monkeypatch.setattr(RR.httpx, "Client", FakeClient)
+    client = TestClient(app)
+
+    r1 = client.post("/api/ringtone/transcribe", content=b"RIFF....WAVE", headers={"X-Forwarded-For": "203.0.113.10"})
+    assert r1.status_code == 200
+    assert captured[0]["headers"]["Authorization"] == "Bearer test-secret-token"
+
+    r2 = client.post("/api/ringtone/transcribe", content=b"RIFF....WAVE", headers={"X-Forwarded-For": "203.0.113.10"})
+    assert r2.status_code == 200
+
+    # 3rd request from same IP within an hour hits per-IP cap (429 -> triggers automatic browser fallback)
+    r3 = client.post("/api/ringtone/transcribe", content=b"RIFF....WAVE", headers={"X-Forwarded-For": "203.0.113.10"})
+    assert r3.status_code == 429
+    assert r3.json()["error"] == "rate_limited"
+
+    # Different IP succeeds on 3rd global call, then 4th global call hits daily spend circuit breaker
+    r4 = client.post("/api/ringtone/transcribe", content=b"RIFF....WAVE", headers={"X-Forwarded-For": "203.0.113.11"})
+    assert r4.status_code == 200
+    r5 = client.post("/api/ringtone/transcribe", content=b"RIFF....WAVE", headers={"X-Forwarded-For": "203.0.113.12"})
+    assert r5.status_code == 429
+    assert "Daily" in r5.json()["message"]
+    RR.reset_rate_limiter()
+
+
 def test_clean_rip_live_worker_and_open_in_midi_studio_e2e(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("FREE_RINGTONE_RIP_ENABLED", "1")
     cap = RR.capability_info()

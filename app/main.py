@@ -577,6 +577,13 @@ async def api_ringtone_transcribe(request: Request) -> JSONResponse:
         return JSONResponse({"ok": False, "error": "bad_window", "message": "Start and duration must be valid numbers."}, status_code=400)
     auto_hook = request.headers.get("x-auto-hook", "0").strip().lower() in {"1", "true", "yes"}
 
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    client_ip = forwarded or (request.client.host if request.client else "unknown")
+    try:
+        RR.check_and_record_rate_limit(client_ip)
+    except RR.RateLimitExceeded as exc:
+        return JSONResponse({"ok": False, "error": "rate_limited", "rate_limited": True, "message": str(exc)}, status_code=429)
+
     def _run_rip() -> dict:
         doc = RR.transcribe_audio_bytes(
             raw,
