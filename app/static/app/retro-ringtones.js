@@ -132,9 +132,12 @@
     startSec: 0,
     durSec: DEFAULT_CLIP_S,
     handsetSpeaker: true,
+    cleanRipAvailable: false,
+    useCleanRip: true,
     objectUrls: [],
     rendered: null
   };
+  var activeCleanRipAbort = null;
 
   function midiHz(p) {
     return 440 * Math.pow(2, (p - 69) / 12);
@@ -1394,14 +1397,20 @@
     }
 
     if (!state.score.audioBuffer) {
+      var openBtnNoAudio = document.getElementById("rt-open-in-studio-btn");
+      if (openBtnNoAudio) openBtnNoAudio.hidden = true;
       renderNotes();
       return;
     }
     appendTake(PHONE_META, renderPhoneRecording(state.score.audioBuffer, win.start_s, win.duration_s));
     setNotesReady(false);
-    var cropKey = win.start_s + "/" + win.duration_s;
+    var useServerCleanRip = Boolean(state.cleanRipAvailable && state.useCleanRip && state.score.rawFileBytes);
+    var cropKey = (useServerCleanRip ? "clean:" : "local:") + (state.autoWindow && useServerCleanRip ? "auto/" + win.duration_s : win.start_s + "/" + win.duration_s);
     var target = state.score;
+    var openStudioBtn = document.getElementById("rt-open-in-studio-btn");
+    if (openStudioBtn) openStudioBtn.hidden = !target.cleanStudioSession;
     function showAnalysis() {
+      if (openStudioBtn) openStudioBtn.hidden = !target.cleanStudioSession;
       if (!target.events.length) {
         statusEl.textContent = details + " · No clear melody in this crop. Try another passage for synthesized takes.";
         return;
@@ -1413,29 +1422,103 @@
       showAnalysis();
       return;
     }
-    statusEl.textContent = details + " · Finding notes for the three synthesized takes…";
-    try {
-      var sliced = extractStereoSlice22k(target.audioBuffer, win.start_s, win.duration_s);
-      var worker = new Worker("/static/app/retro-ringtone-notes.js?v=92cbebacaf31");
-      activeNoteWorker = worker;
-      worker.onmessage = function ({data}) {
-        if (activeNoteWorker !== worker || state.score !== target) return;
-        cancelNoteWorker();
-        target.events = data.events;
-        target.bpm = data.bpm;
-        target.analysisKey = cropKey;
-        showAnalysis();
-      };
-      worker.onerror = function () {
-        if (activeNoteWorker !== worker) return;
+    if (useServerCleanRip) {
+      statusEl.textContent = details + " · Extracting clean-room vocal, chords, bass & drum groove…";
+      var ctrl = new AbortController();
+      activeCleanRipAbort = ctrl;
+      var autoFlag = state.autoWindow && !target.cleanHookResolved;
+      fetch("/api/ringtone/transcribe", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "X-File-Name": encodeURIComponent(target.rawFileName || "audio.mp3"),
+          "X-Start-Sec": String(win.start_s),
+          "X-Duration-Sec": String(win.duration_s),
+          "X-Auto-Hook": autoFlag ? "1" : "0"
+        },
+        body: target.rawFileBytes,
+        signal: ctrl.signal
+      })
+        .then(function (resp) {
+          return resp.json().then(function (doc) {
+            if (!resp.ok || !doc || !doc.ok) {
+              throw new Error((doc && doc.message) || "Clean-room rip unavailable.");
+            }
+            return doc;
+          });
+        })
+        .then(function (doc) {
+          if (activeCleanRipAbort !== ctrl || state.score !== target) return;
+          activeCleanRipAbort = null;
+          var actualStart = typeof doc.start_s === "number" ? doc.start_s : win.start_s;
+          var actualDur = typeof doc.duration_s === "number" ? doc.duration_s : win.duration_s;
+          target.bpm = doc.bpm || target.bpm || 120;
+          target.meter = Array.isArray(doc.meter) && doc.meter.length === 2 ? doc.meter : [4, 4];
+          target.key = doc.key || "C";
+          target.cleanStudioSession = doc.session || null;
+          target.sourceLabel = "Clean-Room Rip (" + ((doc.receipt && doc.receipt.route) || "vocal") + (doc.key ? " · " + doc.key : "") + ")";
+          target.events = (doc.events || []).map(function (ev) {
+            return {
+              start_s: Number(ev.start_s || 0) + actualStart,
+              dur_s: Math.max(0.03, Number(ev.dur_s || 0.12)),
+              pitch: Number(ev.pitch || 60),
+              velocity: Number(ev.velocity || 92),
+              role: ev.role || "melody"
+            };
+          });
+          if (autoFlag && (Math.abs(actualStart - win.start_s) > 0.25 || Math.abs(actualDur - win.duration_s) > 0.25)) {
+            var nextWin = selectHookWindow(target, actualStart, actualDur, false);
+            target.cleanHookResolved = true;
+            target.autoChorusStart = nextWin.start_s;
+            state.autoWindow = false;
+            state.startSec = nextWin.start_s;
+            state.durSec = nextWin.duration_s;
+            target.analysisKey = "clean:" + nextWin.start_s + "/" + nextWin.duration_s;
+            renderAllTakesUI();
+            return;
+          }
+          target.cleanHookResolved = true;
+          details = target.title + " · " + target.sourceLabel + " · Window " +
+            win.start_s.toFixed(1) + "s to " + (win.start_s + win.duration_s).toFixed(1) + "s";
+          target.analysisKey = cropKey;
+          showAnalysis();
+        })
+        .catch(function (err) {
+          if (err && err.name === "AbortError") return;
+          if (activeCleanRipAbort !== ctrl || state.score !== target) return;
+          activeCleanRipAbort = null;
+          statusEl.textContent = details + " · Falling back to in-browser note analysis…";
+          runBrowserNoteWorker();
+        });
+      return;
+    }
+
+    function runBrowserNoteWorker() {
+      statusEl.textContent = details + " · Finding notes for the three synthesized takes…";
+      try {
+        var sliced = extractStereoSlice22k(target.audioBuffer, win.start_s, win.duration_s);
+        var worker = new Worker("/static/app/retro-ringtone-notes.js?v=92cbebacaf31");
+        activeNoteWorker = worker;
+        worker.onmessage = function ({data}) {
+          if (activeNoteWorker !== worker || state.score !== target) return;
+          cancelNoteWorker();
+          target.events = data.events;
+          target.bpm = data.bpm;
+          target.analysisKey = cropKey;
+          showAnalysis();
+        };
+        worker.onerror = function () {
+          if (activeNoteWorker !== worker) return;
+          cancelNoteWorker();
+          statusEl.textContent = details + " · Note analysis is unavailable. The phone recording is ready.";
+        };
+        worker.postMessage({ sliced: sliced, start: win.start_s }, [sliced.mid.buffer, sliced.side.buffer, sliced.leadFocus.buffer]);
+      } catch (_e) {
         cancelNoteWorker();
         statusEl.textContent = details + " · Note analysis is unavailable. The phone recording is ready.";
-      };
-      worker.postMessage({ sliced: sliced, start: win.start_s }, [sliced.mid.buffer, sliced.side.buffer, sliced.leadFocus.buffer]);
-    } catch (_e) {
-      cancelNoteWorker();
-      statusEl.textContent = details + " · Note analysis is unavailable. The phone recording is ready.";
+      }
     }
+    runBrowserNoteWorker();
 
     function appendTake(pm, pcm) {
       var filenameStem = stem + "-" + (pm === PHONE_META ? "flip-phone-recording" : pm.id) + "-Ringtone";
@@ -1515,6 +1598,10 @@
   function cancelNoteWorker() {
     if (activeNoteWorker) activeNoteWorker.terminate();
     activeNoteWorker = null;
+    if (activeCleanRipAbort) {
+      try { activeCleanRipAbort.abort(); } catch (_e) {}
+      activeCleanRipAbort = null;
+    }
   }
 
   async function handleLocalFile(file) {
@@ -1526,13 +1613,20 @@
     revokeOldUrls();
     state.score = null;
     state.rendered = null;
+    var openStudioBtn = document.getElementById("rt-open-in-studio-btn");
+    if (openStudioBtn) openStudioBtn.hidden = true;
     document.getElementById("rt-takes-grid").replaceChildren();
     document.querySelector(".rt-rtttl-panel").hidden = true;
     var score;
     var name = file.name || "local-file";
     var stem = name.replace(/\.[^.]+$/, "");
     var ext = (name.split(".").pop() || "").toLowerCase();
-    if (statusEl) statusEl.textContent = "Reading " + name + " locally in your browser (zero server upload)...";
+    var willUseCleanRip = Boolean(state.cleanRipAvailable && state.useCleanRip && !/^(mid|midi|musicxml|xml|abc|pdf)$/.test(ext));
+    if (statusEl) {
+      statusEl.textContent = willUseCleanRip
+        ? "Decoding " + name + " for clean-room vocal & band ringtone rip..."
+        : "Reading " + name + " locally in your browser (zero server upload)...";
+    }
 
     try {
       if (ext === "mid" || ext === "midi") {
@@ -1551,7 +1645,12 @@
           throw new Error("Could not extract notes from this PDF locally.");
         }
       } else {
-        score = await transcribeAudioArrayBufferInBrowser(await file.arrayBuffer(), stem);
+        var rawBuf = await file.arrayBuffer();
+        var rawCopy = rawBuf.slice(0);
+        score = await transcribeAudioArrayBufferInBrowser(rawBuf, stem);
+        score.rawFileBytes = rawCopy;
+        score.rawFileName = name;
+        score.cleanHookResolved = false;
       }
       if (selection !== sourceSelection) return;
       state.score = score;
@@ -1728,15 +1827,39 @@
     var classicsRow = document.getElementById("rt-classics-row");
 
     var dialog = document.getElementById("retro-ringtone-modal");
-    if (dialog) dialog.addEventListener("close", function () {
-      sourceSelection++;
-      cancelNoteWorker();
-      stopCropPreview();
-      revokeOldUrls();
-      state.score = null;
-      state.rendered = null;
-      document.getElementById("rt-takes-grid").replaceChildren();
-    });
+    if (dialog) {
+      state.cleanRipAvailable = dialog.getAttribute("data-clean-rip-available") === "true";
+      var cleanWrap = document.getElementById("rt-clean-rip-wrap");
+      if (cleanWrap) cleanWrap.hidden = !state.cleanRipAvailable;
+      dialog.addEventListener("close", function () {
+        sourceSelection++;
+        cancelNoteWorker();
+        stopCropPreview();
+        revokeOldUrls();
+        state.score = null;
+        state.rendered = null;
+        document.getElementById("rt-takes-grid").replaceChildren();
+      });
+    }
+    var cleanChk = document.getElementById("rt-clean-rip-chk");
+    if (cleanChk) {
+      cleanChk.addEventListener("change", function () {
+        state.useCleanRip = Boolean(cleanChk.checked);
+        if (state.score) {
+          state.score.analysisKey = "";
+          renderAllTakesUI();
+        }
+      });
+    }
+    var openInStudioBtn = document.getElementById("rt-open-in-studio-btn");
+    if (openInStudioBtn) {
+      openInStudioBtn.addEventListener("click", function () {
+        if (state.score && state.score.cleanStudioSession && typeof window.eleMusicLoadMidiSession === "function") {
+          window.eleMusicLoadMidiSession(state.score.cleanStudioSession);
+          closeRetroModal();
+        }
+      });
+    }
     if (openBtn) openBtn.addEventListener("click", openRetroModal);
     if (closeBtn) closeBtn.addEventListener("click", closeRetroModal);
     if (useScoreBtn) {
@@ -1808,6 +1931,7 @@
     if (autoHookBtn) {
       autoHookBtn.addEventListener("click", function () {
         state.autoWindow = true;
+        if (state.score) state.score.cleanHookResolved = false;
         renderAllTakesUI();
       });
     }

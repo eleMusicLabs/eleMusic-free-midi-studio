@@ -8708,6 +8708,21 @@
     return serializeWebMidiSession();
   };
 
+  window.eleMusicLoadMidiSession = function (sess) {
+    if (!sess || typeof sess !== "object") { return false; }
+    flushActiveWebMidiNotes();
+    webMidi.activeTemplateId = "";
+    applyImportedWebSession(sess);
+    if (webSheetCtrl && webSheetCtrl.state.viewKind === "roll") {
+      setWebMsViewKind("split");
+    }
+    showStatusBanner(
+      "Loaded clean-room ringtone arrangement (" + totalNotesCount() + " notes" + DOT + (sess.bpm || getMsBpm()) + " BPM" + DOT + (sess.meter || getMsMeter()) + " " + (sess.key || "C") + ").",
+      { autoHideMs: 9000, showLearnCta: totalNotesCount() > 0 }
+    );
+    return true;
+  };
+
   /* ---- Initialize Workstation ---- */
 
   function initFreeMidiStudio() {

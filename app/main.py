@@ -5,6 +5,7 @@ import json
 import mimetypes
 from pathlib import Path
 import re
+import subprocess
 from urllib.parse import unquote
 
 mimetypes.add_type("text/javascript", ".mjs")
@@ -19,6 +20,7 @@ from starlette.concurrency import run_in_threadpool
 from . import __version__
 from . import audio_dsp as ADSP
 from . import midi_engine as ME
+from . import ringtone_rip as RR
 from . import score_cleaner as SC
 from . import security
 from . import seo_content as SEO
@@ -80,6 +82,7 @@ def _page_context(request: Request, *, path: str = "/", shared_slug: str = "") -
         "faq_items": SEO.FAQ_ITEMS,
         "starter_templates": TCAT.list_templates(),
         "shared_slug": shared_slug,
+        "clean_ringtone_rip_available": bool(RR.capability_info().get("available")),
     }
 
 
@@ -244,6 +247,7 @@ async def api_info() -> JSONResponse:
             {"id": s["id"], "name": s["name"], "url": s["url"]}
             for s in SEO.PAID_SERVICES
         ],
+        "clean_ringtone_rip": RR.capability_info(),
     })
 
 
@@ -545,3 +549,50 @@ async def api_get_share(share_slug: str) -> JSONResponse:
         "session": session,
         "detected_chords": [{"onset_q": float(w), "symbol": sym} for w, sym in chords_ev],
     })
+
+
+@app.post("/api/ringtone/transcribe")
+async def api_ringtone_transcribe(request: Request) -> JSONResponse:
+    """Opt-in clean-room vocal/lead + band ringtone transcriber for Free MIDI Studio."""
+    if not RR.capability_info().get("available"):
+        return JSONResponse(
+            {
+                "ok": False,
+                "error": "clean_rip_disabled",
+                "message": "Clean-room server ringtone transcription is not enabled on this server.",
+            },
+            status_code=503,
+        )
+    raw = await request.body()
+    if not raw:
+        return JSONResponse({"ok": False, "error": "empty_file", "message": "Uploaded audio file is empty."}, status_code=400)
+    if len(raw) > RR.MAX_RINGTONE_AUDIO_BYTES:
+        return JSONResponse({"ok": False, "error": "file_too_large", "message": "Choose an audio file up to 25 MB."}, status_code=413)
+
+    raw_name = unquote(request.headers.get("x-file-name", "ringtone.mp3")).strip() or "ringtone.mp3"
+    try:
+        start_s = float(request.headers.get("x-start-sec", "0") or 0.0)
+        duration_s = float(request.headers.get("x-duration-sec", "24") or 24.0)
+    except ValueError:
+        return JSONResponse({"ok": False, "error": "bad_window", "message": "Start and duration must be valid numbers."}, status_code=400)
+    auto_hook = request.headers.get("x-auto-hook", "0").strip().lower() in {"1", "true", "yes"}
+
+    def _run_rip() -> dict:
+        doc = RR.transcribe_audio_bytes(
+            raw,
+            filename=raw_name,
+            start_s=start_s,
+            duration_s=duration_s,
+            auto_hook=auto_hook,
+        )
+        if isinstance(doc.get("session"), dict):
+            doc["session"] = ME.normalize_session(doc["session"])
+        return doc
+
+    try:
+        payload = await run_in_threadpool(_run_rip)
+        return JSONResponse(payload)
+    except PermissionError as exc:
+        return JSONResponse({"ok": False, "error": "clean_rip_disabled", "message": str(exc)}, status_code=503)
+    except (ME.MidiStudioError, ValueError, TypeError, subprocess.TimeoutExpired) as exc:
+        return JSONResponse({"ok": False, "error": "transcribe_failed", "message": str(exc)}, status_code=400)

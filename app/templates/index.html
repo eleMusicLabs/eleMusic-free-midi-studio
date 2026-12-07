@@ -833,8 +833,8 @@
     </div>
   </section>
 
-  <!-- 100% Client-Side Retro 2000s Ringtone Generator Modal (Zero Server Upload / Zero AI) -->
-  <dialog id="retro-ringtone-modal" class="rt-modal" aria-labelledby="rt-modal-title">
+  <!-- 100% Client-Side Retro 2000s Ringtone Generator Modal (with Optional Clean-Room Melody Rip) -->
+  <dialog id="retro-ringtone-modal" class="rt-modal" aria-labelledby="rt-modal-title" data-clean-rip-available="{{ 'true' if clean_ringtone_rip_available else 'false' }}">
     <div class="rt-modal-inner">
       <div class="rt-modal-header">
         <div>
@@ -852,6 +852,7 @@
           Open Local MIDI / Sheet / MP3 / WAV
         </label>
         <input id="rt-local-file-input" class="sr-only" type="file" accept=".mid,.midi,.musicxml,.xml,.abc,.pdf,.mp3,.wav,.m4a,.flac,.ogg,audio/*">
+        <button id="rt-open-in-studio-btn" type="button" class="button gold-btn small-btn" hidden>Open in MIDI Studio</button>
       </div>
       <div id="rt-classics-row" class="rt-classics-row" role="group" aria-label="Pre-1931 Public Domain 2000s Classics"></div>
 
@@ -895,6 +896,10 @@
         <label class="rt-check">
           <input id="rt-handset-speaker" type="checkbox" checked>
           <span>Authentic 2000s Piezo / 12-Bit Handset Tone</span>
+        </label>
+        <label id="rt-clean-rip-wrap" class="rt-check"{% if not clean_ringtone_rip_available %} hidden{% endif %}>
+          <input id="rt-clean-rip-chk" type="checkbox" checked>
+          <span>Clean-Room Vocal &amp; Band Rip</span>
         </label>
       </div>
       <p id="rt-status" class="rt-status" role="status">Ready to synthesize.</p>
