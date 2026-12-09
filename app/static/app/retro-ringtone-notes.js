@@ -277,14 +277,62 @@ function analyzeCrop(sliced, sliceStartS) {
 
   var bestBpm = 120, bestAc = -1;
   if (nFrames >= 80) {
-    for (var cb = 78; cb <= 168; cb += 2) {
-      var lag = Math.round(60 / cb / hopS);
-      if (lag <= 3 || lag >= nFrames >> 1) continue;
-      var ac = 0;
-      for (var m = 0; m < nFrames - lag; m++) ac += fullEnv[m] * fullEnv[m + lag];
-      var prior = Math.exp(-0.5 * Math.pow((cb - 114) / 40, 2));
-      var sc = (ac / (nFrames - lag)) * (0.78 + 0.22 * prior);
-      if (sc > bestAc) { bestAc = ac; bestBpm = cb; }
+    var rawPulse = new Float32Array(nFrames);
+    for (var pi = 0; pi < nFrames; pi++) {
+      rawPulse[pi] = fullEnv[pi] + 0.85 * kickFlux[pi] + 0.85 * snareFlux[pi] + 0.35 * hatFlux[pi];
+    }
+    var zEnv = new Float32Array(nFrames);
+    var pulsePeak = 0;
+    for (var zi = 0; zi < nFrames; zi++) {
+      var za = Math.max(0, zi - 16), zb = Math.min(nFrames, zi + 17);
+      var zSum = 0;
+      for (var zk = za; zk < zb; zk++) zSum += rawPulse[zk];
+      var zVal = Math.max(0, rawPulse[zi] - zSum / Math.max(1, zb - za));
+      zEnv[zi] = zVal;
+      if (zVal > pulsePeak) pulsePeak = zVal;
+    }
+    function corrAtLag(lagF) {
+      var li = lagF | 0;
+      var frac = lagF - li;
+      if (li <= 2 || li + 2 >= nFrames) return 0;
+      var cntL = nFrames - li - 1;
+      var accL = 0;
+      for (var m = 0; m < cntL; m++) {
+        var vNext = zEnv[m + li] * (1 - frac) + zEnv[m + li + 1] * frac;
+        accL += zEnv[m] * vNext;
+      }
+      return accL / Math.max(1, cntL);
+    }
+    if (pulsePeak > 1e-4) {
+      var candC1 = new Float32Array(180);
+      var candC4 = new Float32Array(180);
+      var candSc = new Float32Array(180);
+      for (var cb = 78; cb <= 172; cb++) {
+        var lag = 60 / cb / hopS;
+        if (lag <= 3 || lag >= nFrames >> 1) continue;
+        var c1 = corrAtLag(lag);
+        var c2 = corrAtLag(2 * lag);
+        var c4 = (4 * lag + 4 < nFrames) ? corrAtLag(4 * lag) : c2;
+        var ch = corrAtLag(0.5 * lag);
+        candC1[cb] = c1;
+        candC4[cb] = c4;
+        var prior = Math.exp(-0.5 * Math.pow((cb - 120) / 48, 2));
+        var sc = (c1 + 0.45 * c2 + 0.45 * c4 + 0.22 * ch) * (0.88 + 0.12 * prior);
+        candSc[cb] = sc;
+        if (sc > bestAc) { bestAc = sc; bestBpm = cb; }
+      }
+      // If a dotted-quarter 2/3 alias (e.g. 100 BPM for a 150 BPM 4/4 groove) won, prefer 1.5x only when its 4-beat bar periodicity is stronger
+      var up32 = Math.round(bestBpm * 1.5);
+      if (
+        bestBpm >= 88 &&
+        bestBpm <= 114 &&
+        up32 <= 172 &&
+        candSc[up32] >= 0.78 * bestAc &&
+        candC1[up32] >= 0.55 * candC1[bestBpm] &&
+        candC4[up32] >= 1.05 * candC4[bestBpm]
+      ) {
+        bestBpm = up32;
+      }
     }
   }
 

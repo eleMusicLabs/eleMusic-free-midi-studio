@@ -154,10 +154,20 @@
   }
 
   function revokeOldUrls() {
+    var grid = typeof document !== "undefined" ? document.getElementById("rt-takes-grid") : null;
+    if (grid) {
+      grid.querySelectorAll("audio").forEach(function (a) {
+        try {
+          a.pause();
+          a.removeAttribute("src");
+          a.load();
+        } catch (_e) {}
+      });
+    }
     while (state.objectUrls.length) {
       try {
         URL.revokeObjectURL(state.objectUrls.pop());
-      } catch (_e) {}
+      } catch (_e2) {}
     }
   }
 
@@ -227,8 +237,18 @@
             var lp = v.split("/");
             unitQ = ((parseFloat(lp[0]) || 1) / Math.max(1, parseFloat(lp[1]) || 8)) * 4.0;
           } else if (h === "Q") {
-            var mq = v.match(/(\d+)\s*$/);
-            if (mq) bpm = Math.max(40, Math.min(240, parseInt(mq[1], 10)));
+            var vClean = v.replace(/"[^"]*"/g, " ").trim();
+            var mqFrac = vClean.match(/(\d+)\s*\/\s*(\d+)\s*=\s*(\d+(?:\.\d+)?)/);
+            var mqEq = vClean.match(/=\s*(\d+(?:\.\d+)?)/);
+            var mqNum = vClean.match(/\b(\d+(?:\.\d+)?)\b/);
+            if (mqFrac) {
+              var beatQ = ((parseFloat(mqFrac[1]) || 1) / Math.max(1, parseFloat(mqFrac[2]) || 4)) * 4.0;
+              bpm = Math.max(36, Math.min(260, Math.round(parseFloat(mqFrac[3]) * beatQ)));
+            } else if (mqEq) {
+              bpm = Math.max(36, Math.min(260, Math.round(parseFloat(mqEq[1]))));
+            } else if (mqNum) {
+              bpm = Math.max(36, Math.min(260, Math.round(parseFloat(mqNum[1]))));
+            }
           } else if (h === "K") {
             keyCode = v.replace(/\s+/g, "").toUpperCase().replace(/MIN$/, "M").replace(/MAJ$/, "");
           }
@@ -296,7 +316,7 @@
 
   function parseFreeStudioSession(sess) {
     if (!sess || !sess.tracks) throw new Error("Current workstation score is empty. Play keys or choose a classic.");
-    var bpm = Math.max(40, Math.min(240, Number(sess.bpm) || 120));
+    var bpm = Math.max(36, Math.min(260, Number(sess.bpm) || 120));
     var meter = [4, 4];
     if (typeof sess.meter === "string" && sess.meter.indexOf("/") > 0) {
       var sp = sess.meter.split("/");
@@ -342,7 +362,8 @@
     var div = dv.getUint16(12, false);
     var ppq = div & 0x8000 || !div ? 480 : Math.max(24, div);
     var pos = 8 + hdrLen;
-    var tempos = [{ tick: 0, us: 500000 }];
+    var parsedTempos = [];
+    var studioMetaBpm = 0;
     var meter = [4, 4];
     var foundTitle = "";
     var rawTracks = [];
@@ -390,9 +411,24 @@
           var mEnd = Math.min(tEnd, cur + ml[0]);
           if (mt === 0x51 && mEnd - cur === 3) {
             var us = (u8[cur] << 16) | (u8[cur + 1] << 8) | u8[cur + 2];
-            if (us >= 100000 && us <= 1500000) tempos.push({ tick: tick, us: us });
+            if (us >= 100000 && us <= 1800000) {
+              parsedTempos.push({ tick: tick, us: us, seq: parsedTempos.length });
+            }
           } else if (mt === 0x58 && mEnd - cur >= 2) {
             meter = [Math.max(2, u8[cur]), 1 << Math.min(4, u8[cur + 1])];
+          } else if (mt === 0x01 && !studioMetaBpm && mEnd > cur) {
+            try {
+              var txtMeta = new TextDecoder().decode(u8.subarray(cur, mEnd)).trim();
+              var metaPref = txtMeta.indexOf("@ELEMUSIC_MIDI_STUDIO:") === 0
+                ? "@ELEMUSIC_MIDI_STUDIO:"
+                : (txtMeta.indexOf("@ELEMUSIC_STUDIO:") === 0 ? "@ELEMUSIC_STUDIO:" : "");
+              if (metaPref) {
+                var metaObj = JSON.parse(txtMeta.slice(metaPref.length));
+                if (metaObj && Number(metaObj.bpm) >= 36 && Number(metaObj.bpm) <= 260) {
+                  studioMetaBpm = Math.round(Number(metaObj.bpm));
+                }
+              }
+            } catch (_em) {}
           } else if (mt === 0x03 && !tName && mEnd > cur) {
             try {
               var dec = new TextDecoder().decode(u8.subarray(cur, mEnd)).trim();
@@ -434,16 +470,31 @@
       if (notes.length) rawTracks.push({ name: tName, progs: progs, notes: notes });
     }
     if (!rawTracks.length) throw new Error("MIDI file contains zero playable notes.");
-    tempos.sort(function (a, b) { return a.tick - b.tick; });
-    var bpm = Math.max(40, Math.min(240, Math.round(60000000 / tempos[0].us)));
+    parsedTempos.sort(function (a, b) { return a.tick - b.tick || a.seq - b.seq; });
+    var tempos = [];
+    parsedTempos.forEach(function (tp) {
+      if (tempos.length && tempos[tempos.length - 1].tick === tp.tick) {
+        tempos[tempos.length - 1] = { tick: tp.tick, us: tp.us };
+      } else {
+        tempos.push({ tick: tp.tick, us: tp.us });
+      }
+    });
+    var bpm = studioMetaBpm
+      ? studioMetaBpm
+      : tempos.length
+        ? Math.max(36, Math.min(260, Math.round(60000000 / tempos[0].us)))
+        : 120;
+    var tempoMap = (!tempos.length || tempos[0].tick > 0)
+      ? [{ tick: 0, us: 500000 }].concat(tempos)
+      : tempos;
 
     function tickToSec(tk) {
-      var acc = 0, pt = 0, pu = tempos[0].us;
-      for (var i = 1; i < tempos.length; i++) {
-        if (tk <= tempos[i].tick) break;
-        acc += ((tempos[i].tick - pt) / ppq) * (pu / 1000000);
-        pt = tempos[i].tick;
-        pu = tempos[i].us;
+      var acc = 0, pt = 0, pu = tempoMap[0].us;
+      for (var i = 1; i < tempoMap.length; i++) {
+        if (tk <= tempoMap[i].tick) break;
+        acc += ((tempoMap[i].tick - pt) / ppq) * (pu / 1000000);
+        pt = tempoMap[i].tick;
+        pu = tempoMap[i].us;
       }
       return acc + ((tk - pt) / ppq) * (pu / 1000000);
     }
@@ -489,7 +540,25 @@
     var title = (titleEl && titleEl.textContent.trim()) || fallbackTitle || "Imported Sheet Music";
     var bpm = 120;
     var soundEl = doc.querySelector("sound[tempo]");
-    if (soundEl) bpm = Math.max(40, Math.min(240, Math.round(parseFloat(soundEl.getAttribute("tempo")) || 120)));
+    if (soundEl) {
+      bpm = Math.max(36, Math.min(260, Math.round(parseFloat(soundEl.getAttribute("tempo")) || 120)));
+    } else {
+      var metroEl = doc.querySelector("metronome");
+      var pmEl = (metroEl && metroEl.querySelector("per-minute")) || doc.querySelector("per-minute");
+      if (pmEl) {
+        var pmMatch = (pmEl.textContent || "").match(/(\d+(?:\.\d+)?)/);
+        var pmVal = pmMatch ? parseFloat(pmMatch[1]) : 0;
+        if (pmVal > 0) {
+          var hostMetro = (pmEl.closest && pmEl.closest("metronome")) || metroEl;
+          var buEl = hostMetro && hostMetro.querySelector("beat-unit");
+          var buTxt = (buEl && buEl.textContent.trim().toLowerCase()) || "quarter";
+          var buMap = { whole: 4.0, half: 2.0, quarter: 1.0, eighth: 0.5, "16th": 0.25, "32nd": 0.125 };
+          var unitMul = buMap[buTxt] || 1.0;
+          if (hostMetro && hostMetro.querySelector("beat-unit-dot")) unitMul *= 1.5;
+          bpm = Math.max(36, Math.min(260, Math.round(pmVal * unitMul)));
+        }
+      }
+    }
     var meter = [4, 4];
     var secPerQ = 60 / bpm;
     var events = [];
@@ -532,6 +601,110 @@
     });
     if (!events.length) throw new Error("MusicXML score contains no pitched notes.");
     return { title: title.slice(0, 80), bpm: bpm, meter: meter, events: events, sourceLabel: "Local MusicXML (In-Browser)" };
+  }
+
+  async function unpackMxlXmlText(arrayBuf) {
+    var MAX_UNCOMP_BYTES = 16 * 1024 * 1024;
+    var u8 = new Uint8Array(arrayBuf);
+    var dv = new DataView(arrayBuf);
+    if (u8.length < 30 || dv.getUint32(0, true) !== 0x04034b50) {
+      throw new Error("Invalid compressed MusicXML (.mxl) archive.");
+    }
+    var eocd = -1;
+    var minSearch = Math.max(0, u8.length - 65557);
+    for (var p = u8.length - 22; p >= minSearch; p--) {
+      if (dv.getUint32(p, true) === 0x06054b50) { eocd = p; break; }
+    }
+    if (eocd < 0) throw new Error("Corrupted .mxl ZIP directory.");
+    var cdCount = Math.min(512, dv.getUint16(eocd + 10, true));
+    var cdPos = dv.getUint32(eocd + 16, true);
+    var entries = [];
+    for (var idx = 0; idx < cdCount && cdPos + 46 <= u8.length; idx++) {
+      if (dv.getUint32(cdPos, true) !== 0x02014b50) break;
+      var method = dv.getUint16(cdPos + 10, true);
+      var compSz = dv.getUint32(cdPos + 20, true);
+      var uncompSz = dv.getUint32(cdPos + 24, true);
+      var nLen = dv.getUint16(cdPos + 28, true);
+      var xLen = dv.getUint16(cdPos + 30, true);
+      var cLen = dv.getUint16(cdPos + 32, true);
+      var locOff = dv.getUint32(cdPos + 42, true);
+      if (cdPos + 46 + nLen > u8.length) break;
+      var entryName = new TextDecoder().decode(u8.subarray(cdPos + 46, cdPos + 46 + nLen));
+      cdPos += 46 + nLen + xLen + cLen;
+      entries.push({ name: entryName, lower: entryName.toLowerCase(), method: method, compSz: compSz, uncompSz: uncompSz, locOff: locOff });
+    }
+
+    async function readZipEntryText(ent, maxBytes) {
+      if (!ent || ent.uncompSz > maxBytes || ent.compSz > maxBytes || ent.locOff + 30 > u8.length) {
+        throw new Error("MusicXML entry inside .mxl exceeds size bounds.");
+      }
+      if (dv.getUint32(ent.locOff, true) !== 0x04034b50) {
+        throw new Error("Corrupted local header in .mxl archive.");
+      }
+      var lnLen = dv.getUint16(ent.locOff + 26, true);
+      var lxLen = dv.getUint16(ent.locOff + 28, true);
+      var dStart = ent.locOff + 30 + lnLen + lxLen;
+      if (dStart < 0 || dStart + ent.compSz > u8.length) {
+        throw new Error("Truncated compressed data in .mxl archive.");
+      }
+      var compSlice = u8.subarray(dStart, dStart + ent.compSz);
+      if (ent.method === 0) {
+        return new TextDecoder().decode(compSlice);
+      }
+      if (ent.method === 8 && typeof DecompressionStream === "function") {
+        var ds = new DecompressionStream("deflate-raw");
+        var decompStream = new Blob([compSlice]).stream().pipeThrough(ds);
+        var reader = decompStream.getReader();
+        var chunks = [];
+        var total = 0;
+        while (true) {
+          var step = await reader.read();
+          if (step.done) break;
+          var chunk = step.value;
+          total += chunk.byteLength;
+          if (total > maxBytes) {
+            try { await reader.cancel(); } catch (_c) {}
+            throw new Error("Compressed MusicXML archive exceeds 16 MB safety limit.");
+          }
+          chunks.push(chunk);
+        }
+        var merged = new Uint8Array(total);
+        var off = 0;
+        for (var ci = 0; ci < chunks.length; ci++) {
+          merged.set(chunks[ci], off);
+          off += chunks[ci].byteLength;
+        }
+        return new TextDecoder().decode(merged);
+      }
+      throw new Error("Unsupported .mxl compression method.");
+    }
+
+    var chosen = null;
+    var containerEnt = entries.find(function (e) { return e.lower === "meta-inf/container.xml"; });
+    if (containerEnt) {
+      try {
+        var cXml = await readZipEntryText(containerEnt, 256 * 1024);
+        var cDoc = new DOMParser().parseFromString(cXml, "application/xml");
+        var rfs = cDoc.querySelectorAll("rootfile[full-path]");
+        for (var ri = 0; ri < rfs.length && !chosen; ri++) {
+          var fp = (rfs[ri].getAttribute("full-path") || "").trim().replace(/^\/+/, "").toLowerCase();
+          if (fp && (fp.endsWith(".musicxml") || fp.endsWith(".xml"))) {
+            chosen = entries.find(function (e) { return e.lower === fp; }) || null;
+          }
+        }
+      } catch (_ce) {}
+    }
+    if (!chosen) {
+      chosen = entries.find(function (e) {
+        return (e.lower.endsWith(".musicxml") || e.lower.endsWith(".xml")) &&
+          e.lower.indexOf("meta-inf/") !== 0 &&
+          e.lower !== "container.xml";
+      }) || null;
+    }
+    if (!chosen) {
+      throw new Error("No readable MusicXML score found inside .mxl archive.");
+    }
+    return await readZipEntryText(chosen, MAX_UNCOMP_BYTES);
   }
 
   var activeNoteWorker = null;
@@ -597,7 +770,7 @@
       var a = Math.max(0, i - halfW);
       var b = Math.min(n, i + halfW + 1);
       var rms = Math.sqrt((prefixSq[b] - prefixSq[a]) / Math.max(1, b - a) + 1e-8);
-      rawGain[i] = Math.max(0.5, Math.min(4.2, 0.24 / Math.max(rms, 0.025)));
+      rawGain[i] = Math.max(0.45, Math.min(3.4, 0.19 / Math.max(rms, 0.025)));
     }
     var gWin = Math.max(1, Math.round(0.060 * SR));
     var halfG = gWin >> 1;
@@ -616,7 +789,7 @@
       var tick = Math.floor(i * 16000 / SR);
       if (tick !== previousTick) held = y[i];
       previousTick = tick;
-      var driven = Math.tanh(held * 1.45) * 0.90;
+      var driven = Math.tanh(held * 1.25) * 0.78;
       y[i] = Math.round(driven * 511) / 511;
     }
 
@@ -754,7 +927,7 @@
     evs.forEach(function (e) { if (e.start_s + e.dur_s > totalS) totalS = e.start_s + e.dur_s; });
     if (score.audioBuffer) totalS = score.audioTotalS;
     if (!score.audioBuffer) totalS = Math.min(600, totalS);
-    var bpm = Math.max(40, Math.min(240, score.bpm || 120));
+    var bpm = Math.max(36, Math.min(260, score.bpm || 120));
     var meter = score.meter || [4, 4];
     var beatsPerBar = Math.max(2, meter[0]) * (4 / Math.max(1, meter[1]));
     var barS = Math.max(0.75, beatsPerBar * (60 / bpm));
@@ -983,7 +1156,41 @@
           ph += inc;
         }
       });
+      var rawChordEvents = [];
+      var chipEvents = [];
       win.events.forEach(function (ev) {
+        if (ev.role === "chords" && !Array.isArray(ev.arpPitches)) {
+          rawChordEvents.push(ev);
+        } else {
+          chipEvents.push(ev);
+        }
+      });
+      rawChordEvents.sort(function (a, b) { return a.start_s - b.start_s || a.pitch - b.pitch; });
+      var chipChordClusters = [];
+      rawChordEvents.forEach(function (ev) {
+        var lastGrp = chipChordClusters.length ? chipChordClusters[chipChordClusters.length - 1] : null;
+        if (!lastGrp || ev.start_s - lastGrp.start_s > 0.06) {
+          lastGrp = { start_s: ev.start_s, dur_s: ev.dur_s, pitches: [] };
+          chipChordClusters.push(lastGrp);
+        }
+        if (ev.dur_s > lastGrp.dur_s) lastGrp.dur_s = ev.dur_s;
+        if (lastGrp.pitches.indexOf(ev.pitch) < 0) {
+          lastGrp.pitches.push(ev.pitch);
+        }
+      });
+      chipChordClusters.forEach(function (grp) {
+        grp.pitches.sort(function (a, b) { return a - b; });
+        var arpList = grp.pitches.slice(0, 4);
+        chipEvents.push({
+          start_s: grp.start_s,
+          dur_s: grp.dur_s,
+          pitch: arpList[0],
+          velocity: 64,
+          role: "chords",
+          arpPitches: arpList
+        });
+      });
+      chipEvents.forEach(function (ev) {
         var st = Math.round(ev.start_s * SR);
         var dn = Math.min(nTotal - st, Math.max(48, Math.round(ev.dur_s * SR)));
         if (dn <= 0 || st >= nTotal) return;
@@ -995,7 +1202,7 @@
           }
         } else if (ev.role === "chords") {
           var arpFrame = Math.max(1, Math.round(SR / 55));
-          var pitches = ev.arpPitches || [ev.pitch, ev.pitch + 4, ev.pitch + 7];
+          var pitches = Array.isArray(ev.arpPitches) ? ev.arpPitches : [ev.pitch];
           if (!pitches.length) return;
           var incs = pitches.map(function (pitch) { return (midiHz(pitch) * TABLE_SIZE) / SR; });
           var aPh = 0;
@@ -1018,11 +1225,21 @@
     }
 
     var peak = 1e-6;
+    var activeSq = 0;
+    var activeCnt = 0;
     for (i = 0; i < nTotal; i++) {
-      if (Math.abs(left[i]) > peak) peak = Math.abs(left[i]);
-      if (Math.abs(right[i]) > peak) peak = Math.abs(right[i]);
+      var al = Math.abs(left[i]), ar = Math.abs(right[i]);
+      if (al > peak) peak = al;
+      if (ar > peak) peak = ar;
+      if (al + ar > 1e-4) {
+        activeSq += 0.5 * (left[i] * left[i] + right[i] * right[i]);
+        activeCnt++;
+      }
     }
-    var gainTarget = Math.min(6.0, 0.86 / peak);
+    var activeRms = activeCnt > 0 ? Math.sqrt(activeSq / activeCnt) : 0;
+    var targetRms = presetId === "nokia_mono" ? 0.19 : 0.215;
+    var rmsGain = activeRms > 1e-5 ? targetRms / activeRms : 1.0;
+    var gainTarget = Math.max(0.20, Math.min(6.0, rmsGain, 1.35 / peak));
     var fadeIn = Math.max(1, Math.round(0.05 * SR));
     var fadeOut = Math.max(1, Math.round(0.20 * SR));
     var foStart = nTotal - fadeOut;
@@ -1031,8 +1248,8 @@
       var fEnv = 1.0;
       if (i < fadeIn) fEnv = 0.5 * (1 - Math.cos((Math.PI * i) / fadeIn));
       else if (i >= foStart) fEnv = 0.5 * (1 + Math.cos((Math.PI * (i - foStart)) / fadeOut));
-      pcm16[i * 2] = Math.round(Math.tanh(left[i] * gainTarget * fEnv * 1.08) * 30500);
-      pcm16[i * 2 + 1] = Math.round(Math.tanh(right[i] * gainTarget * fEnv * 1.08) * 30500);
+      pcm16[i * 2] = Math.round(Math.tanh(left[i] * gainTarget * fEnv) * 30000);
+      pcm16[i * 2 + 1] = Math.round(Math.tanh(right[i] * gainTarget * fEnv) * 30000);
     }
     return { pcm16: pcm16, frames: nTotal, sampleRate: SR };
   }
@@ -1488,23 +1705,27 @@
           if (activeCleanRipAbort !== ctrl || state.score !== target) return;
           activeCleanRipAbort = null;
           statusEl.textContent = details + " · Falling back to in-browser note analysis…";
-          runBrowserNoteWorker();
+          runBrowserNoteWorker("local:" + win.start_s + "/" + win.duration_s);
         });
       return;
     }
 
-    function runBrowserNoteWorker() {
+    function runBrowserNoteWorker(keyOverride) {
       statusEl.textContent = details + " · Finding notes for the three synthesized takes…";
       try {
         var sliced = extractStereoSlice22k(target.audioBuffer, win.start_s, win.duration_s);
-        var worker = new Worker("/static/app/retro-ringtone-notes.js?v=92cbebacaf31");
+        var worker = new Worker("/static/app/retro-ringtone-notes.js?v=74070ca3256f");
         activeNoteWorker = worker;
         worker.onmessage = function ({data}) {
           if (activeNoteWorker !== worker || state.score !== target) return;
           cancelNoteWorker();
           target.events = data.events;
           target.bpm = data.bpm;
-          target.analysisKey = cropKey;
+          target.cleanStudioSession = null;
+          target.sourceLabel = "Local recording (Zero Upload)";
+          details = target.title + " · " + target.sourceLabel + " · Window " +
+            win.start_s.toFixed(1) + "s to " + (win.start_s + win.duration_s).toFixed(1) + "s";
+          target.analysisKey = keyOverride || cropKey;
           showAnalysis();
         };
         worker.onerror = function () {
@@ -1621,7 +1842,7 @@
     var name = file.name || "local-file";
     var stem = name.replace(/\.[^.]+$/, "");
     var ext = (name.split(".").pop() || "").toLowerCase();
-    var willUseCleanRip = Boolean(state.cleanRipAvailable && state.useCleanRip && !/^(mid|midi|musicxml|xml|abc|pdf)$/.test(ext));
+    var willUseCleanRip = Boolean(state.cleanRipAvailable && state.useCleanRip && !/^(mid|midi|musicxml|mxl|xml|abc|pdf|json|elemusic-midi|elemusic-score)$/.test(ext));
     if (statusEl) {
       statusEl.textContent = willUseCleanRip
         ? "Decoding " + name + " for clean-room vocal & band ringtone rip..."
@@ -1629,12 +1850,23 @@
     }
 
     try {
+      if (file.size > 64 * 1024 * 1024) {
+        throw new Error("Choose a file up to 64 MB (or up to 25 MB for clean-room server transcription).");
+      }
       if (ext === "mid" || ext === "midi") {
         score = parseMidiArrayBuffer(await file.arrayBuffer(), stem);
       } else if (ext === "musicxml" || ext === "xml") {
         score = parseMusicXmlText(await file.text(), stem);
+      } else if (ext === "mxl") {
+        var mxlXml = await unpackMxlXmlText(await file.arrayBuffer());
+        score = parseMusicXmlText(mxlXml, stem);
       } else if (ext === "abc") {
         score = parseAbcScore(await file.text(), stem);
+      } else if (ext === "json" || ext === "elemusic-midi" || ext === "elemusic-score") {
+        var parsedJson = JSON.parse(await file.text());
+        var sessObj = parsedJson && typeof parsedJson.session === "object" ? parsedJson.session : parsedJson;
+        score = parseFreeStudioSession(sessObj);
+        score.sourceLabel = "Local Studio JSON (In-Browser)";
       } else if (ext === "pdf") {
         var pdfMod = await import("/static/app/local-pdf.mjs");
         var pdfRes = await pdfMod.readLocalPdfScore(file);
@@ -1646,7 +1878,7 @@
         }
       } else {
         var rawBuf = await file.arrayBuffer();
-        var rawCopy = rawBuf.slice(0);
+        var rawCopy = rawBuf.byteLength <= 25 * 1024 * 1024 ? rawBuf.slice(0) : null;
         score = await transcribeAudioArrayBufferInBrowser(rawBuf, stem);
         score.rawFileBytes = rawCopy;
         score.rawFileName = name;
@@ -1946,6 +2178,7 @@
     if (speakerChk) {
       speakerChk.addEventListener("change", function () {
         state.handsetSpeaker = Boolean(speakerChk.checked);
+        if (activeCleanRipAbort || activeNoteWorker) return;
         renderAllTakesUI();
       });
     }

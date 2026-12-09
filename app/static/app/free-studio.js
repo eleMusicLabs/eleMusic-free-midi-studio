@@ -8710,6 +8710,9 @@
 
   window.eleMusicLoadMidiSession = function (sess) {
     if (!sess || typeof sess !== "object") { return false; }
+    startupScoreSuperseded = true;
+    if (webMidi.importAbort) { webMidi.importAbort.abort(); webMidi.importAbort = null; }
+    stopWebMidiPlaybackOnly();
     flushActiveWebMidiNotes();
     webMidi.activeTemplateId = "";
     applyImportedWebSession(sess);
