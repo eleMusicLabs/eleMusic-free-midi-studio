@@ -1,7 +1,9 @@
 """FastAPI application for eleMusic Free MIDI Studio (https://elemusic.studio)."""
 from __future__ import annotations
 
+import asyncio
 import json
+import math
 import mimetypes
 from pathlib import Path
 import re
@@ -33,6 +35,30 @@ TEMPLATES_DIR = APP_DIR / "templates"
 
 MAX_IMPORT_BYTES = 25 * 1024 * 1024
 MAX_JSON_BYTES = 2 * 1024 * 1024
+_RINGTONE_RIP_SEM = asyncio.Semaphore(2)
+
+
+class _PayloadTooLargeError(ValueError):
+    """Raised when a streamed upload body exceeds max_bytes."""
+
+
+async def _read_bounded_body(request: Request, max_bytes: int) -> bytes:
+    cl_header = request.headers.get("content-length", "").strip()
+    if cl_header:
+        try:
+            cl_val = int(cl_header)
+        except ValueError as exc:
+            raise ValueError("Invalid Content-Length header.") from exc
+        if cl_val > max_bytes:
+            raise _PayloadTooLargeError(f"Payload exceeds {max_bytes} bytes.")
+    buf = bytearray()
+    async for chunk in request.stream():
+        if not chunk:
+            continue
+        if len(buf) + len(chunk) > max_bytes:
+            raise _PayloadTooLargeError(f"Payload exceeds {max_bytes} bytes.")
+        buf.extend(chunk)
+    return bytes(buf)
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
@@ -563,11 +589,6 @@ async def api_ringtone_transcribe(request: Request) -> JSONResponse:
             },
             status_code=503,
         )
-    raw = await request.body()
-    if not raw:
-        return JSONResponse({"ok": False, "error": "empty_file", "message": "Uploaded audio file is empty."}, status_code=400)
-    if len(raw) > RR.MAX_RINGTONE_AUDIO_BYTES:
-        return JSONResponse({"ok": False, "error": "file_too_large", "message": "Choose an audio file up to 25 MB."}, status_code=413)
 
     raw_name = unquote(request.headers.get("x-file-name", "ringtone.mp3")).strip() or "ringtone.mp3"
     try:
@@ -575,31 +596,66 @@ async def api_ringtone_transcribe(request: Request) -> JSONResponse:
         duration_s = float(request.headers.get("x-duration-sec", "24") or 24.0)
     except ValueError:
         return JSONResponse({"ok": False, "error": "bad_window", "message": "Start and duration must be valid numbers."}, status_code=400)
+    if not (math.isfinite(start_s) and math.isfinite(duration_s)) or start_s < 0.0 or start_s > 600.0 or duration_s <= 0.0 or duration_s > 60.0:
+        return JSONResponse({"ok": False, "error": "bad_window", "message": "Start and duration must be finite values within range."}, status_code=400)
     auto_hook = request.headers.get("x-auto-hook", "0").strip().lower() in {"1", "true", "yes"}
 
-    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-    client_ip = forwarded or (request.client.host if request.client else "unknown")
+    client_ip = security.client_ip(request)
     try:
-        RR.check_and_record_rate_limit(client_ip)
+        RR.check_rate_limit(client_ip)
     except RR.RateLimitExceeded as exc:
         return JSONResponse({"ok": False, "error": "rate_limited", "rate_limited": True, "message": str(exc)}, status_code=429)
 
-    def _run_rip() -> dict:
-        doc = RR.transcribe_audio_bytes(
-            raw,
-            filename=raw_name,
-            start_s=start_s,
-            duration_s=duration_s,
-            auto_hook=auto_hook,
-        )
-        if isinstance(doc.get("session"), dict):
-            doc["session"] = ME.normalize_session(doc["session"])
-        return doc
+    try:
+        raw = await _read_bounded_body(request, RR.MAX_RINGTONE_AUDIO_BYTES)
+    except _PayloadTooLargeError:
+        return JSONResponse({"ok": False, "error": "file_too_large", "message": "Choose an audio file up to 25 MB."}, status_code=413)
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "error": "bad_request", "message": str(exc)}, status_code=400)
+    if not raw:
+        return JSONResponse({"ok": False, "error": "empty_file", "message": "Uploaded audio file is empty."}, status_code=400)
 
     try:
-        payload = await run_in_threadpool(_run_rip)
-        return JSONResponse(payload)
-    except PermissionError as exc:
-        return JSONResponse({"ok": False, "error": "clean_rip_disabled", "message": str(exc)}, status_code=503)
-    except (ME.MidiStudioError, ValueError, TypeError, subprocess.TimeoutExpired) as exc:
-        return JSONResponse({"ok": False, "error": "transcribe_failed", "message": str(exc)}, status_code=400)
+        await asyncio.wait_for(_RINGTONE_RIP_SEM.acquire(), timeout=15.0)
+    except asyncio.TimeoutError:
+        return JSONResponse(
+            {"ok": False, "error": "server_busy", "message": "Ringtone transcriber is busy; falling back to local browser analysis."},
+            status_code=503,
+        )
+
+    recorded_ts: float | None = None
+    try:
+        try:
+            recorded_ts = RR.check_and_record_rate_limit(client_ip)
+        except RR.RateLimitExceeded as exc:
+            return JSONResponse({"ok": False, "error": "rate_limited", "rate_limited": True, "message": str(exc)}, status_code=429)
+
+        def _run_rip() -> dict:
+            doc = RR.transcribe_audio_bytes(
+                raw,
+                filename=raw_name,
+                start_s=start_s,
+                duration_s=duration_s,
+                auto_hook=auto_hook,
+            )
+            if isinstance(doc.get("session"), dict):
+                doc["session"] = ME.normalize_session(doc["session"])
+            return doc
+
+        try:
+            payload = await run_in_threadpool(_run_rip)
+            return JSONResponse(payload)
+        except PermissionError as exc:
+            if recorded_ts is not None:
+                RR.refund_global_rate_limit_hit(recorded_ts)
+            return JSONResponse({"ok": False, "error": "clean_rip_disabled", "message": str(exc)}, status_code=503)
+        except RR.UpstreamRipError as exc:
+            if recorded_ts is not None:
+                RR.refund_global_rate_limit_hit(recorded_ts)
+            return JSONResponse({"ok": False, "error": "upstream_unavailable", "message": str(exc)}, status_code=502)
+        except (ME.MidiStudioError, ValueError, TypeError, subprocess.TimeoutExpired) as exc:
+            if recorded_ts is not None:
+                RR.refund_global_rate_limit_hit(recorded_ts)
+            return JSONResponse({"ok": False, "error": "transcribe_failed", "message": str(exc)}, status_code=400)
+    finally:
+        _RINGTONE_RIP_SEM.release()

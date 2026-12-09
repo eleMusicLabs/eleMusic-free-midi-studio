@@ -54,6 +54,77 @@ def _yin_pitch_hz(frame: list[float], sr: int) -> float:
     return sr_eff / float(chosen)
 
 
+def _estimate_bpm_from_mono(mono: list[float], sr: int) -> int:
+    hop = max(64, int(round(sr * 0.012)))
+    hop_s = hop / float(sr)
+    nf = len(mono) // hop
+    if nf < int(4.0 / hop_s):
+        return 120
+    env: list[float] = []
+    prev = 0.0
+    for fi in range(nf):
+        base = fi * hop
+        seg = mono[base:base + hop]
+        rms = math.sqrt(sum(x * x for x in seg) / float(hop))
+        env.append(max(0.0, rms - prev))
+        prev = rms
+    zenv: list[float] = []
+    peak = 0.0
+    for i in range(nf):
+        a, b = max(0, i - 16), min(nf, i + 17)
+        mu = sum(env[a:b]) / float(b - a)
+        zv = max(0.0, env[i] - mu)
+        zenv.append(zv)
+        if zv > peak:
+            peak = zv
+    if peak < 1e-3:
+        return 120
+
+    def corr_at(lag_f: float) -> float:
+        li = int(lag_f)
+        frac = lag_f - li
+        if li <= 2 or li + 2 >= nf:
+            return 0.0
+        n = nf - li - 1
+        acc = 0.0
+        for m in range(n):
+            v2 = zenv[m + li] * (1.0 - frac) + zenv[m + li + 1] * frac
+            acc += zenv[m] * v2
+        return acc / float(max(1, n))
+
+    best_bpm = 120
+    best_sc = -1.0
+    cand_c1: dict[int, float] = {}
+    cand_c4: dict[int, float] = {}
+    cand_sc: dict[int, float] = {}
+    for cb in range(78, 173):
+        lag = 60.0 / cb / hop_s
+        if lag <= 3.0 or lag >= nf * 0.5:
+            continue
+        c1 = corr_at(lag)
+        c2 = corr_at(2.0 * lag)
+        c4 = corr_at(4.0 * lag) if (4.0 * lag + 4.0 < nf) else c2
+        ch = corr_at(0.5 * lag)
+        cand_c1[cb] = c1
+        cand_c4[cb] = c4
+        prior = math.exp(-0.5 * ((cb - 120.0) / 48.0) ** 2)
+        sc = (c1 + 0.45 * c2 + 0.45 * c4 + 0.22 * ch) * (0.88 + 0.12 * prior)
+        cand_sc[cb] = sc
+        if sc > best_sc:
+            best_sc = sc
+            best_bpm = cb
+    up32 = int(round(best_bpm * 1.5))
+    if (
+        88 <= best_bpm <= 114
+        and up32 in cand_sc
+        and cand_sc[up32] >= 0.78 * best_sc
+        and cand_c1[up32] >= 0.55 * cand_c1[best_bpm]
+        and cand_c4[up32] >= 1.05 * cand_c4[best_bpm]
+    ):
+        best_bpm = up32
+    return best_bpm if best_sc > 0.0 else 120
+
+
 def import_wav_bytes_to_session(data: bytes, *, fallback_title: str = "Imported Audio Melody") -> tuple[dict, dict]:
     """Decode uncompressed 8/16/24/32-bit PCM WAV bytes via Python stdlib wave + YIN pitch tracking."""
     if len(data) > MAX_WAV_BYTES:
@@ -105,7 +176,7 @@ def import_wav_bytes_to_session(data: bytes, *, fallback_title: str = "Imported 
 
     win = max(256, int(eff_sr * 0.045))
     hop = max(128, int(eff_sr * 0.02))
-    bpm = 120
+    bpm = _estimate_bpm_from_mono(mono, eff_sr)
     q_per_sec = bpm / 60.0
 
     frames_midi: list[tuple[float, int]] = []

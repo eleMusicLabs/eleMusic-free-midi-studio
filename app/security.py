@@ -81,10 +81,19 @@ def _extract_host(raw_host: str) -> str:
         return first.split(":")[0].strip().lower()
 
 
+TRUSTED_HF_SPACE_HOSTS = frozenset({
+    "elemusic-elemusic-free-midi-studio.hf.space",
+    "elemusic-elemusic-free-midi-studio.static.hf.space",
+    "elemusiclabs-elemusic-free-midi-studio.hf.space",
+    "elemusiclabs-elemusic-free-midi-studio.static.hf.space",
+})
+
+
 def client_ip(request: Request) -> str:
-    cf_ip = request.headers.get("cf-connecting-ip", "").strip()
-    if cf_ip:
-        return cf_ip[:64]
+    if os.environ.get("TRUST_CF_CONNECTING_IP", "").strip() == "1" and request.headers.get("cf-ray", "").strip():
+        cf_ip = request.headers.get("cf-connecting-ip", "").strip()
+        if cf_ip:
+            return cf_ip[:64]
     xff = request.headers.get("x-forwarded-for", "")
     if xff:
         parts = [p.strip() for p in xff.split(",") if p.strip()]
@@ -94,10 +103,7 @@ def client_ip(request: Request) -> str:
 
 
 def _is_trusted_hf_space_host(hostname: str) -> bool:
-    h = (hostname or "").lower()
-    return (h.endswith(".hf.space") or h.endswith(".static.hf.space")) and (
-        h.startswith("elemusic-") or h.startswith("elemusiclabs-")
-    )
+    return (hostname or "").lower() in TRUSTED_HF_SPACE_HOSTS
 
 
 class SecurityMiddleware(BaseHTTPMiddleware):
@@ -119,7 +125,7 @@ class SecurityMiddleware(BaseHTTPMiddleware):
             preflight = Response(status_code=204)
             preflight.headers["Access-Control-Allow-Origin"] = f"https://{origin_host}"
             preflight.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
-            preflight.headers["Access-Control-Allow-Headers"] = "Content-Type, X-File-Name"
+            preflight.headers["Access-Control-Allow-Headers"] = "Content-Type, X-File-Name, X-Start-Sec, X-Duration-Sec, X-Auto-Hook"
             preflight.headers["Access-Control-Max-Age"] = "86400"
             preflight.headers["Vary"] = "Origin"
             return preflight
@@ -130,12 +136,18 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                     {"ok": False, "error": "rate_limited", "message": "Too many requests. Please wait a moment and try again."},
                     status_code=429,
                 )
-            if origin and origin != "null":
+            sec_fetch_site = request.headers.get("sec-fetch-site", "").strip().lower()
+            if origin == "null" or (sec_fetch_site == "cross-site" and not trusted_hf_cors):
+                return JSONResponse(
+                    {"ok": False, "error": "origin_refused", "message": "Cross-origin POST requests are not allowed."},
+                    status_code=403,
+                )
+            if origin:
                 canon_host = (urlsplit(canonical_origin()).hostname or "elemusic.studio").lower()
                 allowed_hosts = {host, canon_host}
                 if host in ("localhost", "127.0.0.1", "::1", "testserver"):
                     allowed_hosts.update({"localhost", "127.0.0.1", "::1", "testserver"})
-                if origin_host and host and origin_host not in allowed_hosts and not trusted_hf_cors:
+                if (not origin_host) or (host and origin_host not in allowed_hosts and not trusted_hf_cors):
                     return JSONResponse(
                         {"ok": False, "error": "origin_refused", "message": "Cross-origin POST requests are not allowed."},
                         status_code=403,
