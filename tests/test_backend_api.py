@@ -75,7 +75,8 @@ def test_pages_seo_aeo_and_paid_service_links() -> None:
 
     home_html = client.get("/").text
     assert "eleMusic Free MIDI Studio" in home_html
-    assert "eleMusic Create (Paid Songs)" in home_html
+    assert "eleMusic Create (Songs &amp; Albums)" in home_html
+    assert 'href="https://create.elemusiclabs.com/?release=album"' in home_html
     assert "https://create.elemusiclabs.com/login?utm_source=elemusic.studio" in home_html
     assert "studio.elemusiclabs.com" not in home_html
     assert "ms-note-labels-btn" in home_html

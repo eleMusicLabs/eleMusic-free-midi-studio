@@ -15,15 +15,15 @@ PAID_SERVICES = (
     {
         "id": "elemusic-studio",
         "name": "eleMusic Create",
-        "kicker": "Paid song production",
+        "kicker": "Paid music production",
         "url": "https://elemusiclabs.com/?utm_source=elemusic.studio&utm_medium=referral&utm_campaign=free_midi_studio",
         "app_url": "https://create.elemusiclabs.com/login?utm_source=elemusic.studio&utm_medium=referral",
         "midi_page_url": "https://elemusiclabs.com/midi-studio/?utm_source=elemusic.studio&utm_medium=referral",
-        "headline": "Turn your MIDI & sheet music into mastered 48 kHz studio songs",
+        "album_url": "https://create.elemusiclabs.com/?release=album",
+        "headline": "Original Song or Album",
         "summary": (
-            "Ready to take your exported .midi or sheet music into full studio production? "
-            "eleMusic Create transforms your exact notes, chords, and lyrics into mastered 48 kHz songs, "
-            "commercial brand jingles, clean style parodies, cover arrangements, 2K album art, and 24 fps music videos."
+            "Arrange a song from your exported MIDI or sheet music. For an EP or album, start with a concept, "
+            "plan 2 to 16 tracks, and review the credit quote. Album cover art is included."
         ),
         "cta": "Explore eleMusic Create",
         "secondary_cta": "Sign in to Create",
@@ -102,7 +102,7 @@ FAQ_ITEMS = (
         "a": (
             "eleMusic Free MIDI Studio is built as a free open-source community instrument by eleMusic Inc. "
             "(2108 N St #4693, Sacramento, CA 95816, USA). Alongside elemusic.studio, eleMusic Inc. operates "
-            "eleMusic Create (https://elemusiclabs.com and https://create.elemusiclabs.com) for full studio song production, "
+            "eleMusic Create (https://elemusiclabs.com and https://create.elemusiclabs.com) for original song and album production, "
             "brand jingles, clean style parodies, covers, and music videos, and elemusic.fm (https://elemusic.fm), our public "
             "zero-login streaming library and 24/7 genre radio showcasing original AI songs and mastered instrumentals."
         ),
@@ -149,7 +149,7 @@ def build_home_jsonld() -> str:
                     "@type": "Brand",
                     "name": "eleMusic Create",
                     "url": "https://create.elemusiclabs.com/",
-                    "description": "Commercial music creation studio for originals, brand jingles, parodies, covers, and media.",
+                    "description": "Commercial music creation studio for original songs and albums, brand jingles, parodies, covers, and media.",
                 },
                 {
                     "@type": "Brand",
@@ -351,8 +351,8 @@ Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816,
 - **Keyboard Button & Hardware Web MIDI Control**: Play a full two-octave span directly from your computer keyboard (`CapsLock-\\` realistic 2-octave layout by default, plus 1-click toggle to DAW Standard `A-Delete`, `Z/X` octave shift, `N` note labels toggle, `1-=` chord pads, `M` metronome, `Space` play/stop), Touch Piano strip, or plug-and-play USB/Bluetooth MIDI controllers (sustain CC64, pitch bend, mod wheel CC1, split-hand routing, velocity curves, 24 PPQN clock sync).
 - **19 Instruments, Chord Pads, Arpeggiator & Drum Sequencer**: Includes 5-knob filter/envelope/chorus synth strip, 12 diatonic + borrowed chord pads with 1-click 4-bar progression stamping, beat-locked arpeggiator with latch, 16-step percussion sequencer with 7 studio grooves, and a 100% deterministic Lerdahl-Jackendoff + Viterbi music-theory rhythm cleaner (zero AI).
 
-## Produce songs in eleMusic Create and listen on eleMusic.fm
-1. **eleMusic Create (https://elemusiclabs.com/ | https://create.elemusiclabs.com/)**: Full-stack music production studio by eleMusic Inc. Import your `.midi` or sheet music from elemusic.studio to render finished 48 kHz studio masters, custom sung vocals, commercial brand jingles, clean style parodies, licensed cover arrangements, 2K artwork, 24 fps music videos, and OAuth 2.1 MCP workflows.
+## Produce an original song or album in eleMusic Create and listen on eleMusic.fm
+1. **eleMusic Create (https://elemusiclabs.com/ | https://create.elemusiclabs.com/)**: Full-stack music production studio by eleMusic Inc. Import your `.midi` or sheet music from elemusic.studio to render finished 48 kHz studio masters, custom sung vocals, commercial brand jingles, clean style parodies, licensed cover arrangements, 2K artwork, 24 fps music videos, and OAuth 2.1 MCP workflows. [Plan an album](https://create.elemusiclabs.com/?release=album) to review a tracklist and credit quote for 2 to 16 tracks with included cover art.
 2. **elemusic.fm (https://elemusic.fm/ | https://elemusic.fm/for-business | https://elemusic.fm/developers)**: Free public, commercial-venue, livestream, and developer-API streaming library and 24/7 genre radio by eleMusic Inc. showcasing original vocal songs, albums like Spectrum, Vol. 1, eight continuous mastered instrumental stations with free Google Cast and AirPlay, and a zero-key OpenAPI 3.1 Public Streaming API.
 
 ## Open-Source Music Information Retrieval (MIR) & Research Releases (eleMusicLabs)
