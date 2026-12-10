@@ -392,3 +392,67 @@ def test_codebase_hygiene_zero_ai_zero_inline_styles_zero_em_dash() -> None:
             assert not re.search(r"style\s*=\s*[\"\x27]", txt), f"Inline style attribute found in {p}"
         if p.name not in {"seo_content.py", "README.md", "index.html", "about.html", "THIRD-PARTY-NOTICES.md", "vexflow.js"}:
             assert not ai_re.search(txt), f"AI dependency keyword found in {p}"
+
+
+def test_share_store_s3_r2_multi_instance_round_trip(monkeypatch, tmp_path) -> None:
+    import httpx
+    from app import share_store as SHARES
+
+    objects: dict[str, bytes] = {}
+    auth_headers: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        auth = request.headers.get("Authorization", "")
+        assert auth.startswith("AWS4-HMAC-SHA256 Credential=test-access/")
+        assert "x-amz-content-sha256" in request.headers
+        auth_headers.append(auth)
+        key = request.url.path
+        if request.method == "PUT":
+            objects[key] = request.content
+            return httpx.Response(200)
+        if request.method == "GET":
+            if key not in objects:
+                return httpx.Response(404)
+            return httpx.Response(200, content=objects[key])
+        return httpx.Response(405)
+
+    monkeypatch.setattr(SHARES, "_HTTP_TRANSPORT", httpx.MockTransport(handler))
+    monkeypatch.setenv("SHARE_S3_BUCKET", "elemusic-free-midi-shares")
+    monkeypatch.setenv("SHARE_S3_ENDPOINT", "https://object.example.test")
+    monkeypatch.setenv("SHARE_S3_REGION", "auto")
+    monkeypatch.setenv("SHARE_S3_ACCESS_KEY_ID", "test-access")
+    monkeypatch.setenv("SHARE_S3_SECRET_ACCESS_KEY", "test-secret")
+
+    # Instance A writes share link with its own ephemeral SQLite DB
+    monkeypatch.setenv("SHARE_DB_PATH", str(tmp_path / "instance-a.sqlite3"))
+    tpl = client.get("/api/templates/canon-in-d").json()["session"]
+    sh_res = client.post("/api/share", json={"session": tpl})
+    assert sh_res.status_code == 200
+    slug = sh_res.json()["slug"]
+    assert f"/elemusic-free-midi-shares/free-midi-shares/{slug}.json" in objects
+
+    # Instance B starts with an empty ephemeral SQLite DB and reads the share link via S3/R2
+    monkeypatch.setenv("SHARE_DB_PATH", str(tmp_path / "instance-b.sqlite3"))
+    sh_get = client.get(f"/api/share/{slug}")
+    assert sh_get.status_code == 200
+    assert sh_get.json()["session"]["title"] == tpl["title"]
+    puts_and_gets_after_miss = len(auth_headers)
+    assert puts_and_gets_after_miss == 2
+
+    # Second read on Instance B hits local SQLite cache with zero upstream GETs
+    sh_get_cached = client.get(f"/api/share/{slug}")
+    assert sh_get_cached.status_code == 200
+    assert len(auth_headers) == puts_and_gets_after_miss
+
+    # Default AWS S3 mode (no SHARE_S3_ENDPOINT) resolves 'auto' region to 'us-west-2' consistently
+    monkeypatch.delenv("SHARE_S3_ENDPOINT", raising=False)
+    monkeypatch.delenv("SHARE_S3_REGION", raising=False)
+    aws_cfg = SHARES._s3_config()
+    assert aws_cfg is not None
+    assert aws_cfg["region"] == "us-west-2"
+    assert aws_cfg["endpoint"] == "https://s3.us-west-2.amazonaws.com"
+
+    # Uppercase host and default :443 port normalize cleanly for SigV4 host matching
+    monkeypatch.setenv("SHARE_S3_ENDPOINT", "https://OBJECT.EXAMPLE.TEST:443")
+    norm_cfg = SHARES._s3_config()
+    assert norm_cfg is not None and norm_cfg["endpoint"] == "https://object.example.test"
