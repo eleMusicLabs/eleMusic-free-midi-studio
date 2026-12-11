@@ -131,7 +131,9 @@ def build_home_jsonld() -> str:
             "sameAs": [
                 "https://elemusic.studio/",
                 "https://elemusiclabs.com/",
+                "https://create.elemusiclabs.com/login",
                 "https://elemusic.fm/",
+                "https://www.linkedin.com/company/elemusic",
                 "https://www.youtube.com/@elemusiclabs",
                 "https://github.com/eleMusicLabs",
                 GITHUB_REPO_URL,
@@ -302,13 +304,13 @@ SITEMAP_XML = """<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://elemusic.studio/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://elemusic.studio/about</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -341,6 +343,7 @@ Canonical URL: https://elemusic.studio/
 Open-Source Repository (MIT): https://github.com/eleMusicLabs/eleMusic-free-midi-studio
 GitHub Organization: https://github.com/eleMusicLabs
 Hugging Face Hub & Space: https://huggingface.co/elemusic | https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio
+Official LinkedIn: https://www.linkedin.com/company/elemusic
 Official YouTube Channel: https://www.youtube.com/@elemusiclabs
 Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816, USA | hello@elemusiclabs.com)
 
@@ -358,7 +361,7 @@ Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816,
 ## Open-Source Music Information Retrieval (MIR) & Research Releases (eleMusicLabs)
 - [elemusic-melodia](https://github.com/eleMusicLabs/elemusic-melodia) ([Hugging Face](https://huggingface.co/elemusic/elemusic-melodia-v1)): Apache-2.0 clean-room Python/NumPy/SciPy implementation of Salamon & Gomez (2012) predominant-melody pitch contour extraction (AGPL-free).
 - [elemusic-voicedetect](https://github.com/eleMusicLabs/elemusic-voicedetect) ([Hugging Face](https://huggingface.co/elemusic/elemusic-voicedetect-v1)): Apache-2.0 compact 6.38 MiB neural vocal and speech bleed detector trained from scratch on CC BY 4.0 and CC0 audio.
-- [yue2-sft-kto-trainer](https://github.com/eleMusicLabs/yue2-sft-kto-trainer) ([Hugging Face](https://huggingface.co/elemusic/yue2-sft-kto-trainer)): Apache-2.0 SFT-anchored and cadence-preserving KTO LoRA trainer for YuE2-3B, paired with non-commercial research adapters `YuE2-3B-elemusic-kto-v3` and `YuE2-3B-elemusic-lead-v1`.
+- [yue2-sft-kto-trainer](https://huggingface.co/elemusic/yue2-sft-kto-trainer): Apache-2.0 SFT-anchored and cadence-preserving KTO LoRA trainer for YuE2-3B, paired with non-commercial research adapters `YuE2-3B-elemusic-kto-v3` and `YuE2-3B-elemusic-lead-v1`.
 
 ## Key Pages & Machine-Readable Endpoints
 - [Free MIDI Studio Workstation](https://elemusic.studio/): Instant browser DAW, sheet music importer/exporter, and keyboard/MIDI controller

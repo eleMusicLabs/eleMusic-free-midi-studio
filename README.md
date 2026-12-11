@@ -80,12 +80,12 @@ Companion open-source audio and Music Information Retrieval (MIR) packages on [G
 
 - **[elemusic-melodia](https://github.com/eleMusicLabs/elemusic-melodia)** ([Hugging Face](https://huggingface.co/elemusic/elemusic-melodia-v1), `Apache-2.0`) - Clean-room, AGPL-free Python/NumPy/SciPy implementation of Salamon & Gomez (2012) predominant-melody `f0` contour extraction (`r = 0.9767`, `42.3x` real-time).
 - **[elemusic-voicedetect](https://github.com/eleMusicLabs/elemusic-voicedetect)** ([Hugging Face](https://huggingface.co/elemusic/elemusic-voicedetect-v1), `Apache-2.0`) - Compact `6.38 MiB` neural vocal & speech bleed detector trained from scratch on `CC BY 4.0` / `CC0` audio (`0.9467` ROC-AUC, `0.0000` solo-instrument FPR).
-- **[yue2-sft-kto-trainer](https://github.com/eleMusicLabs/yue2-sft-kto-trainer)** ([Hugging Face](https://huggingface.co/elemusic/yue2-sft-kto-trainer), `Apache-2.0`) - Rejection-sampling SFT-anchored & cadence-preserving KTO LoRA trainer for `m-a-p/YuE2-3B`.
+- **[yue2-sft-kto-trainer](https://huggingface.co/elemusic/yue2-sft-kto-trainer)** (`Apache-2.0`) - Rejection-sampling SFT-anchored & cadence-preserving KTO LoRA trainer for `m-a-p/YuE2-3B`.
 
 ---
 
 ## About & License
 
-Built and maintained by **[eleMusic Labs](https://github.com/eleMusicLabs)** ([elemusic.studio](https://elemusic.studio) · [Hugging Face](https://huggingface.co/elemusic)).
+Built and maintained by **[eleMusic Labs](https://elemusiclabs.com)** ([GitHub](https://github.com/eleMusicLabs) · [elemusic.studio](https://elemusic.studio) · [eleMusic.fm](https://elemusic.fm) · [LinkedIn](https://www.linkedin.com/company/elemusic) · [Hugging Face](https://huggingface.co/elemusic)).
 
 Released under the [MIT License](LICENSE) by **eleMusic Inc.** (`2108 N St #4693, Sacramento, CA 95816, USA`). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for VexFlow, PDF.js, SMuFL, and Source Serif 4 attributions.
