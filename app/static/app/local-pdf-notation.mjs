@@ -447,7 +447,17 @@ function printedHarmony(page, staff, bars, sounding) {
   const lines=[];
   for (const group of groups) {
     const out=[];let invalid=false;
+    // The compatibility PDF decoder can split "Dm" into adjacent "D" and
+    // "m" text runs from one printed symbol. Never join spaced text labels.
+    const tokens=[];
     for (const w of group.sort((a,b)=>a.x-b.x)) {
+      const prev=tokens.at(-1), gapX=prev ? w.x-prev.x-prev.width : Infinity;
+      if (prev && /^[A-G]/.test(prev.text) && !/^[A-G]/.test(w.text) &&
+          gapX>=-.12*gap && gapX<=.2*gap) {
+        prev.text+=w.text.trim(); prev.width=w.x+w.width-prev.x;
+      } else tokens.push({...w});
+    }
+    for (const w of tokens) {
       const superscripts=near.filter(other=>other!==w && other.y<w.y-.4*gap &&
         other.y>w.y-1.8*gap && Math.abs(other.x-(w.x+(w.width || 0)))<.35*gap);
       if (superscripts.length>1) { invalid=true;break; }
