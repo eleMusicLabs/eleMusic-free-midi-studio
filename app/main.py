@@ -206,6 +206,11 @@ async def robots_txt() -> Response:
     return PlainTextResponse(SEO.ROBOTS_TXT, headers={"Cache-Control": "public, max-age=3600"})
 
 
+@app.api_route("/fb024fc7dbc7f0e9974c9057f5d3e5bf.txt", methods=["GET", "HEAD"], response_class=PlainTextResponse)
+async def indexnow_key() -> Response:
+    return PlainTextResponse("fb024fc7dbc7f0e9974c9057f5d3e5bf\n", headers={"Cache-Control": "public, max-age=3600"})
+
+
 @app.api_route("/sitemap.xml", methods=["GET", "HEAD"])
 async def sitemap_xml() -> Response:
     return Response(content=SEO.SITEMAP_XML, media_type="application/xml; charset=utf-8", headers={"Cache-Control": "public, max-age=3600"})
