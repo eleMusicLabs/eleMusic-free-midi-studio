@@ -61,7 +61,8 @@ function pageSystems(page) {
         g.x<=st.left+8*st.gap && g.y>=st.top-st.gap && g.y<=st.bottom+st.gap)?.label;
       const brace=page.glyphs.some(g=>(g.label==='brace' || g.label==='bracket') &&
         g.x>=staff.left-3*staff.gap && g.x<=staff.left+staff.gap &&
-        g.y>=prior.bottom-.25*staff.gap && g.y<=staff.top+.25*staff.gap);
+        // A brace stamped on the bottom line belongs to the staves above it.
+        g.y>prior.bottom+.35*staff.gap && g.y<=staff.bottom+.25*staff.gap);
       const upper=startClef(prior), lower=startClef(staff);
       const alignedBars=staff.barlines.filter(s => s.x1>staff.left + 2*staff.gap && s.x1<staff.right - 2*staff.gap &&
         prior.barlines.some(p => Math.abs(p.x1-s.x1) < staff.gap*.25)).length >= 2;
@@ -181,14 +182,17 @@ function stemFor(head, segments, gap) {
   return best;
 }
 
-function blackDuration(group, segments, glyphs, gap) {
+function blackDuration(group, segments, glyphs, gap, flagsAcrossStaves) {
   const stem = group.stem;
   if (!stem) return 1;
   const top = yLow(stem), bottom = yHigh(stem);
   const y = group.notes.reduce((v,n)=>v+n.y,0)/group.notes.length;
   const tip = Math.abs(top-y) > Math.abs(bottom-y) ? top : bottom;
   const flag = glyphs.find(g => /^flag(8th|16th|32nd|64th)/.test(g.label) &&
-    Math.abs(g.x-stem.x1) < gap*1.3 && Math.abs(g.y-tip) < gap*2.5);
+    Math.abs(g.x-stem.x1) < gap*1.3 && Math.abs(g.y-tip) < gap*2.5) ||
+    // A flag at the end of a cross-staff stem may sit nearer the neighboring
+    // staff than its notehead. Recover it only at the actual stem tip.
+    flagsAcrossStaves.find(g => Math.abs(g.x-stem.x1) < gap*.35 && Math.abs(g.y-tip) < gap*.55);
   if (flag) return 4/parseInt(flag.label.slice(4),10);
   const offsets = [];
   for (const beam of segments) {
@@ -202,7 +206,7 @@ function blackDuration(group, segments, glyphs, gap) {
   return 1/2**Math.min(4,offsets.length);
 }
 
-function staffEvents(st, symbols, segments, signature, previous, idx) {
+function staffEvents(st, symbols, segments, signature, previous, idx, flagsAcrossStaves) {
   const accidentals = symbols.filter(g=>isAccidental(g) && !signature.skip.has(g));
   const available = new Set(accidentals);
   const local = new Map();
@@ -241,7 +245,7 @@ function staffEvents(st, symbols, segments, signature, previous, idx) {
       const mid=e.notes.reduce((v,n)=>v+n.y,0)/e.notes.length;
       e.voice = mid-yLow(e.stem) >= yHigh(e.stem)-mid ? 'up' : 'down';
     }
-    if (e.label==='noteheadBlack') e.dur = blackDuration(e,segments,symbols,st.gap);
+    if (e.label==='noteheadBlack') e.dur = blackDuration(e,segments,symbols,st.gap,flagsAcrossStaves);
     const ys = e.notes.length ? e.notes.map(n=>n.y) : [e.y];
     const dots = symbols.filter(g=>g.label==='augmentationDot' && g.x>e.x && g.x-e.x<2.9*st.gap &&
       ys.some(y=>Math.abs(y-g.y)<st.gap*.65) && !groups.some(next=>next.x>e.x+st.gap*.5 && next.x<g.x-st.gap*.3));
@@ -497,7 +501,7 @@ function quarterAtX(x, bars) {
   return last.startQ + last.lengthQ;
 }
 
-function extractSystemLyrics(page, system, nextSystemTop, systemBars) {
+function extractSystemLyrics(page, system, nextSystemTop, systemBars, sungStaves) {
   if (!page.words?.length || !systemBars.length) return [];
   const first = system[0], gap = first.gap || 4;
   const minX = first.left - 2 * gap, maxX = first.right + 3 * gap;
@@ -582,6 +586,12 @@ function extractSystemLyrics(page, system, nextSystemTop, systemBars) {
       }
       built = built.replace(/\s+/g, " ").trim();
       if (!built || !/[A-Za-z]/.test(built)) continue;
+      // A lyric row under a staff is evidence for its role when multiple
+      // distinct syllables line up with actual noteheads in that staff.
+      const heads = st.glyphs.filter(isHead);
+      const aligned = tokens.filter((t,k) => (!k || t.x - tokens[k-1].x > gap) &&
+        heads.some(note => Math.abs(note.x - t.x) <= 2 * gap));
+      if (aligned.length >= 2) sungStaves.add(j);
       const verse = explicitVerse !== null ? explicitVerse : verseIndex;
       verseIndex = Math.max(verseIndex, verse + 1);
       items.push({
@@ -624,7 +634,7 @@ export function readNotationPages(pages, {previousMeter, previousFifths, signal}
   const tracks = {};
   const keyChanges=[], measureStarts=[], lyricItems=[], writtenHarmony=[];
   const continuations=new Set(), ties=new Map();
-  let outgoing=[];
+  let outgoing=[], priorVocalStaff=null, priorStaffCount=0;
   let firstFifths, currentFifths=previousFifths ?? 0;
   let firstMeter, meter=previousMeter, bars=0, quarter=0, lineState=[];
   const rhythmReviewMeasures=[];
@@ -659,13 +669,27 @@ export function readNotationPages(pages, {previousMeter, previousFifths, signal}
       const nextSystemTop = systems[sysIdx + 1]?.[0]?.top ?? null;
       const first = system[0], gap=first.gap;
       const sounding=[], systemStart=quarter, systemBars=[];
-      const edges = barEdges(first);
+      let edges = barEdges(first);
+      if (system.length > 1) {
+        // An isolated note stem can run exactly from line one to line five.
+        // Parallel parts on a connected system share the printed bar columns.
+        const otherEdges = system.slice(1).map(barEdges);
+        const shared = edges.filter((x,i) => i === 0 || i === edges.length - 1 ||
+          otherEdges.every(row => row.some(other => Math.abs(x-other) < .45*gap)));
+        // A system containing only one bar has no internal column to confirm.
+        // A cross-staff stroke at both margins still establishes its full span.
+        const outer = system.at(-1);
+        const spansSystemAt = x => first.barlines.some(line => Math.abs(line.x1-x) < gap &&
+          yLow(line) <= first.top + gap*.35 && yHigh(line) >= outer.bottom - gap*.35);
+        if (shared.length > 2 || (spansSystemAt(edges[0]) && spansSystemAt(edges.at(-1)))) edges = shared;
+      }
       const states = system.map((st,i)=>({bottom:lineState[i]?.bottom,
         fifths:lineState[i]?.fifths ?? currentFifths}));
       for (let i=0;i<edges.length-1;i++) {
         const left=edges[i],right=edges[i+1];
         const symbols=system.map(st=>st.glyphs.filter(g=>g.x>=left && g.x<right));
         const events=[];
+        const flagsAcrossStaves=symbols.flat().filter(g => /^flag(8th|16th|32nd|64th)/.test(g.label));
         const signatures=[];
         for (const [j,st] of system.entries()) {
           const s=symbols[j], state=states[j], clef=s.find(isClef);
@@ -683,7 +707,7 @@ export function readNotationPages(pages, {previousMeter, previousFifths, signal}
           signatures.push(state.fifths);
           const onStaff = page.segments.filter(l => Math.max(l.x1,l.x2)>=left-gap && Math.min(l.x1,l.x2)<=right+gap &&
             yHigh(l)>=st.top-10*gap && yLow(l)<=st.bottom+10*gap && !st.barlines.includes(l));
-          events.push(...staffEvents(st,s,onStaff,{...sig,current:state.fifths},state,j));
+          events.push(...staffEvents(st,s,onStaff,{...sig,current:state.fifths},state,j,flagsAcrossStaves));
         }
         if (!events.length && (i===0 || i===edges.length-2)) continue;
         if (!signatures.length && !events.length) continue;
@@ -700,17 +724,26 @@ export function readNotationPages(pages, {previousMeter, previousFifths, signal}
         const words=(page.words || []).filter(w=>w.x>=left && w.x<right &&
           w.y>=first.top-gap*7 && w.y<=system.at(-1).bottom+gap*7);
         applyTuplets(events,words,gap);
-        const {columns,length,uncertain}=schedule(events,gap,n*4/d,!bars&&!previousMeter);
+        // A double bar can close a short section and introduce a new pickup.
+        // Require agreement of the written durations across independent staves.
+        const doubleBarAt = edge => first.barlines.some(line => line.x1 > edge + .2*gap &&
+          line.x1 < edge + 1.2*gap);
+        const besideDoubleBar = system.length > 1 && (doubleBarAt(left) || doubleBarAt(right));
+        const durations = besideDoubleBar ? system.map((_,j) => {
+          const staffEvents = events.filter(e => e.staff === j);
+          return staffEvents.reduce((total,e) => total + e.dur, 0);
+        }) : [];
+        const partial = durations[0] > 0 && durations[0] < n*4/d &&
+          durations.every(value => Math.abs(value - durations[0]) < .001);
+        const barLength = partial ? durations[0] : n*4/d;
+        const {columns,length,uncertain}=schedule(events,gap,barLength,!bars&&!previousMeter);
         if (uncertain) rhythmReviewMeasures.push(bars+1);
         for (const c of columns) {
           for (const event of c.events) {
-            const role=event.staff===0 ? (system.length===1 && states[0].bottom<24 ? 'bass' : 'lead') :
-              event.staff===system.length-1 ? 'bass' : 'counter';
             const onset = event.onset ?? c.onset;
             for (const note of event.notes) {
               const entry={midi:note.midi,onset_q:quarter+onset,
                 dur_q:Math.min(event.dur,length-onset),velocity:80};
-              (tracks[role] ||= []).push(entry);
               sounding.push({x:note.x,y:note.y,staff:event.staff,event:entry});
             }
           }
@@ -721,7 +754,25 @@ export function readNotationPages(pages, {previousMeter, previousFifths, signal}
         bars++;
       }
       writtenHarmony.push(...printedHarmony(page,first,systemBars,sounding));
-      lyricItems.push(...extractSystemLyrics(page, system, nextSystemTop, systemBars));
+      const sungStaves = new Set();
+      lyricItems.push(...extractSystemLyrics(page, system, nextSystemTop, systemBars, sungStaves));
+      const labelled = system.filter(st => (page.words || []).some(word =>
+        word.x < st.left && word.x > st.left - 20*gap && word.y >= st.top - gap && word.y <= st.bottom + gap &&
+        /^(?:voice|vocal|singer|singstimme|voix|soprano|mezzo[- ]soprano|tenor|baritone|contralto)$/i.test(word.text.trim())));
+      let vocal = labelled.length === 1 ? system.indexOf(labelled[0]) :
+        sungStaves.size === 1 ? [...sungStaves][0] : null;
+      if (vocal == null && !labelled.length && !sungStaves.size && system.length === priorStaffCount) vocal = priorVocalStaff;
+      for (const note of sounding) {
+        const staff = note.staff;
+        let role;
+        if (vocal != null) role = staff === vocal ? 'lead' :
+          staff === system.length - 1 && (vocal === 0 || states[staff].bottom < 24) ? 'bass' : 'counter';
+        else role = staff === 0 ? (system.length === 1 && states[0].bottom < 24 ? 'bass' : 'lead') :
+          staff === system.length - 1 ? 'bass' : 'counter';
+        (tracks[role] ||= []).push(note.event);
+      }
+      priorVocalStaff = vocal;
+      priorStaffCount = system.length;
       const arcs=(page.curves || []).filter(a=>a.y1>=first.top-6*gap && a.y1<=system.at(-1).bottom+6*gap);
       const used=matchTies(arcs,sounding,gap,ties,continuations);
       const firstNotes=sounding.filter(n=>Math.abs(n.event.onset_q-systemStart)<.008);

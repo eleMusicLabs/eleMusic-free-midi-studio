@@ -210,7 +210,7 @@ function staffRows(page) {
       )
     ) {
       if (lines.filter((l) => l.parallel).length >= 3) {
-        throw Error('Studio could not determine the reading order across the columns on this page.');
+        throw Error('Create could not determine the reading order across the columns on this page.');
       }
       staves.push({
         lines,
@@ -571,7 +571,7 @@ function joinBoxes(boxes) {
   };
 }
 
-function readClef(page, list, at, stave, rows) {
+function readClef(page, list, at, stave, rows, expected) {
   // Bass dots and C-clef strokes sometimes form separate regions.
   const g = stave.gap;
   let best;
@@ -582,13 +582,16 @@ function readClef(page, list, at, stave, rows) {
       ['bass', 24],
       ['cClef', 28],
     ]) {
-      const floor = minFit > 0.5 && name === 'cClef' ? 0.62 : minFit;
+      if (expected && name !== expected.name) continue;
+      const floor = (minFit > 0.5 && name === 'cClef' ? 0.62 : minFit) - (expected ? 0.075 : 0);
       const fit = glyphFit(page, box, stave, rows, name);
       if (fit < floor || (best && fit <= best.fit)) continue;
       const refY = box.top - glyphs[name].top * g;
       const line = Math.round((stave.bottom - refY) / g);
       if (line < 0 || line > 4 || Math.abs(refY - (stave.bottom - line * g)) > 0.42 * g) continue;
-      best = { name, bottom: refDiatonic - 2 * line, fit, size, cropRight };
+      const bottom = refDiatonic - 2 * line;
+      if (expected && bottom !== expected.bottom) continue;
+      best = { name, bottom, fit, size, cropRight };
     }
   };
   for (let size = 1; size <= 3 && at + size <= list.length; ++size) {
@@ -625,6 +628,18 @@ function readClef(page, list, at, stave, rows) {
           }
         }
       }
+    }
+  }
+  if (!best && expected && first && first.left < stave.left + 4*g) {
+    const shape = glyphs[expected.name];
+    const reference = {treble:32,bass:24,cClef:28}[expected.name];
+    const top = stave.bottom - (reference-expected.bottom)/2*g + shape.top*g;
+    for (let x = Math.max(first.left, stave.left); x < Math.min(first.right, stave.left+5*g); x++) {
+      const right = Math.round(x+shape.width*g);
+      const last = list.findIndex((box,i) => i>=at && box.right >= right-0.3*g);
+      if (last < at || last > at+2) continue;
+      const box = cropInk(page,{left:x,right,top:Math.floor(top-.2*g),bottom:Math.ceil(top+(shape.height+.2)*g)},rows);
+      checkBox(box,last-at+1,.57,last===at && right < first.right-.8*g ? right : null);
     }
   }
   if (best && best.name === 'bass' && best.size === 1 && best.cropRight == null && at + 1 < list.length) {
@@ -689,20 +704,21 @@ function readSignature(page, list, start, stave, rows, clef) {
         for (let k = 0; k < n && quality >= threshold; ++k) {
           let bestFit = 0;
           for (const trim of [-0.08, 0, 0.07, 0.15]) {
-            const member = cropInk(
-              page,
-              {
-                ...box,
-                left: Math.round(box.left + k * width + (k ? trim * stave.gap : 0)),
-                right: Math.round(box.left + (k + 1) * width - (k + 1 < n ? trim * stave.gap : 0)) - 1,
-              },
-              rows,
-            );
-            if (!member) continue;
-            const center = member.top - glyphs[type].top * stave.gap;
-            const step = Math.round((2 * (stave.bottom - center)) / stave.gap);
-            if (step === first + offsets[count + k]) {
-              bestFit = Math.max(bestFit, glyphFit(page, member, stave, rows, type));
+            const left = Math.round(box.left + k * width + (k ? trim * stave.gap : 0));
+            const right = Math.round(box.left + (k + 1) * width - (k + 1 < n ? trim * stave.gap : 0)) - 1;
+            const targetStep = first + offsets[count + k];
+            const targetY = stave.bottom - targetStep * stave.gap / 2;
+            // A strip through joined accidentals can include the neighboring glyph's tail.
+            // In addition to the full strip, fit ink inside the expected accidental envelope
+            // at its written staff position. Keep the same pitch, size and shape checks.
+            for (const slack of n > 1 ? [null, 0.12] : [null]) {
+              const top = slack == null ? box.top : Math.max(box.top, Math.floor(targetY + (glyphs[type].top - slack) * stave.gap));
+              const bottom = slack == null ? box.bottom : Math.min(box.bottom, Math.ceil(targetY + (glyphs[type].top + glyphs[type].height + slack) * stave.gap));
+              const member = cropInk(page, { left, right, top, bottom }, rows);
+              if (!member) continue;
+              const center = member.top - glyphs[type].top * stave.gap;
+              const step = Math.round(2 * (stave.bottom - center) / stave.gap);
+              if (step === targetStep) bestFit = Math.max(bestFit, glyphFit(page, member, stave, rows, type));
             }
           }
           quality = Math.min(quality, bestFit);
@@ -758,7 +774,7 @@ function timeSignature(page, box, stave, rows) {
   return num && [2, 4, 8, 16].includes(den) ? `${num}/${den}` : null;
 }
 
-function hasLedgerLines(page, box, stave, step, centerX) {
+function hasLedgerLines(page, box, stave, step, centerX, requireCenteredLast = false) {
   const below = step < 0;
   const count = Math.floor(Math.max(0, below ? -step : step - 8) / 2);
   const g = stave.gap;
@@ -773,7 +789,11 @@ function hasLedgerLines(page, box, stave, step, centerX) {
         ++x
       ) {
         run = page.ink[y * page.width + x] ? run + 1 : 0;
-        longest = Math.max(longest, run);
+        // A stroke extending past *both* sides of this particular head is
+        // independent evidence of its line, even if resampling shifts the fit.
+        if (!requireCenteredLast || k < count ||
+            (x >= centerX + 0.68 * g && x - run + 1 <= centerX - 0.68 * g))
+          longest = Math.max(longest, run);
       }
     }
     if (longest < 1.45 * g) return false;
@@ -782,7 +802,7 @@ function hasLedgerLines(page, box, stave, step, centerX) {
 }
 
 // Vertical strokes long enough to be stems. Group adjacent columns of the same stem.
-function stemsIn(page, box, gap) {
+function stemsIn(page, box, gap, adjacentColumn) {
   const stems = [];
   for (let x = box.left; x <= box.right; ++x) {
     let start = box.top,
@@ -791,7 +811,8 @@ function stemsIn(page, box, gap) {
       top,
       bottom;
     for (let y = box.top; y <= box.bottom; ++y) {
-      if (!page.ink[y * page.width + x]) continue;
+      const pos = y * page.width + x;
+      if (!page.ink[pos] && !(adjacentColumn && x < box.right && page.ink[pos + 1])) continue;
       if (y - last > 2) start = y;
       if (y - start + 1 > longest) {
         longest = y - start + 1;
@@ -873,7 +894,18 @@ function readStem(page, box, stave, rows, stem) {
         });
       }
     }
-    candidates.sort((a, b) => b.fit - a.fit);
+    // With a deskewed ledger line, the head can look almost as round one
+    // half-step nearer the staff. Only the outer candidate requires an actual
+    // extended ledger stroke, which hasLedgerLines already established.
+    for (const head of candidates) {
+      head.rank = head.fit;
+      if (!page.deskewed || head.step % 2 || (head.step >= 0 && head.step <= 8)) continue;
+      const inward = candidates.find((other) => other.step === head.step + (head.step < 0 ? 1 : -1));
+      const centered = inward && head.fit >= 0.80 && hasLedgerLines(page, box, stave, head.step, cx, true);
+      if (inward && head.duration === inward.duration && (centered || inward.fit - head.fit <= 0.025))
+        head.rank = Math.max(head.fit, inward.fit + Number.EPSILON);
+    }
+    candidates.sort((a, b) => b.rank - a.rank);
     const heads = [];
     for (const head of candidates) {
       if (!heads.some((h) => Math.abs(h.step - head.step) <= 1)) heads.push(head);
@@ -933,14 +965,17 @@ function flagDuration(page, box, stave, note) {
     if (x > box.right || x >= page.width) continue;
     let run = 0,
       strokes = 0;
-    for (let off = 0; off <= Math.ceil(2.45 * g); ++off) {
+    // Flush the final run through the same staff-line check. Counting a partial
+    // staff rule at the window edge turns unflagged quarters into eighths.
+    const limit = Math.ceil(2.45 * g);
+    for (let off = 0; off <= limit + 1; ++off) {
       const yy = Math.round(tipY + dir * off);
-      if (yy < box.top || yy > box.bottom || yy < 0 || yy >= page.height) continue;
+      const inBox = off <= limit && yy >= box.top && yy <= box.bottom && yy >= 0 && yy < page.height;
       const inHead = heads.some(({ step }) => {
         const cy = stave.bottom - (step * g) / 2;
         return Math.abs(x - cx) < 0.82 * g && Math.abs(yy - cy) < 0.68 * g;
       });
-      if (!inHead && page.ink[yy * page.width + x]) ++run;
+      if (inBox && !inHead && page.ink[yy * page.width + x]) ++run;
       else {
         const firstY = yy - dir * run,
           lastY = yy - dir;
@@ -951,7 +986,6 @@ function flagDuration(page, box, stave, note) {
         run = 0;
       }
     }
-    if (run >= Math.max(1, Math.floor(0.16 * g))) ++strokes;
     counts.push(strokes);
   }
   const best = counts.length ? Math.max(...counts) : 0;
@@ -1006,8 +1040,20 @@ function validateNoteInk(page, box, stave, rows, notes) {
 }
 
 function noteEvents(page, box, stave, rows) {
+  try {
+    return readNoteEvents(page, box, stave, rows, false);
+  } catch (error) {
+    if (!page.deskewed) throw error;
+    // Nearest-neighbor rotation can divide one thin printed stem between
+    // adjoining pixel columns. Retry only rejected regions, retaining the
+    // normal stem length, notehead, ledger, duration and unexplained-ink checks.
+    return readNoteEvents(page, box, stave, rows, true);
+  }
+}
+
+function readNoteEvents(page, box, stave, rows, adjacentColumn) {
   const g = stave.gap;
-  const stems = stemsIn(page, box, g);
+  const stems = stemsIn(page, box, g, adjacentColumn);
   if (!stems.length) {
     const cx = (box.left + box.right) / 2;
     const minStep = Math.floor((2 * (stave.bottom - box.bottom)) / g) - 1;
@@ -1040,7 +1086,15 @@ function noteEvents(page, box, stave, rows) {
   const notes = [];
   for (const stem of stems) {
     try {
-      notes.push(readStem(page, box, stave, rows, stem));
+      const note = readStem(page, box, stave, rows, stem);
+      const prev = notes.at(-1);
+      // Halftone gaps can split one printed stem into two nearby vertical runs.
+      // Require the same heads and stem direction to preserve adjacent voices.
+      if (prev && note.up === prev.up && stem.x - prev.stem.x < 0.35 * g &&
+          note.heads.length === prev.heads.length &&
+          note.heads.every(h => prev.heads.some(other => other.step === h.step))) {
+        if (note.score > prev.score) notes[notes.length - 1] = note;
+      } else notes.push(note);
     } catch {
       // Ignore non-note vertical strokes (e.g. hairpin tips or dynamic stems) when other stems succeed.
     }
@@ -1054,7 +1108,7 @@ function noteEvents(page, box, stave, rows) {
       beamed != null
         ? Math.min(beams[i] ?? 1, beams[i - 1] ?? 1)
         : flagDuration(page, box, stave, note);
-    return { steps: note.heads.map((h) => h.step), duration, x: note.stem.x };
+    return { steps: note.heads.map((h) => h.step), duration, x: note.stem.x, headX: note.stem.x + (note.up ? -.56 : .56)*g };
   });
 }
 
@@ -1109,21 +1163,324 @@ function accidentalAt(page, box, stave, rows) {
   return best;
 }
 
-function readStaff(rawPage, rawStave, prevMeter, prevFifths) {
+// A slur or tie can join a barline to another symbol in the projected image.
+// Locate that stroke using a clear barline in another staff of the same system.
+// Confirm ink through the target staff before splitting its symbol regions.
+function systemBarColumns(page, system) {
+  if (system.length < 2) return [];
+  const columns = [];
+  for (const stave of system) {
+    const {list, offLine, maskedPage, effectiveStave} = staveRegions(page, stave);
+    for (const box of list) {
+      if (box.left <= stave.left + 5 * stave.gap || box.right >= stave.right - stave.gap ||
+          !barline(maskedPage, box, effectiveStave, offLine)) continue;
+      const x = (box.left + box.right) / 2;
+      if (!columns.some(other => Math.abs(other - x) < 0.45 * stave.gap)) columns.push(x);
+    }
+  }
+  return columns.sort((a, b) => a - b);
+}
+
+// An interior barline present on two staves also bounds a measure on the
+// full system, including a rest-only vocal staff.
+function confirmedSystemBars(page, system, columns) {
+  if (system.length < 2) return 0;
+  let count = 0;
+  for (const x of columns) {
+    let staves = 0;
+    for (const staff of system) {
+      const top = Math.ceil(staff.top), bottom = Math.floor(staff.bottom);
+      const radius = Math.max(1, Math.round(staff.gap * 0.18));
+      let stroke = false;
+      for (let col = Math.round(x) - radius; col <= Math.round(x) + radius && !stroke; col++) {
+        if (col < 0 || col >= page.width) continue;
+        let ink = 0;
+        for (let y = top; y <= bottom; y++) ink += page.ink[y * page.width + col];
+        stroke = ink >= 0.85 * (bottom - top + 1);
+      }
+      if (stroke && ++staves >= 2) { count++; break; }
+    }
+  }
+  return count ? count + 1 : 0;
+}
+
+function splitJoinedBarlines(reg, columns) {
+  const {list, maskedPage:page, effectiveStave:stave, offLine:rows} = reg;
+  const inside = rows.filter(y => y > stave.top && y < stave.bottom);
+  if (!inside.length || !columns.length) return list.slice();
+  return list.flatMap(box => {
+    if (box.right - box.left < 0.95 * stave.gap || box.top > stave.top + 0.4 * stave.gap ||
+        box.bottom < stave.bottom - 0.4 * stave.gap) return [box];
+    const spans = [];
+    for (const column of columns) {
+      if (column < box.left - 1 || column > box.right + 1) continue;
+      let left, right;
+      for (let x = Math.max(box.left, Math.floor(column - 0.33 * stave.gap));
+           x <= Math.min(box.right, Math.ceil(column + 0.33 * stave.gap)); ++x) {
+        let hits = 0;
+        for (const y of inside) hits += page.ink[y * page.width + x];
+        if (hits < 0.87 * inside.length) continue;
+        if (left != null && right !== x - 1) break;
+        left ??= x;
+        right = x;
+      }
+      if (left != null && right - left < 0.6 * stave.gap) spans.push({left, right});
+    }
+    if (!spans.length) return [box];
+    const pieces = [];
+    let from = box.left;
+    for (const span of spans) {
+      if (span.left < from) continue;
+      const before = cropInk(page, {...box, left:from, right:span.left - 1}, rows);
+      if (before) pieces.push(before);
+      pieces.push({...span, top:stave.top, bottom:stave.bottom, sharedBar:true});
+      from = span.right + 1;
+    }
+    const after = cropInk(page, {...box, left:from}, rows);
+    if (after) pieces.push(after);
+    return pieces;
+  });
+}
+
+// The two enclosed counters of a printed 8 precede the dashed ottava bracket.
+// Check only the small label area once the dashed rule and its end hook are found.
+function octaveLabelStart(page, dashLeft, lineY, gap) {
+  const left = Math.max(0, Math.floor(dashLeft - 4.6 * gap));
+  const top = Math.max(0, Math.floor(lineY - 1.7 * gap));
+  const w = dashLeft - left, h = Math.min(page.height - top, Math.ceil(3.6 * gap));
+  if (w < 3 || h < 3) return null;
+  const seen = new Uint8Array(w * h);
+  const holes = [];
+  for (let p = 0; p < seen.length; ++p) {
+    if (seen[p] || page.ink[(top + Math.floor(p / w)) * page.width + left + p % w]) continue;
+    const queue = [p];
+    seen[p] = 1;
+    let x0 = w, x1 = 0, y0 = h, y1 = 0;
+    for (let k = 0; k < queue.length; ++k) {
+      const pos = queue[k], x = pos % w, y = Math.floor(pos / w);
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      for (const next of [x > 0 ? pos - 1 : -1, x + 1 < w ? pos + 1 : -1, pos - w, pos + w]) {
+        if (next < 0 || next >= seen.length || seen[next]) continue;
+        if (page.ink[(top + Math.floor(next / w)) * page.width + left + next % w]) continue;
+        seen[next] = 1;
+        queue.push(next);
+      }
+    }
+    if (x0 && y0 && x1 < w - 1 && y1 < h - 1 && queue.length >= Math.max(2, 0.035 * gap * gap) &&
+        x1 - x0 < gap && y1 - y0 < gap) holes.push({x:left + (x0 + x1) / 2, y:top + (y0 + y1) / 2});
+  }
+  for (const lower of holes) {
+    for (const upper of holes) {
+      if (lower.y - upper.y < 0.38 * gap || lower.y - upper.y > 1.25 * gap ||
+          Math.abs(lower.x - upper.x) > 0.48 * gap || Math.abs(upper.y - lineY) > 0.8 * gap ||
+          lower.x > dashLeft - 0.6 * gap) continue;
+      return Math.min(lower.x, upper.x) - gap;
+    }
+  }
+  return null;
+}
+
+function octaveBracketsAbove(page, stave) {
+  const g = stave.gap, spans = [];
+  const top = Math.max(0, Math.ceil(stave.clipTop || 0), Math.floor(stave.top - 7 * g));
+  for (let y = top; y < stave.top - 0.75 * g; ++y) {
+    let count = 0, first = 0, previousEnd = 0;
+    for (let x = stave.left; x <= stave.right; ++x) {
+      if (!page.ink[y * page.width + x]) continue;
+      const start = x;
+      while (x < stave.right && page.ink[y * page.width + x + 1]) ++x;
+      const width = x - start + 1, space = start - previousEnd - 1;
+      if (width < 0.22 * g || width > 1.6 * g) { count = 0; continue; }
+      if (!count || space < 0.18 * g || space > 1.6 * g) { count = 0; first = start; }
+      ++count;
+      previousEnd = x;
+      if (count < 4 || x - first < 4 * g || spans.some(span => Math.abs(span.right - x) < g)) continue;
+      // The right hook turns down toward the staff at the last dash.
+      for (let xx = Math.max(start, x - Math.ceil(0.24 * g)); xx <= x; ++xx) {
+        let depth = 1;
+        while (depth < 2 * g && page.ink[(y + depth) * page.width + xx]) ++depth;
+        if (depth < 0.40 * g || depth >= 2 * g) continue;
+        const left = octaveLabelStart(page, first, y, g);
+        if (left != null) spans.push({left, right:x + 0.5 * g});
+        break;
+      }
+    }
+  }
+  return spans;
+}
+
+// Printed repeat dots occupy the two middle spaces beside a double barline.
+function repeatBar(page, list, stave, rows) {
+  const g = stave.gap;
+  const strokes = list.filter(box => box.sharedBar || barline(page, box, stave, rows));
+  for (let i = 1; i < strokes.length; i++) {
+    const left = strokes[i-1], right = strokes[i];
+    if (right.left - left.right > 1.35 * g) continue;
+    for (const box of list) {
+      if (!(box.right < left.left && left.left-box.right <= 1.2*g ||
+            box.left > right.right && box.left-right.right <= 1.2*g)) continue;
+      const width = (box.right - box.left + 1) / g;
+      if (width < .22 || width > .82 || Math.abs((box.top-stave.top)/g-1.5) > .46 ||
+          Math.abs((box.bottom-stave.top)/g-2.5) > .46) continue;
+      let rowsNearDots = [0, 0], stray = 0;
+      for (const y of rows) {
+        if (y < box.top || y > box.bottom) continue;
+        const row = (y-stave.top)/g;
+        for (let x=box.left; x<=box.right; x++) {
+          if (!page.ink[y*page.width+x]) continue;
+          if (Math.abs(row-1.5) <= .38) rowsNearDots[0]++;
+          else if (Math.abs(row-2.5) <= .38) rowsNearDots[1]++;
+          else stray++;
+        }
+      }
+      if (stray <= 1 && Math.min(...rowsNearDots) > .06*g*g &&
+          Math.min(...rowsNearDots) >= .55*Math.max(...rowsNearDots)) return true;
+    }
+  }
+  return false;
+}
+
+// A staccato dot or tenuto stroke at either head indicates a rearticulated
+// note under a slur. Look for an isolated mark, excluding the head and stem.
+function hasArticulation(page, stave, cx, cy) {
+  const g = stave.gap,
+    radius = Math.ceil(0.85 * g);
+  for (const side of [-1, 1]) {
+    const xl = Math.max(0, Math.round(cx) - radius),
+      xr = Math.min(page.width - 1, Math.round(cx) + radius);
+    const yl = Math.max(0, Math.floor(cy + (side < 0 ? -2.7 : 0.7) * g));
+    const yr = Math.min(page.height - 1, Math.ceil(cy + (side < 0 ? -0.7 : 2.7) * g));
+    const w = xr - xl + 1,
+      h = yr - yl + 1;
+    if (w < 3 || h < 3) continue;
+    const seen = new Uint8Array(w * h);
+    for (let pos = 0; pos < seen.length; pos++) {
+      if (seen[pos] || !page.ink[(yl + Math.floor(pos / w)) * page.width + xl + (pos % w)]) continue;
+      const queue = [pos];
+      seen[pos] = 1;
+      let left = w,
+        right = 0,
+        top = h,
+        bottom = 0;
+      for (let i = 0; i < queue.length; i++) {
+        const p = queue[i],
+          x = p % w,
+          y = Math.floor(p / w);
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx,
+              ny = y + dy;
+            if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+            const next = ny * w + nx;
+            if (!seen[next] && page.ink[(yl + ny) * page.width + xl + nx]) {
+              seen[next] = 1;
+              queue.push(next);
+            }
+          }
+      }
+      const sw = right - left + 1,
+        sh = bottom - top + 1;
+      if (
+        left &&
+        top &&
+        right < w - 1 &&
+        bottom < h - 1 &&
+        sw > 0.15 * g &&
+        sw < 1.25 * g &&
+        sh > 0.1 * g &&
+        sh < 0.72 * g &&
+        Math.abs(xl + (left + right) / 2 - cx) < 0.5 * g &&
+        queue.length >= 0.5 * sw * sh
+      )
+        return true;
+    }
+  }
+  return false;
+}
+
+// Test for an uninterrupted, shallow tie arc between adjacent noteheads
+// across a bar on one physical staff. Ignore ruled-line pixels and require
+// contrasting paper on both sides of the stroke in all three parts of the arc.
+function hasRasterTie(page, stave, a, b) {
+  const g = stave.gap,
+    span = b.x - a.x;
+  if (a.step !== b.step || span < 3.6 * g || span > 22 * g) return false;
+  const yHead = stave.bottom - (a.step * g) / 2;
+  if (hasArticulation(page, stave, a.x, yHead) || hasArticulation(page, stave, b.x, yHead)) return false;
+  const yMin = Math.floor(yHead - 3 * g),
+    yMax = Math.ceil(yHead + 3 * g);
+  if (yMin < 0 || yMax >= page.height) return false;
+  const onRule = (y) => stave.lines.some((line) => y >= line.top - 1 && y <= line.bottom + 1);
+  const ink = (x, y) => page.ink[y * page.width + x];
+  for (const side of [-1, 1])
+    for (const inset of [0.75, 1, 1.25]) {
+      const left = a.x + inset * g,
+        right = b.x - inset * g;
+      if (right - left < 2 * g) continue;
+      for (const lift of [0.2, 0.4, 0.6, 0.8])
+        for (const height of [0.45, 0.65, 0.85, 1.05, 1.3, 1.55]) {
+          const seen = [0, 0, 0],
+            hit = [0, 0, 0];
+          for (let i = 0; i < 27; i++) {
+            const t = (i + 0.5) / 27,
+              region = Math.floor(i / 9),
+              x = Math.round(left + t * (right - left));
+            const y = Math.round(yHead + side * g * (lift + height * 4 * t * (1 - t)));
+            if (onRule(y)) continue;
+            let stroke = false;
+            const near = Math.max(1, Math.round(g * 0.13)),
+              clearance = Math.max(3, Math.round(g * 0.36));
+            for (let yy = y - near; yy <= y + near; yy++) {
+              if (!onRule(yy) && ink(x, yy) && !ink(x, yy - clearance) && !ink(x, yy + clearance))
+                stroke = true;
+            }
+            seen[region]++;
+            if (stroke) hit[region]++;
+          }
+          if (
+            seen.every((n, j) => n >= 3 && hit[j] >= n * 0.76) &&
+            hit.reduce((sum, n) => sum + n, 0) >= 0.9 * seen.reduce((sum, n) => sum + n, 0)
+          )
+            return true;
+        }
+    }
+  return false;
+}
+
+function openingClef(page, list, stave, rows, expected) {
+  let i = 0;
+  let clef = readClef(page, list, i, stave, rows, expected);
+  while (!clef && i < list.length &&
+    (barline(page,list[i],stave,rows) || list[i].left < stave.left + 3.2 * stave.gap)) {
+    clef = readClef(page, list, ++i, stave, rows, expected);
+  }
+  return {i,clef};
+}
+
+function readStaff(rawPage, rawStave, prevMeter, prevFifths, barColumns, neighbors) {
   try {
     const reg = staveRegions(rawPage, rawStave);
-    const list = reg.list.slice();
+    const list = splitJoinedBarlines(reg, barColumns);
+    const octaveSpans = octaveBracketsAbove(rawPage, rawStave);
     const { offLine: rows, maskedPage: page, effectiveStave: stave } = reg;
-    let i = 0;
-    let clef = readClef(page, list, i, stave, rows);
-    while (
-      !clef &&
-      i < list.length &&
-      (barline(page, list[i], stave, rows) || list[i].left < stave.left + 3.2 * stave.gap)
-    ) {
-      clef = readClef(page, list, ++i, stave, rows);
+    let {i,clef} = openingClef(page, list, stave, rows);
+    // Only a normal optical read may corroborate the same staff on a neighboring system.
+    rawStave.readClef = clef;
+    if (!clef && neighbors) {
+      const [before, after] = neighbors;
+      if (before?.readClef && after) {
+        const regAfter = staveRegions(rawPage, after);
+        const next = openingClef(regAfter.maskedPage, regAfter.list, regAfter.effectiveStave, regAfter.offLine).clef;
+        if (next && next.name === before.readClef.name && next.bottom === before.readClef.bottom) {
+          ({i,clef} = openingClef(page, list, stave, rows, next));
+        }
+      }
     }
-    if (!clef) throw Error('Studio could not identify the printed clef on this staff.');
+    if (!clef) throw Error('Create could not identify the printed clef on this staff.');
     rawStave.hasClef = true;
     if (clef.cropRight != null) {
       const minSymbolCol = Math.max(3, Math.floor(0.22 * stave.gap));
@@ -1171,6 +1528,8 @@ function readStaff(rawPage, rawStave, prevMeter, prevFifths) {
     time = 0,
     uncertainBar = false,
     pending = [];
+  const geometry=new WeakMap();
+  let previousBarX;
   function closeBar() {
     if (!time && !notes.length) {
       pending = [];
@@ -1195,7 +1554,10 @@ function readStaff(rawPage, rawStave, prevMeter, prevFifths) {
   }
   for (; i < list.length; ++i) {
     const box = list[i];
-    if (barline(page, box, stave, rows)) {
+    if (box.sharedBar || barline(page, box, stave, rows)) {
+      const x = (box.left + box.right) / 2;
+      if (!time && bars.length && x - previousBarX < 1.35 * stave.gap) bars.at(-1).doubleAfter = true;
+      previousBarX = x;
       closeBar();
       continue;
     }
@@ -1229,12 +1591,15 @@ function readStaff(rawPage, rawStave, prevMeter, prevFifths) {
         }
         pending = [];
       }
+      const eventX = ev.x ?? (box.left + box.right) / 2;
+      const octaveShift = octaveSpans.some(span => eventX >= span.left && eventX <= span.right) ? 12 : 0;
       for (const step of ev.steps) {
         const diatonic = clef.bottom + step;
         const pc = ((diatonic % 7) + 7) % 7;
-        const midi = 12 * (Math.floor(diatonic / 7) + 1) + pitchClasses[pc] + (alters.get(step) ?? scale[pc]);
+        const midi = octaveShift + 12 * (Math.floor(diatonic / 7) + 1) + pitchClasses[pc] + (alters.get(step) ?? scale[pc]);
         if (midi >= 0 && midi <= 127) {
-          notes.push({ midi, onset_q: time, dur_q: ev.duration, velocity: 80 });
+          const note={midi, onset_q:time, dur_q:ev.duration, velocity:80};
+          notes.push(note); geometry.set(note,{x:ev.headX ?? eventX,step});
         }
       }
       time += ev.duration;
@@ -1253,9 +1618,56 @@ function readStaff(rawPage, rawStave, prevMeter, prevFifths) {
       capacity = 2;
     }
   }
-  return { bars, meter, fifths, capacity, clef: clef.name };
+  const ties=new Map();
+  for(let j=1;j<bars.length;j++){
+    const before=bars[j-1], after=bars[j];
+    const starts=before.notes.filter(note=>Math.abs(note.onset_q+note.dur_q-before.duration)<.001);
+    const ends=after.notes.filter(note=>note.onset_q===0);
+    if(starts.length===1 && ends.length===1 && starts[0].midi===ends[0].midi &&
+       hasRasterTie(rawPage,rawStave,geometry.get(starts[0]),geometry.get(ends[0]))) ties.set(ends[0],starts[0]);
+  }
+  return { bars, ties, geometry, gap: stave.gap, meter, fifths, capacity, clef: clef.name, hasRepeats: repeatBar(page, list, stave, rows) };
   } finally {
     rawStave._reg = null;
+  }
+}
+
+// A singer and piano can double a phrase. Use the supporting staff as a clock only
+// when every observed lead pitch matches a distinct, vertically aligned piano attack.
+function alignDoubledNotes(parts, capacity) {
+  if (parts.length < 3) return;
+  const [voice, piano] = parts;
+  if (voice.staffIndex !== 0 || piano.staffIndex !== 1 || voice.clef === 'bass' || piano.clef === 'bass') return;
+
+  const proposed = [];
+  for (const [from, bar] of voice.bars.entries()) {
+    if (!bar || bar.notes.length < 2 || (!bar.uncertain && Math.abs(bar.duration - capacity) < 0.01)) continue;
+    const options = [];
+    for (const [to, supportingBar] of piano.bars.entries()) {
+      if (supportingBar.uncertain || Math.abs(supportingBar.duration - capacity) > 0.01) continue;
+      if (to !== from && voice.bars[to]) continue;
+      const attacks = [];
+      for (const head of bar.notes) {
+        const x = voice.geometry.get(head).x;
+        const matches = supportingBar.notes.filter(note => note.midi === head.midi &&
+          Math.abs(x - piano.geometry.get(note).x) < voice.gap * 0.65);
+        if (matches.length !== 1) break;
+        attacks.push(matches[0].onset_q);
+      }
+      if (attacks.length === bar.notes.length && attacks.every((at, i) => i === 0 || at > attacks[i - 1])) {
+        options.push({from, to, bar, attacks});
+      }
+    }
+    if (options.length === 1) proposed.push(options[0]);
+  }
+  for (const {from, to, bar, attacks} of proposed) {
+    if (proposed.some(other => other.to === to && other.from !== from)) continue;
+    if (to !== from) {
+      voice.bars[from] = null;
+      voice.bars[to] = bar;
+    }
+    bar.notes.forEach((note, i) => { note.onset_q = attacks[i]; });
+    bar.duration = capacity;
   }
 }
 
@@ -1263,7 +1675,7 @@ function connected(page, upper, lower) {
   const g = Math.max(upper.gap, lower.gap);
   const y0 = Math.ceil(upper.bottom + 0.5 * g),
     y1 = Math.floor(lower.top - 0.5 * g);
-  if (y1 <= y0 || y1 - y0 > 15 * g) return false;
+  if (y1 <= y0) return false;
   // A system barline spans the gap. Distinct staves with their own time axis
   // have no connecting stroke, even when the left margins line up.
   for (const edge of [upper.left, upper.right]) {
@@ -1300,7 +1712,7 @@ function connected(page, upper, lower) {
   );
 }
 
-export async function recognize(image, { signal, previousMeter, previousFifths } = {}) {
+export async function recognize(image, { signal, previousMeter, previousFifths, previousBpm, scanQuarterTempo } = {}) {
   signal?.throwIfAborted();
   async function transcribeStaves(curPage, curStaves) {
     try {
@@ -1322,17 +1734,22 @@ export async function recognize(image, { signal, previousMeter, previousFifths }
       const tracks = {},
         keyChanges = [],
         rhythmReviewMeasures = [],
+        missingStaffMeasures = [],
         measureStarts = [];
       let meter = previousMeter,
         fifths = previousFifths,
         initialFifths,
         bars = 0,
+        omittedPrintedBars = 0,
         time = 0,
-        firstStaffError = null;
-      for (const system of systems) {
+        firstStaffError = null,
+        unreadableSystem = false,
+        hasRepeats = false;
+      for (const [systemIndex, system] of systems.entries()) {
         await new Promise((resolve) => setTimeout(resolve, 0));
         signal?.throwIfAborted();
         const parts = [];
+        const barColumns = systemBarColumns(curPage, system);
         for (const [sIdx, stave] of system.entries()) {
           if (sIdx > 0 && sIdx % 4 === 0) {
             await new Promise((resolve) => setTimeout(resolve, 0));
@@ -1340,7 +1757,11 @@ export async function recognize(image, { signal, previousMeter, previousFifths }
           }
           let part;
           try {
-            part = readStaff(curPage, stave, meter, fifths);
+            const adjacent = [systems[systemIndex-1], systems[systemIndex+1]];
+            const neighbors = adjacent.every(s => s?.length === system.length) ? adjacent.map(s => s[sIdx]) : null;
+            part = readStaff(curPage, stave, meter, fifths, barColumns, neighbors);
+            part.staffIndex = sIdx;
+            hasRepeats ||= part.hasRepeats;
           } catch (err) {
             firstStaffError ??= err;
             continue;
@@ -1359,16 +1780,38 @@ export async function recognize(image, { signal, previousMeter, previousFifths }
           }
           parts.push(part);
         }
-        if (!parts.length) continue;
+        if (!parts.length) { unreadableSystem = true; continue; }
+        alignDoubledNotes(parts, parts[0].capacity);
+        const emitted=new WeakMap();
         const maxBars = Math.max(...parts.map((p) => p.bars.length));
+        omittedPrintedBars += Math.max(0, confirmedSystemBars(curPage, system, barColumns) - maxBars);
         const barCountMismatch = !parts.every((p) => p.bars.length === maxBars);
         for (let bar = 0; bar < maxBars; ++bar) {
           const refMeasure = parts[0].bars[bar] || parts.find((p) => p.bars[bar])?.bars[bar];
           const rawDuration = refMeasure ? refMeasure.duration : parts[0].capacity;
           const isEdgeBar = bar === 0 || bar === maxBars - 1;
-          const duration = !isEdgeBar && rawDuration < parts[0].capacity - 0.01 ? parts[0].capacity : rawDuration;
+          // Preserve genuine pickups when all parts support a partial bar. A missing
+          // rest on the singer's staff cannot shorten a full bar played by the piano.
+          const measures = parts.map(part => part.bars[bar]);
+          const opening = !bars && !previousMeter;
+          const partial = isEdgeBar && rawDuration < parts[0].capacity - 0.01 &&
+            (opening || !barCountMismatch) && parts.length === system.length && measures.every(measure =>
+              measure && !measure.uncertain && Math.abs(measure.duration - rawDuration) < 0.01);
+          let duration = partial ? rawDuration : parts[0].capacity;
+          // A section may split a measure at a double bar. Honor the pickup
+          // when independent parts agree and the preceding notes complete it.
+          for (const cut of [bar - 1, bar]) {
+            if (cut < 0 || !parts.some(part => part.bars[cut]?.doubleAfter)) continue;
+            const pickup = parts.map(part => part.bars[cut+1]?.duration);
+            if (pickup.length < 2 || !(pickup[0] > 0 && pickup[0] < parts[0].capacity) ||
+                !pickup.every(value => value != null && Math.abs(value-pickup[0]) < .01)) continue;
+            const before = parts[0].capacity - pickup[0];
+            if (parts.some(part => Math.abs((part.bars[cut]?.duration ?? 0) - before) < .01)) {
+              duration = cut === bar ? before : pickup[0];
+            }
+          }
           let needsReview = Boolean(barCountMismatch || refMeasure?.uncertain || rawDuration < parts[0].capacity - 0.01);
-          for (const [j, part] of parts.entries()) {
+          for (const part of parts) {
             const measure = part.bars[bar];
             if (!measure) {
               needsReview = true;
@@ -1379,16 +1822,22 @@ export async function recognize(image, { signal, previousMeter, previousFifths }
               measure.duration > 0.01 && Math.abs(measure.duration - duration) > 0.01 && !isEdgeBar
                 ? duration / measure.duration
                 : 1;
-            const role = j === 0 && part.clef !== 'bass' ? 'lead' : part.clef === 'bass' ? 'bass' : 'chords';
+            const role = part.staffIndex === 0 && part.clef !== 'bass' ? 'lead' : part.clef === 'bass' ? 'bass' : 'chords';
             const track = (tracks[role] ||= []);
             for (const note of measure.notes) {
-              track.push({
+              const timed={
                 ...note,
                 onset_q: note.onset_q * scaleFactor + time,
                 dur_q: Math.min(note.dur_q * scaleFactor, Math.max(0.125, duration - note.onset_q * scaleFactor)),
-              });
+              };
+              const prior=emitted.get(part.ties.get(note));
+              if(prior && Math.abs(prior.onset_q+prior.dur_q-timed.onset_q)<.001) {
+                prior.dur_q=timed.onset_q+timed.dur_q-prior.onset_q;
+                emitted.set(note,prior);
+              } else {track.push(timed);emitted.set(note,timed);}
             }
           }
+          if (parts.length < system.length) missingStaffMeasures.push(bars + 1);
           if (needsReview) rhythmReviewMeasures.push(bars + 1);
           measureStarts.push(time);
           time += duration;
@@ -1408,6 +1857,10 @@ export async function recognize(image, { signal, previousMeter, previousFifths }
         bars,
         time,
         firstStaffError,
+        omittedPrintedBars,
+        unreadableSystem,
+        missingStaffMeasures,
+        hasRepeats,
         hasNotes,
         sawClef,
       };
@@ -1428,7 +1881,7 @@ export async function recognize(image, { signal, previousMeter, previousFifths }
   if (
     !out ||
     (!page.deskewed &&
-      (staves.partialStaff || !out.hasNotes || !staves.every((st) => st.hasClef) || out.rhythmReviewMeasures.length > 0))
+      (staves.partialStaff || out.unreadableSystem || out.missingStaffMeasures.length || !out.hasNotes || !staves.every((st) => st.hasClef) || out.rhythmReviewMeasures.length > 0))
   ) {
     await new Promise((resolve) => setTimeout(resolve, 0));
     signal?.throwIfAborted();
@@ -1444,8 +1897,10 @@ export async function recognize(image, { signal, previousMeter, previousFifths }
         (dOut.hasNotes &&
           !dStaves.partialStaff &&
           (staves.partialStaff ||
+            (out.unreadableSystem && !dOut.unreadableSystem) ||
             dClefs > outClefs ||
-            (dClefs === outClefs && dOut.rhythmReviewMeasures.length < out.rhythmReviewMeasures.length)))
+            (dClefs === outClefs && dOut.omittedPrintedBars <= out.omittedPrintedBars &&
+              (dOut.omittedPrintedBars < out.omittedPrintedBars || dOut.rhythmReviewMeasures.length < out.rhythmReviewMeasures.length))))
       ) {
         page = dPage;
         staves = dStaves;
@@ -1455,19 +1910,24 @@ export async function recognize(image, { signal, previousMeter, previousFifths }
       if (retryError?.name === 'AbortError' || !out) throw retryError;
     }
   }
-  if (staves.partialStaff && (out.hasNotes || out.sawClef)) {
+  if ((staves.partialStaff || out.unreadableSystem) && (out.hasNotes || out.sawClef)) {
     throw Error(notationFailure);
   }
   if (!out.hasNotes) {
     throw out.sawClef ? out.firstStaffError || Error(notationFailure) : noStaff();
   }
+  const writtenTempo = scanQuarterTempo?.(page, staves[0]);
   return {
-    bpm: 120,
+    bpm: writtenTempo || previousBpm || 120,
+    tempoWritten: Boolean(writtenTempo),
+    scanned: true,
+    hasRepeats: out.hasRepeats,
     meter: out.meter,
     fifths: out.initialFifths ?? 0,
     finalFifths: out.fifths ?? 0,
     keyChanges: out.keyChanges,
     rhythmReviewMeasures: out.rhythmReviewMeasures,
+    missingStaffMeasures: out.missingStaffMeasures,
     measureStarts: out.measureStarts,
     bars: out.bars,
     lengthQ: out.time,
