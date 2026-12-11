@@ -158,7 +158,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             "or hardware MIDI controller, and export DAW-ready Format-1 MIDI with zero account or paywall."
         ),
         "drop_title": "Drop a .MID or .MIDI File to Edit, or Launch a Blank Canvas",
-        "drop_hint": "Supports Format-0 and Format-1 Standard MIDI Files with tempo, meter, key, GM patches, and Channel 10 drums.",
+        "drop_hint": "The editor sends the selected MIDI file and its name to elemusic.studio for conversion. Format-0 and Format-1 files are supported.",
         "accept": ".mid,.midi,audio/midi,audio/x-midi",
         "button_label": "Open .MID / .MIDI File",
         "launch_href": "/?launch=blank&view=split",
@@ -202,7 +202,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             },
             {
                 "q": "Can I automate multi-track MIDI compilation over Model Context Protocol (MCP)?",
-                "a": "Yes. Developers and producers using eleMusic Create can also connect our 33-tool OAuth 2.1 Remote MCP server (com.elemusiclabs/mcp at create.elemusiclabs.com/mcp-setup) to compile 5-track 480 PPQ DAW .mid files directly inside MCP-compatible coding editors and assistants.",
+                "a": "Yes. Developers and producers using eleMusic Create can also connect our OAuth 2.1 remote MCP server (com.elemusiclabs/mcp at create.elemusiclabs.com/mcp-setup) to compile 5-track 480 PPQ DAW .mid files directly inside MCP-compatible coding editors and assistants.",
             },
         ],
     },
@@ -223,7 +223,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             "and convert cleanly to Multi-Page Vector PDF, 480 PPQ .midi, ABC, or stereo WAV."
         ),
         "drop_title": "Drop a .MusicXML, .MXL, or .XML Score to View & Play",
-        "drop_hint": "Supports MusicXML 3.x and 4.0 partwise scores and compressed .mxl ZIP packages.",
+        "drop_hint": "The editor sends the selected MusicXML or MXL file and its name to elemusic.studio for conversion. MusicXML 3.x and 4.0 partwise scores are supported.",
         "accept": ".musicxml,.mxl,.xml,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml,text/xml,application/xml",
         "button_label": "Open MusicXML / .MXL File",
         "launch_href": "/?launch=import-dialog&view=sheet",
@@ -288,7 +288,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             "monophonic piezo, flip-phone 2-operator FM, 8-bit chiptune, and polyphonic studio voices."
         ),
         "drop_title": "Drop a .MID, .PDF, or .MusicXML Melody, or Launch the Ringtone Synth",
-        "drop_hint": "Includes visual waveform loop cropping (1s to 30s), fade-in/out guards, and zero watermarks.",
+        "drop_hint": "Ringtone playback and export start on your device. Optional server transcription sends the entire recording and filename to eleMusic, even for a short excerpt.",
         "accept": ".mid,.midi,.pdf,.musicxml,.mxl,.xml,.abc,.wav",
         "button_label": "Import Melody for Ringtone",
         "launch_href": "/?launch=ringtone",

@@ -1,7 +1,4 @@
-/* eleMusic Free MIDI Studio - 100% Client-Side Retro 2000s Ringtone Generator
-   Runs completely inside the user's browser (zero audio uploaded to or transmitted from any server,
-   zero AI/neural weights, zero login, zero blocks). Encodes iPhone .m4r (ISO BMFF ftypM4A ALAC),
-   Android .m4a / .wav, and Nokia .rtttl locally in RAM. */
+/* Ringtone playback and export use the browser. Remote recording cleanup requires a separate choice for the selected file. */
 (function () {
   "use strict";
 
@@ -133,7 +130,7 @@
     durSec: DEFAULT_CLIP_S,
     handsetSpeaker: true,
     cleanRipAvailable: false,
-    useCleanRip: true,
+    cleanRipSource: null,
     objectUrls: [],
     rendered: null
   };
@@ -1576,7 +1573,17 @@
     ctx.fillRect(Math.max(0, x1 - 5), 0, 5, h);
   }
 
+  function syncCleanRipChoice() {
+    var chk = document.getElementById("rt-clean-rip-chk");
+    if (!chk) return;
+    var eligible = Boolean(state.cleanRipAvailable && state.score && state.score.rawFileBytes);
+    if (!eligible || state.cleanRipSource !== state.score) state.cleanRipSource = null;
+    chk.disabled = !eligible;
+    chk.checked = eligible && state.cleanRipSource === state.score;
+  }
+
   function renderAllTakesUI() {
+    syncCleanRipChoice();
     var statusEl = document.getElementById("rt-status");
     var gridEl = document.getElementById("rt-takes-grid");
     var rtttlBox = document.getElementById("rt-rtttl-code");
@@ -1627,7 +1634,7 @@
     }
     appendTake(PHONE_META, renderPhoneRecording(state.score.audioBuffer, win.start_s, win.duration_s));
     setNotesReady(false);
-    var useServerCleanRip = Boolean(state.cleanRipAvailable && state.useCleanRip && state.score.rawFileBytes);
+    var useServerCleanRip = Boolean(state.cleanRipAvailable && state.cleanRipSource === state.score && state.score.rawFileBytes);
     var cropKey = (useServerCleanRip ? "clean:" : "local:") + (state.autoWindow && useServerCleanRip ? "auto/" + win.duration_s : win.start_s + "/" + win.duration_s);
     var target = state.score;
     var openStudioBtn = document.getElementById("rt-open-in-studio-btn");
@@ -1646,7 +1653,10 @@
       return;
     }
     if (useServerCleanRip) {
-      statusEl.textContent = details + " · Extracting clean-room vocal, chords, bass & drum groove…";
+      target.serverUploadAttempted = true;
+      target.sourceLabel = "Server transcription requested";
+      details = target.title + " · " + target.sourceLabel;
+      statusEl.textContent = "Sending the full recording and its filename to eleMusic for transcription…";
       var ctrl = new AbortController();
       activeCleanRipAbort = ctrl;
       var autoFlag = state.autoWindow && !target.cleanHookResolved;
@@ -1728,7 +1738,9 @@
           target.events = data.events;
           target.bpm = data.bpm;
           target.cleanStudioSession = null;
-          target.sourceLabel = "Local recording (Zero Upload)";
+          target.sourceLabel = target.serverUploadAttempted
+            ? "On-device analysis after a server request"
+            : "Local recording (Zero Upload)";
           details = target.title + " · " + target.sourceLabel + " · Window " +
             win.start_s.toFixed(1) + "s to " + (win.start_s + win.duration_s).toFixed(1) + "s";
           target.analysisKey = keyOverride || cropKey;
@@ -1839,6 +1851,7 @@
     stopCropPreview();
     revokeOldUrls();
     state.score = null;
+    syncCleanRipChoice();
     state.rendered = null;
     var openStudioBtn = document.getElementById("rt-open-in-studio-btn");
     if (openStudioBtn) openStudioBtn.hidden = true;
@@ -1848,12 +1861,7 @@
     var name = file.name || "local-file";
     var stem = name.replace(/\.[^.]+$/, "");
     var ext = (name.split(".").pop() || "").toLowerCase();
-    var willUseCleanRip = Boolean(state.cleanRipAvailable && state.useCleanRip && !/^(mid|midi|musicxml|mxl|xml|abc|pdf|json|elemusic-midi|elemusic-score)$/.test(ext));
-    if (statusEl) {
-      statusEl.textContent = willUseCleanRip
-        ? "Decoding " + name + " for clean-room vocal & band ringtone rip..."
-        : "Reading " + name + " locally in your browser (zero server upload)...";
-    }
+    if (statusEl) statusEl.textContent = "Reading " + name + " on this device…";
 
     try {
       if (file.size > 64 * 1024 * 1024) {
@@ -2075,6 +2083,7 @@
         stopCropPreview();
         revokeOldUrls();
         state.score = null;
+        syncCleanRipChoice();
         state.rendered = null;
         document.getElementById("rt-takes-grid").replaceChildren();
       });
@@ -2082,7 +2091,8 @@
     var cleanChk = document.getElementById("rt-clean-rip-chk");
     if (cleanChk) {
       cleanChk.addEventListener("change", function () {
-        state.useCleanRip = Boolean(cleanChk.checked);
+        state.cleanRipSource = cleanChk.checked && state.cleanRipAvailable && state.score && state.score.rawFileBytes
+          ? state.score : null;
         if (state.score) {
           state.score.analysisKey = "";
           renderAllTakesUI();
