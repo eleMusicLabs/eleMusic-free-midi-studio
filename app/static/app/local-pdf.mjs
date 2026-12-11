@@ -69,6 +69,10 @@ export async function readPdf(file, {signal, onProgress, maxNotes = 12000, force
           measure:k.measure ? result.bars + k.measure : null});
       }
     }
+    if (decoded.writtenHarmony?.length) {
+      const rows=result.writtenHarmony ||= [];
+      for (const [tick,...chord] of decoded.writtenHarmony) rows.push([tick+Math.round(offset*480),...chord]);
+    }
     for (const [role, notes] of Object.entries(decoded.tracks)) {
       const combined = result.tracks[role] ||= [];
       for (const note of notes) {

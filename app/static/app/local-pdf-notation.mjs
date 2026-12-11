@@ -430,6 +430,50 @@ function normalizeSyllableHyphens(word) {
   return word.replace(/^([A-Za-z']+)(?:-[a-z']+)+([.,!?;:"')]*)$/, (full) => full.replace(/-/g, ""));
 }
 
+// Read a chord line only when its printed symbols form a horizontal row above
+// the staff and align with actual note attacks. Rehearsal letters, lyrics and
+// isolated text are not evidence of a chord chart.
+function printedHarmony(page, staff, bars, sounding) {
+  const gap=staff.gap, groups=[];
+  const suffixes=['','m','dim','aug','7','maj7','m7','dim7','m7b5','sus4','sus2','6','m6','7sus4','m(maj7)','7#9'];
+  const pc=(n,alt)=>({C:0,D:2,E:4,F:5,G:7,A:9,B:11}[n]+(alt==='#'?1:alt==='b'?-1:0)+12)%12;
+  const near=(page.words || []).filter(w=>w.y<staff.top-.5*gap && w.y>=staff.top-5*gap &&
+    w.x>=staff.left-gap && w.x<=staff.right);
+  if (near.length>512) return [];
+  for (const word of near) {
+    const row=groups.find(r=>Math.abs(r[0].y-word.y)<.4*gap);
+    if (row) row.push(word); else groups.push([word]);
+  }
+  const lines=[];
+  for (const group of groups) {
+    const out=[];let invalid=false;
+    for (const w of group.sort((a,b)=>a.x-b.x)) {
+      const superscripts=near.filter(other=>other!==w && other.y<w.y-.4*gap &&
+        other.y>w.y-1.8*gap && Math.abs(other.x-(w.x+(w.width || 0)))<.35*gap);
+      if (superscripts.length>1) { invalid=true;break; }
+      const symbol=(w.text.trim()+(superscripts[0]?.text.trim() || '')).replace(/♯/g,'#').replace(/♭/g,'b');
+      const m=/^([A-G])([b#]?)([^/]*)(?:\/([A-G])([b#]?))?$/.exec(symbol);
+      if (!m || !suffixes.includes(m[3])) { invalid=true; break; }
+      // Some engravers center the chord label. Its ink spans the anchor,
+      // whereas a left-aligned label can begin at the attack.
+      const x=w.x+Math.min(w.width || 0,4*gap)/2;
+      const bar=bars.find(b=>x>=b.left && x<b.right);
+      if (!bar) { invalid=true;break; }
+      const notes=sounding.filter(n=>n.staff===0 && n.x>=bar.left && n.x<bar.right)
+        .sort((a,b)=>Math.abs(x-a.x)-Math.abs(x-b.x));
+      const note=notes[0];
+      if (!note || Math.min(Math.abs(note.x-x), Math.abs(note.x-w.x))>1.3*gap) { invalid=true;break; }
+      const tick=Math.round(note.event.onset_q*480);
+      if (out.length && tick<=out.at(-1)[0]) { invalid=true;break; }
+      out.push([tick,pc(m[1],m[2]),suffixes.indexOf(m[3])+1,m[4]?pc(m[4],m[5]):-1]);
+    }
+    const alphabet=group.every((w,i)=>/^[A-G]$/.test(w.text.trim()) && (!i ||
+      w.text.trim().charCodeAt(0)===group[i-1].text.trim().charCodeAt(0)+1));
+    if (!invalid && out.length>=2 && !alphabet) lines.push(out);
+  }
+  return lines.length===1 ? lines[0] : [];
+}
+
 function quarterAtX(x, bars) {
   if (!bars.length) return 0;
   for (const bar of bars) {
@@ -568,7 +612,7 @@ export function formatPdfLyricItems(items) {
 
 export function readNotationPages(pages, {previousMeter, previousFifths, signal}={}) {
   const tracks = {};
-  const keyChanges=[], measureStarts=[], lyricItems=[];
+  const keyChanges=[], measureStarts=[], lyricItems=[], writtenHarmony=[];
   const continuations=new Set(), ties=new Map();
   let outgoing=[];
   let firstFifths, currentFifths=previousFifths ?? 0;
@@ -666,6 +710,7 @@ export function readNotationPages(pages, {previousMeter, previousFifths, signal}
         quarter+=length;
         bars++;
       }
+      writtenHarmony.push(...printedHarmony(page,first,systemBars,sounding));
       lyricItems.push(...extractSystemLyrics(page, system, nextSystemTop, systemBars));
       const arcs=(page.curves || []).filter(a=>a.y1>=first.top-6*gap && a.y1<=system.at(-1).bottom+6*gap);
       const used=matchTies(arcs,sounding,gap,ties,continuations);
@@ -688,5 +733,5 @@ export function readNotationPages(pages, {previousMeter, previousFifths, signal}
   if (!Object.values(tracks).some(notes=>notes.length)) throw Error('Could not identify pitched notes on the printed staves.');
   const lyrics = formatPdfLyricItems(lyricItems);
   return {bpm:bpm || 120,meter:firstMeter,finalMeter:meter,bars,tracks,fifths:firstFifths,
-    finalFifths:currentFifths,keyChanges,measureStarts,lengthQ:quarter,timingChanges,rhythmReviewMeasures,rhythmReviewBars:rhythmReviewMeasures.length,tempoWritten:Boolean(bpm),tiedContinuations:continuations.size,hasRepeats,hasOrnaments,cueNoteCount,lyrics,lyricItems};
+    finalFifths:currentFifths,keyChanges,measureStarts,writtenHarmony,lengthQ:quarter,timingChanges,rhythmReviewMeasures,rhythmReviewBars:rhythmReviewMeasures.length,tempoWritten:Boolean(bpm),tiedContinuations:continuations.size,hasRepeats,hasOrnaments,cueNoteCount,lyrics,lyricItems};
 }

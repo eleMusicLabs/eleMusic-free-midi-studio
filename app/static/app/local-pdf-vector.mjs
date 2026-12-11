@@ -137,6 +137,20 @@ function pathSegments(target, curves, packed, state, stroke, fill) {
   finish();
 }
 
+// LilyPond subsets assign new character codes per font. The embedded PostScript
+// glyph names are stable, including when two sizes use different encodings.
+const lilyNames = new Map(Object.entries({
+  'clefs.G':'gClef','clefs.F':'fClef','clefs.C':'cClef','dots.dot':'augmentationDot',
+  'timesig.C44':'timeSigCommon','timesig.C22':'timeSigCutCommon',
+  'noteheads.s0':'noteheadWhole','noteheads.s1':'noteheadHalf','noteheads.s2':'noteheadBlack',
+  'accidentals.sharp':'accidentalSharp','accidentals.flat':'accidentalFlat',
+  'accidentals.natural':'accidentalNatural','accidentals.doublesharp':'accidentalDoubleSharp',
+  'accidentals.flatflat':'accidentalDoubleFlat',
+  ...Object.fromEntries(['Whole','Half','Quarter','8th','16th','32nd','64th'].map((s,i)=>['rests.'+i,'rest'+s])),
+  ...Object.fromEntries(['8th','16th','32nd','64th'].flatMap((s,i)=>
+    [['flags.u'+(i+3),'flag'+s+'Up'],['flags.d'+(i+3),'flag'+s+'Down']])),
+}));
+
 function musicFamily(fontName) {
   if (/doremi/i.test(fontName)) return doremi;
   if (/mscore[- ]?20/i.test(fontName)) return museScore20;
@@ -167,7 +181,12 @@ function showGlyphs(state, string, glyphs) {
       continue;
     }
     let label, anchorX = g.width / 2000, anchorY = 0;
-    if (family === doremi) {
+    if (family?.lilyEncoding) {
+      const name = family.lilyEncoding.get?.(g.originalCharCode) ?? family.lilyEncoding[g.originalCharCode];
+      label = lilyNames.get(name);
+      if (label?.startsWith('flag')) anchorX = 0;
+      if (!label && typeof name === 'string' && /^(?:noteheads|rests|flags|clefs|accidentals)\./.test(name)) family.unsupported = true;
+    } else if (family === doremi) {
       const entry = doremi.get(g.originalCharCode);
       if (entry) [label,anchorX,anchorY] = entry;
     } else if (family === sonata) {
@@ -195,7 +214,7 @@ function showGlyphs(state, string, glyphs) {
       const [x,y] = point(m, state.x + anchorX*fs*state.hScale, state.lineY + state.rise-anchorY*fs);
       if (Number.isFinite(x) && Number.isFinite(y) && displaySize > 0) {
         if (glyphs.length >= maxElements) throw complexityError();
-        glyphs.push({label,x,y,fs:displaySize, emPerGap:family===doremi ? 440/90 : 4});
+        glyphs.push({label,x,y,...(family?.lilyEncoding ? {lily:true} : {}),fs:displaySize, emPerGap:family===doremi ? 440/90 : 4});
       }
     }
     state.x += (g.width * fs / 1000 + state.charSpace + (g.isSpace ? state.wordSpace : 0))*state.hScale;
@@ -439,7 +458,9 @@ export async function extractVectorPage(page, pdfjs, {signal}={}) {
       case O.setFont: {
         if (!fontFamilies.has(a[0])) {
           const font = page.commonObjs.has(a[0]) ? page.commonObjs.get(a[0]) : null;
-          fontFamilies.set(a[0], musicFamily(font?.name || '') || (signatures.get(a[0]) === 3 ? smufl : null));
+          const lily = /(?:^|[+ -])Emmentaler(?:[- ]|$)/i.test(font?.name || '') && font?.differences;
+          fontFamilies.set(a[0], lily ? {lilyEncoding:lily} :
+            musicFamily(font?.name || '') || (signatures.get(a[0]) === 3 ? smufl : null));
         }
         s.family=fontFamilies.get(a[0]); s.fontSize=a[1]; break;
       }
@@ -520,9 +541,27 @@ export async function extractVectorPage(page, pdfjs, {signal}={}) {
   for (const item of text.items) {
     if (!item.str?.trim() || fontFamilies.get(item.fontName)) continue;
     const [x,y] = point(viewport.transform,item.transform[4],item.transform[5]);
-    words.push({text:item.str,x,y});
+    words.push({text:item.str,x,y,width:Math.abs(item.width || 0)});
+  }
+  // LilyPond prints a metronome note as a head plus a separately drawn stem.
+  // Require the printed equals/number and a real stem above the staff. A tempo
+  // number, a rehearsal mark or an ordinary high melody note alone is insufficient.
+  for (const head of glyphs.filter(g=>g.lily && /^(?:noteheadBlack|noteheadHalf)$/.test(g.label))) {
+    const st=staves.find(s=>head.x>=s.left && head.x<=s.right && head.y<s.top-2*s.gap && head.y>=s.top-12*s.gap);
+    if (!st) continue;
+    const gap=st.gap;
+    const text=words.filter(w=>w.x>head.x && w.x<head.x+8*gap && Math.abs(w.y-head.y)<1.3*gap)
+      .sort((a,b)=>a.x-b.x).map(w=>w.text.trim()).join(' ');
+    if (!/^=\s*\d{2,3}\b/.test(text)) continue;
+    const stem=segments.find(s=>Math.abs(s.x2-s.x1)<.15*gap && s.x1>=head.x && s.x1<=head.x+gap &&
+      Math.abs(Math.max(s.y1,s.y2)-head.y)<.45*gap && head.y-Math.min(s.y1,s.y2)>1.6*gap);
+    if (!stem) continue;
+    const flag=glyphs.find(g=>g.lily && g.label.startsWith('flag') && Math.abs(g.x-stem.x1)<gap &&
+      Math.abs(g.y-Math.min(stem.y1,stem.y2))<gap);
+    head.label=flag ? (flag.label==='flag8thUp' ? 'metNote8thUp' : 'unsupportedMetronome') :
+      (head.label==='noteheadHalf' ? 'metNoteHalfUp' : 'metNoteQuarterUp');
   }
   return {width:viewport.width, height:viewport.height, staves, glyphs, segments, curves, words,
     emptyOps:ops.fnArray.length===0,
-    hasNotation:glyphs.some(g=>/^(?:[gfc]Clef|notehead)/.test(g.label)), hasImages, maxImageFraction, hasLargeImage:imageArea > .06, pageNumber:page.pageNumber};
+    hasNotation:![...fontFamilies.values()].some(f=>f?.unsupported) && glyphs.some(g=>/^(?:[gfc]Clef|notehead)/.test(g.label)), hasImages, maxImageFraction, hasLargeImage:imageArea > .06, pageNumber:page.pageNumber};
 }
