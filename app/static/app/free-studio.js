@@ -7240,6 +7240,14 @@
       });
       signal.throwIfAborted();
       parsed.title = stem;
+      if (parsed.writtenHarmony && parsed.pdfReview?.measureStarts) {
+        const starts = parsed.pdfReview.measureStarts, names = ['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+        const qualities = ['','m','dim','aug','7','maj7','m7','dim7','m7b5','sus4','sus2','6','m6','7sus4','m(maj7)','7#9'];
+        parsed.chord_overrides = parsed.writtenHarmony.map(([tick,root,quality,bass]) => {
+          const beat = tick / 480, bar = starts.findLastIndex(start => start <= beat);
+          return {bar, beat_q:beat-starts[bar], symbol:names[root]+qualities[quality-1]+(bass>=0?'/'+names[bass]:'')};
+        });
+      }
       if (parsed.pdfReview && parsed.pdfReview.signatures && parsed.pdfReview.signatures.length) {
         var sig0 = parsed.pdfReview.signatures[0];
         var fifths = sig0.fifths;

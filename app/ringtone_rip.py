@@ -235,6 +235,14 @@ def transcribe_audio_bytes(
 
     remote_url = os.environ.get("FREE_RINGTONE_RIP_URL", "").strip()
     if remote_url:
+        _validate_remote_url(remote_url)
+    from .ringtone_pcm import read_isolated_pcm
+    fast = read_isolated_pcm(
+        raw, title=title, start_s=clamped_start, duration_s=clamped_dur, auto_hook=auto_hook
+    )
+    if fast is not None:
+        return _verify_clean_receipt(fast)
+    if remote_url:
         validated_url = _validate_remote_url(remote_url)
         headers = {
             "X-File-Name": quote(safe_name, safe="._-"),
