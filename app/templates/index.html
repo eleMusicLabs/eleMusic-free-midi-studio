@@ -9,7 +9,7 @@
       </p>
     </div>
     <div class="hero-export-cluster" role="group" aria-label="Primary MIDI and Sheet Music Exports">
-      <button id="ms-import-open-top" type="button" class="button quiet small-btn">Import Sheet / MIDI</button>
+      <button id="ms-import-open-top" aria-describedby="ms-import-privacy" type="button" class="button quiet small-btn">Import Sheet / MIDI</button>
       <button id="ms-revise-song" type="button" class="button quiet small-btn" title="Download the arrangement, then open it in your eleMusic Create account">Revise with Beethoven</button>
       <button id="ms-export-midi-top" type="button" class="button small-btn" title="Download multi-track 480 PPQ .midi file">Export .MIDI</button>
       <button id="ms-export-mid-top" type="button" class="button quiet small-btn" title="Download multi-track 480 PPQ .mid file">Export .MID</button>
@@ -41,8 +41,8 @@
         </select>
         <button id="ms-load-template-btn" type="button" class="oct-pill" title="Load selected song">Load Song</button>
         <button id="ms-songbook-btn" type="button" class="oct-pill ms-songbook-pill" aria-expanded="false" aria-controls="ms-songbook-drawer" title="Browse all {{ starter_templates | length }} built-in songs with difficulty badges and star ratings">Songbook ({{ starter_templates | length }})</button>
-        <button id="ms-import-open-btn" type="button" class="oct-pill ms-import-btn-accent" title="Import a score photo (SVG, JPEG, PNG, WebP, or device-supported HEIC), PDF sheet music, MusicXML (.musicxml/.mxl/.xml), MIDI (.mid/.midi), ABC (.abc), WAV (.wav), or JSON">Import Sheet / MIDI</button>
-        <input id="ms-import-file" type="file" accept=".svg,image/svg+xml,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf,.musicxml,.mxl,.xml,.mid,.midi,.abc,.wav,.json,.elemusic-midi,.elemusic-score" hidden>
+        <button id="ms-import-open-btn" aria-describedby="ms-import-privacy" type="button" class="oct-pill ms-import-btn-accent" title="Import a score photo (SVG, JPEG, PNG, WebP, or device-supported HEIC), PDF sheet music, MusicXML (.musicxml/.mxl/.xml), MIDI (.mid/.midi), ABC (.abc), WAV (.wav), or JSON">Import Sheet / MIDI</button>
+        <input id="ms-import-file" aria-describedby="ms-import-privacy" type="file" accept=".svg,image/svg+xml,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf,.musicxml,.mxl,.xml,.mid,.midi,.abc,.wav,.json,.elemusic-midi,.elemusic-score" hidden>
       </div>
 
       <div class="ms-kbd-midi-group" role="group" aria-label="Keyboard and Hardware MIDI Controls">
@@ -54,6 +54,8 @@
         <button id="web-midi-test" type="button" class="oct-pill" title="Play a quick piano arpeggio to check speaker output">Test Sound</button>
       </div>
     </div>
+
+    <p id="ms-import-privacy" class="hint">PDFs, SVG scores and score photos are read on this device. For MIDI, MusicXML (including MXL), ABC, WAV and Studio JSON, the editor sends the selected file and its name to elemusic.studio for conversion. <a href="/privacy">File privacy</a></p>
 
     <!-- Dynamic Import / Clean / Share / Export Notification Banner -->
     <div id="ms-status-banner" class="ms-status-banner" role="status" aria-live="polite" hidden>

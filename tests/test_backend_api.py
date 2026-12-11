@@ -495,3 +495,34 @@ def test_share_store_s3_r2_multi_instance_round_trip(monkeypatch, tmp_path) -> N
     monkeypatch.setenv("SHARE_S3_ENDPOINT", "https://OBJECT.EXAMPLE.TEST:443")
     norm_cfg = SHARES._s3_config()
     assert norm_cfg is not None and norm_cfg["endpoint"] == "https://object.example.test"
+
+
+def test_file_chooser_discloses_local_and_service_conversions_before_selection() -> None:
+    from html.parser import HTMLParser
+
+    class Elements(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.by_id = {}
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if "id" in attrs:
+                self.by_id[attrs["id"]] = attrs
+
+    page = client.get("/").text
+    elements = Elements()
+    elements.feed(page)
+    for element in ("ms-import-open-top", "ms-import-open-btn", "ms-import-file"):
+        assert elements.by_id[element]["aria-describedby"] == "ms-import-privacy"
+    note = re.search(r'<p id="ms-import-privacy"[^>]*>(.*?)</p>', page, re.S).group(1)
+    assert "PDFs, SVG scores and score photos are read on this device" in note
+    assert "MIDI, MusicXML (including MXL), ABC, WAV and Studio JSON" in note
+    assert "selected file and its name to elemusic.studio" in note
+    assert 'href="/privacy"' in note
+    for route in ("/online-midi-editor", "/musicxml-viewer"):
+        assert "file and its name to elemusic.studio for conversion" in client.get(route).text
+    privacy = client.get("/privacy").text
+    assert "file bytes and filename" in privacy and "single-track Format-0 MIDI" in privacy
+    assert "sends the file and its name" in client.get("/llms.txt").text
+    assert "33-tool" not in client.get("/online-midi-editor").text.lower()

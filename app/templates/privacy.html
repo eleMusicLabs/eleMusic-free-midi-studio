@@ -16,7 +16,8 @@
     <h2>2. File Imports &amp; Format Conversions</h2>
     <ul>
       <li><strong>SVG scores, score photos and PDFs:</strong> SVG scores and photos of printed music are read directly in your browser. Vector-engraved and scanned PDF sheet music files are decoded directly inside your web browser using open-source PDF.js and deterministic optical music recognition. Source images and PDF bytes are not uploaded to our server.</li>
-      <li><strong>MIDI, MusicXML, ABC &amp; WAV Conversions:</strong> When our stateless backend API processes a file import (<code>POST /api/import</code>), packs compressed <code>.mxl</code>, synthesizes <code>.wav</code>, or runs deterministic score rhythm cleanup (<code>POST /api/score/clean</code>), the payload is processed ephemerally in memory and discarded immediately after returning your response.</li>
+      <li><strong>Other editor imports.</strong> Choosing MIDI, MusicXML (including MXL), ABC, WAV or a Studio JSON project sends the file bytes and filename to elemusic.studio. The importer processes them in memory and returns an editable arrangement. This also applies when you use the editor embedded in the Hugging Face Space.</li>
+      <li><strong>Cleanup and export.</strong> Clean Score sends the arrangement to elemusic.studio. The editor also uses the service to package MXL, write ABC and produce single-track Format-0 MIDI. These conversions process the request in memory. The editor produces PDF, uncompressed MusicXML, SVG, PNG and its stereo WAV preview on your device.</li>
       <li><strong>Optional Share Links:</strong> Only if you explicitly click <strong>Share Link</strong> (<code>POST /api/share</code>) is a copy of that arrangement stored so anyone with your <code>/s/{slug}</code> URL can open it.</li>
     </ul>
 
