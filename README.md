@@ -80,9 +80,9 @@ Includes a turnkey [`render.yaml`](render.yaml) blueprint for deploying as a sta
 
 Companion open-source audio and Music Information Retrieval (MIR) packages on [GitHub (`@eleMusicLabs`)](https://github.com/eleMusicLabs) and [Hugging Face (`@elemusic`)](https://huggingface.co/elemusic):
 
-- **[elemusic-melodia](https://github.com/eleMusicLabs/elemusic-melodia)** ([Hugging Face](https://huggingface.co/elemusic/elemusic-melodia-v1), `Apache-2.0`) - Clean-room, AGPL-free Python/NumPy/SciPy implementation of Salamon & Gomez (2012) predominant-melody `f0` contour extraction (`r = 0.9767`, `42.3x` real-time).
-- **[elemusic-voicedetect](https://github.com/eleMusicLabs/elemusic-voicedetect)** ([Hugging Face](https://huggingface.co/elemusic/elemusic-voicedetect-v1), `Apache-2.0`) - Compact `6.38 MiB` neural vocal & speech bleed detector trained from scratch on `CC BY 4.0` / `CC0` audio (`0.9467` ROC-AUC, `0.0000` solo-instrument FPR).
-- **[eleMusic Hugging Face Research Hub (`@elemusic`)](https://huggingface.co/elemusic)** - Open-weights MIR models (`elemusic-melodia-v1`, `elemusic-voicedetect-v1`) and YuE2 alignment research (`yue2-sft-kto-trainer`).
+- **[elemusic-melodia](https://github.com/eleMusicLabs/elemusic-melodia)** ([PyPI](https://pypi.org/project/elemusic-melodia/) · [Hugging Face](https://huggingface.co/elemusic/elemusic-melodia-v1), `Apache-2.0`) - Clean-room, AGPL-free Python/NumPy/SciPy implementation of Salamon & Gomez (2012) predominant-melody `f0` contour extraction (`r = 0.9767`, `42.3x` real-time).
+- **[elemusic-voicedetect](https://github.com/eleMusicLabs/elemusic-voicedetect)** ([PyPI](https://pypi.org/project/elemusic-voicedetect/) · [Hugging Face](https://huggingface.co/elemusic/elemusic-voicedetect-v1), `Apache-2.0`) - Compact `6.38 MiB` neural vocal & speech bleed detector trained from scratch on `CC BY 4.0` / `CC0` audio (`0.9467` ROC-AUC, `0.0000` solo-instrument FPR).
+- **[elemusic-studio-mcp](https://github.com/eleMusicLabs/elemusic-studio-mcp)** ([npm `@elemusic/mcp`](https://www.npmjs.com/package/@elemusic/mcp) · [Glama](https://glama.ai/mcp/connectors/com.elemusiclabs/mcp), `MIT`) - Official 33-tool OAuth 2.1 Remote MCP connector bundle for eleMusic Create (`https://create.elemusiclabs.com/mcp`).
 
 ---
 

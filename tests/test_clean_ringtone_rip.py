@@ -63,7 +63,7 @@ def test_clean_rip_disabled_by_default_and_fail_closed_on_encumbered_receipt(mon
 
 def test_remote_worker_bearer_auth_and_spend_rate_caps(monkeypatch: pytest.MonkeyPatch) -> None:
     RR.reset_rate_limiter()
-    monkeypatch.setenv("FREE_RINGTONE_RIP_URL", "https://elemusic-rnd--labs-free-ringtone-rip-web.modal.run/rip")
+    monkeypatch.setenv("FREE_RINGTONE_RIP_URL", "https://clean-rip-web.example.com/rip")
     monkeypatch.setenv("FREE_RINGTONE_RIP_TOKEN", "test-secret-token")
     monkeypatch.setenv("FREE_RINGTONE_RIP_HOURLY_PER_IP", "2")
     monkeypatch.setenv("FREE_RINGTONE_RIP_DAILY_CAP", "3")
@@ -398,7 +398,7 @@ def test_four_bar_bpm_96_120_150_and_8bit_minor_harmony_e2e(monkeypatch: pytest.
 def test_adversarial_security_rate_limit_and_header_hardening(monkeypatch: pytest.MonkeyPatch) -> None:
     """Covers adversarial review findings: CF-Connecting-IP spoofing, Origin: null, HF Space wildcard CORS,
     NaN/Inf window bounds, oversized Content-Length, non-ASCII/dash filenames, HTTPS remote URL, and global quota refund."""
-    monkeypatch.setenv("FREE_RINGTONE_RIP_URL", "https://elemusic-rnd--labs-free-ringtone-rip.modal.run/rip")
+    monkeypatch.setenv("FREE_RINGTONE_RIP_URL", "https://clean-rip.example.com/rip")
     monkeypatch.setenv("FREE_RINGTONE_RIP_TOKEN", "test-token")
     monkeypatch.setenv("FREE_RINGTONE_RIP_HOURLY_PER_IP", "2")
     monkeypatch.setenv("FREE_RINGTONE_RIP_DAILY_CAP", "2")
