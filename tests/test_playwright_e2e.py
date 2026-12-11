@@ -973,3 +973,70 @@ def test_real_recording_crop_preserves_hook_and_transcribes_melody(live_server_u
                    "known-hook" not in url and body is None for method, url, body in http_requests), http_requests
         context.close()
         browser.close()
+
+
+@pytest.mark.parametrize("engine", ["chromium", "webkit"])
+@pytest.mark.parametrize("bpm,notes,beats,octave_shift", [
+    (96, [52, 55, 57, 55, 60, 59, 55, 52], [1] * 8, 12),
+    (120, [60, 64, 62, 67, 65, 62, 64, 60], [1] * 8, 0),
+    (150, [72, 76, 74, 79, 77, 74, 76, 72], [1, 1, .5, .5, 1, 1, 1, 2], 0),
+])
+def test_zero_upload_ringtone_preserves_recorded_register(live_server_url, tmp_path, engine, bpm, notes, beats, octave_shift):
+    import array
+    import math
+    import statistics
+    import wave
+    from test_isolated_ringtone import exercise
+
+    source = tmp_path / "Local melody.wav"
+    source.write_bytes(exercise(notes, bpm, beats))
+    with sync_playwright() as pw:
+        browser = getattr(pw, engine).launch()
+        try:
+            page = browser.new_page(accept_downloads=True)
+            posts = []
+            page.on("request", lambda r: posts.append(r.url) if r.method == "POST" else None)
+            page.goto(live_server_url)
+            page.click("#ms-retro-ringtone-open-top")
+            clean = page.locator("#rt-clean-rip-chk")
+            if clean.count() and clean.is_visible():
+                clean.uncheck()
+            page.locator("#rt-handset-speaker").uncheck()
+            page.set_input_files("#rt-local-file-input", source)
+            expect(page.locator("#rt-status")).to_contain_text(f"{bpm} BPM")
+            card = page.locator(".rt-take-card").filter(has_text="1999 Brick Phone Mono Buzzer")
+            with page.expect_download() as download:
+                card.get_by_text("Lossless .WAV").click()
+            path = tmp_path / "buzzer.wav"
+            download.value.save_as(path)
+            with wave.open(str(path)) as wav:
+                sr = wav.getframerate()
+                assert wav.getsampwidth() == 2
+                samples = array.array("h", wav.readframes(wav.getnframes()))[::wav.getnchannels()]
+            tick = 0
+            pitches = []
+            for length in beats:
+                # Probe the middle of the actual square-wave note away from the ramps.
+                left = int((tick + .30 * length) * 60 / bpm * sr)
+                right = int((tick + .62 * length) * 60 / bpm * sr)
+                ups = [i for i in range(left + 1, right) if samples[i-1] <= 0 < samples[i]]
+                period = statistics.median(b-a for a,b in zip(ups, ups[1:]))
+                pitches.append(round(69 + 12 * math.log2(sr / period / 440)))
+                tick += length
+            assert pitches == notes
+            with page.expect_download() as download:
+                page.click("#rt-dl-rtttl")
+            text = Path(download.value.path()).read_text()
+            assert f"b={bpm}:" in text
+            pcs = dict(c=0, d=2, e=4, f=5, g=7, a=9, b=11)
+            actual = []
+            for tok in text.split(":")[-1].split(","):
+                m = re.fullmatch(r"\d*([a-gp])(#?)([4-7]?)[.]?", tok)
+                assert m
+                note, sharp, octave = m.groups()
+                if note != "p":
+                    actual.append((int(octave or 5)+1)*12 + pcs[note] + bool(sharp))
+            assert actual == [n + octave_shift for n in notes]
+            assert posts == []
+        finally:
+            browser.close()

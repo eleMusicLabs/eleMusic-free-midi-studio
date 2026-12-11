@@ -995,16 +995,22 @@
     var spq = 60 / bpm;
     var sky = extractSkyline(win.events);
     if (!sky.length) return clean + ":d=4,o=5,b=" + bpm + ":4c5,4e5,4g5,2c6";
+    var phrase = sky.slice(0, 96);
+    var pitches = phrase.map(function (ev) { return ev.pitch; });
+    // RTTTL supports C4 through B7. Shift a phrase together to preserve its intervals.
+    var lowestShift = Math.ceil((60 - Math.min.apply(null, pitches)) / 12);
+    var highestShift = Math.floor((107 - Math.max.apply(null, pitches)) / 12);
+    var shift = lowestShift <= highestShift ? Math.max(lowestShift, Math.min(0, highestShift)) * 12 : 0;
     var toks = [], cur = 0;
-    sky.slice(0, 96).forEach(function (ev) {
+    phrase.forEach(function (ev) {
       var gap = ev.start_s - cur;
       if (gap >= spq * 0.2) {
         var rd = nearDur(gap / spq);
         toks.push((rd[0] === "8" ? "" : rd[0]) + "p" + (rd[1] ? "." : ""));
       }
-      var mp = ev.pitch;
+      var mp = ev.pitch + shift;
       while (mp < 60) mp += 12;
-      while (mp > 95) mp -= 12;
+      while (mp > 107) mp -= 12;
       var oct = Math.max(4, Math.min(7, Math.floor(mp / 12) - 1));
       var nd = nearDur(ev.dur_s / spq);
       toks.push((nd[0] === "8" ? "" : nd[0]) + names[mp % 12] + (oct === 5 ? "" : oct) + (nd[1] ? "." : ""));
@@ -1714,7 +1720,7 @@
       statusEl.textContent = details + " · Finding notes for the three synthesized takes…";
       try {
         var sliced = extractStereoSlice22k(target.audioBuffer, win.start_s, win.duration_s);
-        var worker = new Worker("/static/app/retro-ringtone-notes.js?v=74070ca3256f");
+        var worker = new Worker("/static/app/retro-ringtone-notes.js?v=180bcca59708");
         activeNoteWorker = worker;
         worker.onmessage = function ({data}) {
           if (activeNoteWorker !== worker || state.score !== target) return;
