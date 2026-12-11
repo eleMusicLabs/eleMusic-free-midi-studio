@@ -8726,6 +8726,83 @@
     return true;
   };
 
+  function consumeWorkflowLaunchParams() {
+    var params;
+    try {
+      params = new URLSearchParams(window.location.search || "");
+    } catch (_e) {
+      return false;
+    }
+    var launch = params.get("launch") || "";
+    var view = params.get("view") || "";
+    var wantRingtone = params.get("ringtone") === "1" || launch === "ringtone";
+    if (!launch && !view && !wantRingtone) { return false; }
+
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+    }
+
+    if (view === "sheet" || view === "split" || view === "roll") {
+      setWebMsViewKind(view);
+    }
+
+    if (launch === "blank") {
+      startupScoreSuperseded = true;
+      var blankBtn = dom.byId("ms-new-blank-btn");
+      if (blankBtn) { blankBtn.click(); }
+      return true;
+    }
+
+    if (launch === "ringtone") {
+      setTimeout(function () {
+        var rtBtn = dom.byId("ms-retro-ringtone-open-top");
+        if (rtBtn) { rtBtn.click(); }
+      }, 120);
+      return false;
+    }
+
+    if (launch === "import-dialog") {
+      setTimeout(function () {
+        var impBtn = dom.byId("ms-import-open-top");
+        if (impBtn) { impBtn.click(); }
+      }, 120);
+      return false;
+    }
+
+    if (launch === "handoff" && window.indexedDB) {
+      startupScoreSuperseded = true;
+      var req = window.indexedDB.open("elemusic_workflow_handoff_v1", 1);
+      req.onsuccess = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains("pending_imports")) {
+          db.close();
+          return;
+        }
+        var tx = db.transaction("pending_imports", "readwrite");
+        var store = tx.objectStore("pending_imports");
+        var getReq = store.get("latest");
+        getReq.onsuccess = function () {
+          var rec = getReq.result;
+          store.delete("latest");
+          if (rec && rec.file) {
+            Promise.resolve(importScoreOrMidiFile(rec.file)).then(function () {
+              if (rec.view === "sheet" || rec.view === "split" || rec.view === "roll") {
+                setWebMsViewKind(rec.view);
+              }
+              if (wantRingtone || rec.ringtone) {
+                var rtBtn = dom.byId("ms-retro-ringtone-open-top");
+                if (rtBtn) { rtBtn.click(); }
+              }
+            });
+          }
+        };
+        tx.oncomplete = function () { db.close(); };
+      };
+      return true;
+    }
+    return false;
+  }
+
   /* ---- Initialize Workstation ---- */
 
   function initFreeMidiStudio() {
@@ -8746,6 +8823,7 @@
     ensureSongbookLoaded();
     switchMsDeck("keys", true);
     connectWebMidiControllers(false);
+    consumeWorkflowLaunchParams();
 
     if (window.ResizeObserver && dom.byId("web-midi-canvas")) {
       new ResizeObserver(function () { drawWebPianoRoll(); }).observe(dom.byId("web-midi-canvas"));

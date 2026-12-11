@@ -2704,3 +2704,115 @@ select,
   width: 100%;
   accent-color: #56c2ff;
 }
+
+
+/* ---- Dedicated Workflow Landing Pages ---- */
+.wf-breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+.wf-lead {
+  font-size: 1.04rem;
+  line-height: 1.6;
+}
+
+.wf-dropzone {
+  margin: 20px 0 26px;
+  padding: 24px 20px;
+  border-radius: 14px;
+  border: 2px dashed rgba(86, 194, 255, 0.42);
+  background: rgba(15, 23, 42, 0.72);
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.wf-dropzone-active {
+  border-color: #f0c45a;
+  background: rgba(30, 41, 59, 0.92);
+}
+
+.wf-dropzone-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.wf-drop-title {
+  font-size: 1.08rem;
+  color: #f8fafc;
+}
+
+.wf-drop-hint {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.wf-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.wf-status-msg {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  color: #f0c45a;
+}
+
+.wf-steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 20px;
+}
+
+.wf-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.wf-faq-item h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.wf-faq-item p {
+  margin: 0;
+}
+
+.wf-related-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+  margin: 14px 0 22px;
+}
+
+.wf-related-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel-soft);
+  text-decoration: none;
+  color: inherit;
+}
+
+.wf-related-card:hover {
+  border-color: rgba(86, 194, 255, 0.55);
+}
+
+.wf-related-card span {
+  font-size: 0.85rem;
+  color: var(--muted);
+  line-height: 1.45;
+}

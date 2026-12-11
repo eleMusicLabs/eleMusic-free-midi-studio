@@ -28,6 +28,7 @@ from . import security
 from . import seo_content as SEO
 from . import share_store as SHARES
 from . import templates_catalog as TCAT
+from . import workflows as WF
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
@@ -106,6 +107,7 @@ def _page_context(request: Request, *, path: str = "/", shared_slug: str = "") -
         "github_repo_url": SEO.GITHUB_REPO_URL,
         "paid_services": SEO.PAID_SERVICES,
         "faq_items": SEO.FAQ_ITEMS,
+        "all_workflows": WF.list_workflow_pages(),
         "starter_templates": TCAT.list_templates(),
         "shared_slug": shared_slug,
         "clean_ringtone_rip_available": bool(RR.capability_info().get("available")),
@@ -197,6 +199,26 @@ async def notices_page(request: Request) -> Response:
     ctx["page_title"] = "Open-Source & Font Notices | eleMusic Free MIDI Studio"
     ctx["page_description"] = "Open-source software and music font attributions for eleMusic Free MIDI Studio."
     return templates.TemplateResponse(request, "notices.html", ctx)
+
+
+def _make_workflow_handler(slug: str):
+    async def _workflow_page(request: Request) -> Response:
+        wf = WF.WORKFLOW_PAGES[slug]
+        ctx = _page_context(request, path=wf["path"])
+        ctx["workflow"] = wf
+        ctx["jsonld"] = WF.build_workflow_jsonld(wf)
+        ctx["page_title"] = wf["page_title"]
+        ctx["page_description"] = wf["page_description"]
+        return templates.TemplateResponse(request, "workflow.html", ctx)
+
+    _workflow_page.__name__ = f"workflow_{slug.replace('-', '_')}"
+    return _workflow_page
+
+
+for _wf_slug, _wf_meta in WF.WORKFLOW_PAGES.items():
+    app.api_route(_wf_meta["path"], methods=["GET", "HEAD"], response_class=HTMLResponse)(
+        _make_workflow_handler(_wf_slug)
+    )
 
 
 # ---- SEO, AEO & Brand Root Assets ---------------------------------------------------------------

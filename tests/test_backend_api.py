@@ -101,7 +101,45 @@ def test_pages_seo_aeo_and_paid_service_links() -> None:
     llms = client.get("/llms.txt").text
     assert "https://elemusiclabs.com" in llms
     assert "https://elemusic.fm" in llms
+    assert "https://www.crunchbase.com/organization/elemusic" in llms
     assert "zero AI" in llms or "Zero AI" in llms
+
+
+def test_dedicated_workflow_pages_and_sitemap() -> None:
+    workflow_paths = [
+        "/pdf-sheet-music-to-midi",
+        "/sheet-music-photo-to-musicxml",
+        "/online-midi-editor",
+        "/musicxml-viewer",
+        "/free-ringtone-maker",
+    ]
+    sitemap = client.get("/sitemap.xml").text
+    for path in workflow_paths:
+        assert f"<loc>https://elemusic.studio{path}</loc>" in sitemap
+        res = client.get(path, headers={"Host": "elemusic.studio", "X-Forwarded-Proto": "https"})
+        assert res.status_code == 200, path
+        assert client.head(path).status_code == 200, path
+        html = res.text
+        assert "\u2014" not in html and "\u2013" not in html, f"Em/en dash found in {path}"
+        assert f'rel="canonical" href="https://elemusic.studio{path}"' in html
+        assert 'id="wf-dropzone"' in html
+        assert "/static/app/workflow-launch.js" in html
+        assert "style=" not in html, f"Inline style violates CSP on {path}"
+        m = re.search(r'<script type="application/ld\+json">\s*(\{.*?\})\s*</script>', html, re.S)
+        assert m is not None, path
+        doc = json.loads(m.group(1))
+        types: set[str] = set()
+        for node in doc.get("@graph", []):
+            t = node.get("@type")
+            if isinstance(t, list):
+                types.update(str(x) for x in t)
+            elif t:
+                types.add(str(t))
+        assert {"WebPage", "BreadcrumbList", "WebApplication", "HowTo", "FAQPage"}.issubset(types), (path, types)
+
+    js_res = client.get("/static/app/workflow-launch.js")
+    assert js_res.status_code == 200
+    assert "elemusic_workflow_handoff_v1" in js_res.text
 
 
 def test_www_canonical_redirect_and_csrf_origin_guard() -> None:

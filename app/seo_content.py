@@ -134,11 +134,14 @@ def build_home_jsonld() -> str:
                 "https://create.elemusiclabs.com/login",
                 "https://elemusic.fm/",
                 "https://www.linkedin.com/company/elemusic",
+                "https://www.crunchbase.com/organization/elemusic",
                 "https://www.youtube.com/@elemusiclabs",
                 "https://github.com/eleMusicLabs",
                 GITHUB_REPO_URL,
                 "https://huggingface.co/elemusic",
                 "https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio",
+                "https://www.npmjs.com/package/@elemusic/mcp",
+                "https://glama.ai/mcp/connectors/com.elemusiclabs/mcp",
             ],
             "brand": [
                 {
@@ -315,6 +318,36 @@ SITEMAP_XML = """<?xml version="1.0" encoding="UTF-8"?>
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://elemusic.studio/pdf-sheet-music-to-midi</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://elemusic.studio/sheet-music-photo-to-musicxml</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://elemusic.studio/online-midi-editor</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://elemusic.studio/musicxml-viewer</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://elemusic.studio/free-ringtone-maker</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://elemusic.studio/privacy</loc>
     <lastmod>2026-11-27</lastmod>
     <changefreq>monthly</changefreq>
@@ -344,6 +377,8 @@ Open-Source Repository (MIT): https://github.com/eleMusicLabs/eleMusic-free-midi
 GitHub Organization: https://github.com/eleMusicLabs
 Hugging Face Hub & Space: https://huggingface.co/elemusic | https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio
 Official LinkedIn: https://www.linkedin.com/company/elemusic
+Official Crunchbase: https://www.crunchbase.com/organization/elemusic
+Official MCP Registry & npm: com.elemusiclabs/mcp | https://www.npmjs.com/package/@elemusic/mcp | https://glama.ai/mcp/connectors/com.elemusiclabs/mcp
 Official YouTube Channel: https://www.youtube.com/@elemusiclabs
 Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816, USA | hello@elemusiclabs.com)
 
@@ -365,6 +400,11 @@ Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816,
 
 ## Key Pages & Machine-Readable Endpoints
 - [Free MIDI Studio Workstation](https://elemusic.studio/): Instant browser DAW, sheet music importer/exporter, and keyboard/MIDI controller
+- [PDF Sheet Music to MIDI & MusicXML Converter](https://elemusic.studio/pdf-sheet-music-to-midi): Client-side vector and scanned PDF optical music recognition to 480 PPQ .midi and MusicXML 4.0
+- [Photo of Sheet Music to MusicXML & MIDI](https://elemusic.studio/sheet-music-photo-to-musicxml): On-device smartphone score photo deskewing and Grand Staff transcription
+- [Free Online Multi-Track MIDI Editor](https://elemusic.studio/online-midi-editor): Zero-login 480 PPQ Piano Roll, VexFlow Grand Staff, Web MIDI controller, and 19-instrument sequencer
+- [Free Online MusicXML & MXL Viewer & Player](https://elemusic.studio/musicxml-viewer): Browser .musicxml and .mxl score player, 61-key LED trainer, and PDF/MIDI converter
+- [Free Online iPhone (.m4r) & Android (.mp3) Ringtone Maker](https://elemusic.studio/free-ringtone-maker): 2000s Nokia piezo, flip-phone FM, 8-bit chiptune, and polyphonic studio ringtone cutter
 - [About & Product Comparison](https://elemusic.studio/about): Architecture, zero-AI design, and how elemusic.studio pairs with eleMusic Create and elemusic.fm
 - [Full Technical Reference for LLMs](https://elemusic.studio/llms-full.txt): Complete API, file formats, keyboard map, and product directory
 - [Open-Source & Font Notices](https://elemusic.studio/notices): MIT license, VexFlow, PDF.js, SMuFL, and Source Serif 4 attributions

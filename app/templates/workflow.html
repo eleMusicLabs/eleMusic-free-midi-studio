@@ -1,0 +1,97 @@
+{% extends "_layout.html" %}
+{% block content %}
+<main id="main-content" class="prose-shell">
+  <article class="prose-card wf-card">
+    <nav class="wf-breadcrumbs" aria-label="Breadcrumb">
+      <a href="/">Free MIDI Studio</a>
+      <span aria-hidden="true">/</span>
+      <span>{{ workflow.nav_label }}</span>
+    </nav>
+
+    <span class="section-kicker">{{ workflow.kicker }}</span>
+    <h1>{{ workflow.h1 }}</h1>
+    <p class="wf-lead">{{ workflow.lead }}</p>
+
+    <section
+      id="wf-dropzone"
+      class="wf-dropzone"
+      data-handoff-view="{{ workflow.handoff_view }}"
+      data-handoff-ringtone="{{ '1' if workflow.handoff_ringtone else '0' }}"
+      aria-label="{{ workflow.drop_title }}"
+    >
+      <div class="wf-dropzone-inner">
+        <strong class="wf-drop-title">{{ workflow.drop_title }}</strong>
+        <p class="wf-drop-hint">{{ workflow.drop_hint }}</p>
+        <div class="wf-cta-row">
+          <button id="wf-pick-file-btn" type="button" class="button gold-btn">{{ workflow.button_label }}</button>
+          <a class="button quiet" href="{{ workflow.launch_href }}">{{ workflow.launch_label }}</a>
+          <input id="wf-file-input" type="file" accept="{{ workflow.accept }}" hidden>
+        </div>
+        <p id="wf-status-msg" class="wf-status-msg" role="status" aria-live="polite" hidden></p>
+      </div>
+    </section>
+
+    <h2>{{ workflow.steps_heading }}</h2>
+    <ol class="wf-steps-list">
+      {% for step in workflow.steps %}
+      <li>
+        <strong>{{ step.name }}:</strong> {{ step.text }}
+      </li>
+      {% endfor %}
+    </ol>
+
+    <h2>{{ workflow.specs_heading }}</h2>
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Capability</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for label, detail in workflow.specs %}
+          <tr>
+            <td><strong>{{ label }}</strong></td>
+            <td>{{ detail }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Frequently Asked Questions</h2>
+    <div class="wf-faq-list">
+      {% for item in workflow.faqs %}
+      <section class="wf-faq-item">
+        <h3>{{ item.q }}</h3>
+        <p>{{ item.a }}</p>
+      </section>
+      {% endfor %}
+    </div>
+
+    <h2>More Free Browser Music &amp; Notation Tools on elemusic.studio</h2>
+    <div class="wf-related-grid">
+      {% for other in all_workflows %}
+      {% if other.slug != workflow.slug %}
+      <a class="wf-related-card" href="{{ other.path }}">
+        <strong>{{ other.nav_label }}</strong>
+        <span>{{ other.page_description }}</span>
+      </a>
+      {% endif %}
+      {% endfor %}
+    </div>
+
+    <h2>Produce Full Studio Songs &amp; Albums or Stream 24/7 Originals</h2>
+    <p>
+      Need custom sung vocals, a 2 to 16-track cohesive album with 2K cover art, a commercial brand jingle locked to exact BPM, or a 33-tool OAuth 2.1 Remote MCP workflow inside VS Code or Cursor? Take your exported MIDI or sheet music into
+      <a href="{{ paid_services[0].app_url }}" target="_blank" rel="noopener"><strong>eleMusic Create</strong></a>
+      (<a href="https://elemusiclabs.com/" target="_blank" rel="noopener">elemusiclabs.com</a>), or stream zero-login Featured Originals and 8 continuous 24/7 genre radio stations free on
+      <a href="{{ paid_services[1].url }}" target="_blank" rel="noopener"><strong>elemusic.fm</strong></a>.
+    </p>
+  </article>
+</main>
+{% endblock %}
+{% block scripts %}
+<script src="/static/app/workflow-launch.js?v={{ version }}" defer></script>
+{% endblock %}
