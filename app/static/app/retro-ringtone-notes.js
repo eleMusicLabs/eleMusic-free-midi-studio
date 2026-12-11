@@ -378,27 +378,16 @@ function analyzeCrop(sliced, sliceStartS) {
         var nxtOn = 0.65 * (Math.round(merged[li + 1].onset_s / step16) * step16) + 0.35 * merged[li + 1].onset_s;
         if (offQ > nxtOn - 0.012) offQ = Math.max(onQ + 0.075, nxtOn - 0.012);
       }
-      var pAdj = n0.pitch;
-      while (pAdj < 52) pAdj += 12;
-      while (pAdj > 91) pAdj -= 12;
       leadEvents.push({
         start_s: sliceStartS + Math.max(0, onQ),
         dur_s: Math.max(0.08, Math.min(4.0, offQ - onQ)),
-        pitch: pAdj,
+        pitch: n0.pitch,
         velocity: Math.max(88, Math.min(120, Math.round(92 + (n0.amp || 0.7) * 26))),
         role: "melody"
       });
     }
 
-    if (leadEvents.length) {
-      var sortedP = leadEvents.map(function (e) { return e.pitch; }).sort(function (a, b) { return a - b; });
-      var medP = sortedP[sortedP.length >> 1];
-      if (medP < 69) {
-        leadEvents = leadEvents.map(function (e) {
-          return { start_s: e.start_s, dur_s: e.dur_s, pitch: Math.min(92, e.pitch + 12), velocity: e.velocity, role: "melody" };
-        });
-      }
-    }
+
   }
 
   // Clean Half-Bar Major/Minor Triad Chord Pads + Beat-Locked Root Bass
