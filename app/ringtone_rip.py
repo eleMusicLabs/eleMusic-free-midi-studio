@@ -1,7 +1,7 @@
 """Clean-room MP3/WAV ringtone transcription bridge for eleMusic Free MIDI Studio.
 
 Enabled opt-in via `FREE_RINGTONE_RIP_ENABLED=1` (local clean-room worker) or `FREE_RINGTONE_RIP_URL`
-(remote clean-room worker). Paid Create/Studio ("Beethoven") remains on its own separate transcriber.
+(remote clean-room worker). Paid eleMusic Create runs on its own separate service.
 When disabled (default static mode), Free MIDI Studio performs zero server audio uploads.
 """
 from __future__ import annotations
