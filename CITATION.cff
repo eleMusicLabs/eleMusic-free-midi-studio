@@ -3,14 +3,17 @@ title: "eleMusic Free MIDI Studio"
 message: "If you use this software in your work, please cite it using the metadata below."
 type: software
 authors:
+  - family-names: "Nelson"
+    given-names: "Joshua Michael"
+    affiliation: "eleMusic Inc."
   - name: "eleMusic Labs"
     website: "https://elemusic.studio"
     email: "hello@elemusiclabs.com"
 repository-code: "https://github.com/eleMusicLabs/eleMusic-free-midi-studio"
 url: "https://elemusic.studio"
 license: MIT
-version: "1.0.3"
-date-released: "2026-11-27"
+version: "1.1.0"
+date-released: "2026-12-10"
 keywords:
   - midi
   - sheet-music
