@@ -1,5 +1,7 @@
 # eleMusic Free MIDI Studio (`elemusic.studio`)
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25079230.svg)](https://doi.org/10.5281/zenodo.25079230)
+
 [![CI](https://github.com/eleMusicLabs/eleMusic-free-midi-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/eleMusicLabs/eleMusic-free-midi-studio/actions/workflows/ci.yml)
 [![Live Web App](https://img.shields.io/badge/Live_App-elemusic.studio-2563eb?style=flat-square)](https://elemusic.studio)
 [![Hugging Face Space](https://img.shields.io/badge/Hugging_Face-Interactive_Space-f59e0b?style=flat-square)](https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio)

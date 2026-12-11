@@ -13,6 +13,7 @@ repository-code: "https://github.com/eleMusicLabs/eleMusic-free-midi-studio"
 url: "https://elemusic.studio"
 license: MIT
 version: "1.1.0"
+doi: "10.5281/zenodo.25079230"
 date-released: "2026-12-10"
 keywords:
   - midi
