@@ -1006,9 +1006,10 @@
       n.rawOnsetQ = rawOn;
       n.rawDurQ = rawDur;
       var qOn = rawOn;
-      var minDur = n.fromStepGrid ? 0.0625 : 0.08;
+      var clocked = n.fromStepGrid || n.fromGrid;
+      var minDur = clocked ? 0.0625 : 0.08;
       var qDur = Math.max(minDur, rawDur);
-      if (step > 0 && !n.fromStepGrid) {
+      if (step > 0 && !clocked) {
         var baseRawOn = Math.max(0, rawOn - strumOff);
         var snapped = Math.round(baseRawOn / step) * step;
         qOn = baseRawOn + (snapped - baseRawOn) * strength + strumOff;
@@ -1019,7 +1020,7 @@
           qDur = Math.max(0.08, fullQuantDur - strumOff);
         }
       }
-      if (swingPct > 50.5 && (step === 0.25 || step === 0.5) && !n.fromStepGrid) {
+      if (swingPct > 50.5 && (step === 0.25 || step === 0.5) && !clocked) {
         var baseQOn = Math.max(0, qOn - strumOff);
         var subIdx = Math.round(baseQOn / step);
         if (Math.abs(baseQOn - subIdx * step) < step * 0.24 && subIdx % 2 === 1) {
@@ -2400,10 +2401,12 @@
     webMidi.arpVoices.push({ voice: voice, at: at, step: step, capture: capture });
   }
 
-  function tickWebArp() {
+  function tickWebArp(startIdleCapture) {
     var ctx = webAudioCtx || getAudioCtx();
     if (!ctx) { webMidi.arpClockActive = false; return; }
     var nowSec = ctx.currentTime;
+    // A fresh idle take starts after the synchronous undo snapshot and readout.
+    if (startIdleCapture) { webMidi.arpEpochTime = nowSec; }
     commitDueWebArpNotes(nowSec);
     webMidi.arpVoices = webMidi.arpVoices.filter(function (s) { return s.voice ? s.voice.endAt > nowSec : s.at > nowSec; });
     var previousLights = webMidi.arpKeyGlowUntil.size;
@@ -2503,10 +2506,10 @@
     webMidi.arpTimer = setTimeout(tickWebArp, 25);
   }
 
-  function ensureWebMasterArpClock() {
+  function ensureWebMasterArpClock(startIdleCapture) {
     clearTimeout(webMidi.arpTimer);
     webMidi.arpClockActive = true;
-    tickWebArp();
+    tickWebArp(startIdleCapture);
   }
 
   function stopFreeWebArpPad(keepSounding) {
@@ -2625,14 +2628,14 @@
 
     if (getWebArpOrder() !== "off" || options.syncopated) {
       rawNotesArray.forEach(function (m) { markWebKeyActive(m, true); });
-      if (!webMidi.freePlay && !webMidi.recording && !webMidi.playingBack && ctx && wasAllUp && !keepGlissClock) {
+      var startIdleCapture = !webMidi.freePlay && !webMidi.recording && !webMidi.playingBack && ctx && wasAllUp && !keepGlissClock;
+      if (startIdleCapture) {
         webMidi.arpEntryOriginQ = resolveWebCaptureBeatQ(ctx);
-        webMidi.arpEpochTime = ctx.currentTime;
         webMidi.arpLastScheduledStep = -1;
         pushUndoSnapshot();
       }
       if (options.readoutLabel) { syncWebMidiReadout(options.readoutLabel); }
-      ensureWebMasterArpClock();
+      ensureWebMasterArpClock(startIdleCapture);
     } else {
       var strumSec = options.strumSec || 0;
       var baseStartSec = ctx ? ctx.currentTime : 0;
@@ -3167,11 +3170,11 @@
         var dQ = Math.max(0.0625, stepQ * timing.gate);
         if (globalArp === "chord") {
           padObj.midis.forEach(function (m) {
-            webMidi.tracks.chords.notes.push({ midi: m, rawVel: 90, velocity: 90, rawOnsetQ: onQ, rawDurQ: dQ, onset_q: onQ, dur_q: dQ });
+            webMidi.tracks.chords.notes.push({ midi: m, rawVel: 90, velocity: 90, rawOnsetQ: onQ, rawDurQ: dQ, onset_q: onQ, dur_q: dQ, fromGrid: true });
           });
         } else {
           var item = seq[s % seq.length];
-          webMidi.tracks.chords.notes.push({ midi: item.midi, rawVel: 90, velocity: 90, rawOnsetQ: onQ, rawDurQ: dQ, onset_q: onQ, dur_q: dQ });
+          webMidi.tracks.chords.notes.push({ midi: item.midi, rawVel: 90, velocity: 90, rawOnsetQ: onQ, rawDurQ: dQ, onset_q: onQ, dur_q: dQ, fromGrid: true });
         }
       }
     } else if (feel === "comp") {
@@ -4837,12 +4840,14 @@
         dragOp.note.rawDurQ = d;
         dragOp.note.dur_q = d;
         dragOp.note.fromStepGrid = false;
+        dragOp.note.fromGrid = false;
         dragOp.note.sheetExplicitDur = true;
       } else {
         var nextOn = Math.max(0, Math.round((dragOp.origOn + (qPos - dragOp.startQ)) / step) * step);
         dragOp.note.rawOnsetQ = nextOn;
         dragOp.note.onset_q = nextOn;
         dragOp.note.fromStepGrid = false;
+        dragOp.note.fromGrid = false;
         if (dragOp.note.midi !== midi) {
           dragOp.note.midi = midi;
           playTrackVoice(webMidi.armedTrack, midi, 88, undefined, 0.12);
@@ -6559,6 +6564,7 @@
     if (n.voice) { out.voice = n.voice; }
     if (n.articulation) { out.articulation = n.articulation; }
     if (n.fromStepGrid) { out.fromStepGrid = true; }
+    if (n.fromGrid === true) { out.fromGrid = true; }
     if (n.sheetExplicitDur) { out.sheetExplicitDur = true; }
     return out;
   }
@@ -7022,6 +7028,7 @@
     var vel = Math.max(1, Math.min(127, Number(n.velocity !== undefined ? n.velocity : (n.vel || 96))));
     var out = { midi: midi, rawVel: vel, velocity: vel, rawOnsetQ: onQ, rawDurQ: durQ, onset_q: onQ, dur_q: durQ };
     if (n.fromStepGrid) { out.fromStepGrid = true; }
+    if (n.fromGrid === true) { out.fromGrid = true; }
     if (n.sheetExplicitDur) { out.sheetExplicitDur = true; }
     if (n.staff || n.staffOverride) {
       out.staff = n.staff || n.staffOverride;

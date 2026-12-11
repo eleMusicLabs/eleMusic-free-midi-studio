@@ -370,7 +370,8 @@ def quantize_note_list(
 
         q_on = raw_on
         q_dur = raw_dur
-        if step_q > 0.0 and strength > 0.0:
+        clocked = n.get("fromGrid") is True
+        if not clocked and step_q > 0.0 and strength > 0.0:
             grid_idx = round(raw_on / step_q)
             snapped = grid_idx * step_q
             if not is_triplet and swing > 0.5001 and (grid_idx % 2 == 1):
@@ -379,7 +380,7 @@ def quantize_note_list(
             if snap_ends:
                 snapped_dur = max(step_q, round(raw_dur / step_q) * step_q)
                 q_dur = max(0.0625, raw_dur + strength * (snapped_dur - raw_dur))
-        elif not is_triplet and swing > 0.5001:
+        elif not clocked and not is_triplet and swing > 0.5001:
             sub = 0.25
             grid_idx = round(raw_on / sub)
             if abs(raw_on - grid_idx * sub) < 0.04 and (grid_idx % 2 == 1):
@@ -403,6 +404,8 @@ def quantize_note_list(
             "raw_dur_q": round(raw_dur, 6),
             "raw_velocity": raw_vel,
         }
+        if clocked:
+            note_entry["fromGrid"] = True
         if n.get("staff") in ("treble", "bass"):
             note_entry["staff"] = n["staff"]
         if n.get("voice") in (1, 2):
@@ -697,6 +700,8 @@ def normalize_session(raw: dict) -> dict:
                 "raw_dur_q": max(0.03125, r_dur),
                 "raw_velocity": max(1, min(127, _safe_int(n.get("raw_velocity", n.get("velocity")), 96))),
             }
+            if n.get("fromGrid") is True:
+                n_norm["fromGrid"] = True
             staff_v = n.get("staff") or n.get("staffOverride")
             if staff_v in ("treble", "bass"):
                 n_norm["staff"] = staff_v
@@ -795,6 +800,8 @@ def normalize_session(raw: dict) -> dict:
                 "raw_dur_q": max(0.03125, r_dur),
                 "raw_velocity": max(1, min(127, _safe_int(n.get("raw_velocity", n.get("velocity")), 92))),
             }
+            if n.get("fromGrid") is True:
+                cp_item["fromGrid"] = True
             staff_cp = n.get("staff") or n.get("staffOverride")
             if staff_cp in ("treble", "bass"):
                 cp_item["staff"] = staff_cp
