@@ -841,13 +841,13 @@
     <div class="rt-modal-inner">
       <div class="rt-modal-header">
         <div>
-          <span class="section-kicker">100% In-Browser DSP · Zero AI · Zero Upload</span>
+          <span class="section-kicker">On-device ringtone maker</span>
           <h2 id="rt-modal-title">Old-School 2000s Ringtone Maker</h2>
         </div>
         <button id="rt-modal-close" type="button" class="button quiet small-btn">Close</button>
       </div>
       <p class="hint">
-        Convert your current MIDI/sheet music score, a public-domain classic, or any local MIDI, MusicXML, PDF, MP3, or WAV file into 2000s ringtones. With a recording, you can keep the original voices and instruments in a phone-speaker take or hear the melody in three synthesized styles. Your file stays on this device.
+        Convert your current MIDI/sheet music score, a public-domain classic, or any local MIDI, MusicXML, PDF, MP3, or WAV file into 2000s ringtones. With a recording, you can keep the original voices and instruments in a phone-speaker take or hear the melody in three synthesized styles. Your recording stays on this device unless you choose optional server transcription.
       </p>
       <div class="rt-source-bar">
         <button id="rt-use-current-score" type="button" class="button small-btn">Use Current Workstation Score</button>
@@ -901,10 +901,11 @@
           <span>Authentic 2000s Piezo / 12-Bit Handset Tone</span>
         </label>
         <label id="rt-clean-rip-wrap" class="rt-check"{% if not clean_ringtone_rip_available %} hidden{% endif %}>
-          <input id="rt-clean-rip-chk" type="checkbox" checked>
-          <span>Clean-Room Vocal &amp; Band Rip</span>
+          <input id="rt-clean-rip-chk" type="checkbox" disabled aria-describedby="rt-clean-rip-privacy">
+          <span>Send this recording to eleMusic for vocal and band transcription</span>
         </label>
       </div>
+      {% if clean_ringtone_rip_available %}<p id="rt-clean-rip-privacy" class="hint">Optional. After choosing a recording, selecting this box sends the entire original audio file and its filename to eleMusic’s transcription service at elemusic.studio, even if you select a short excerpt. Changing the excerpt can send the file again. Leave the box unchecked to make ringtones on this device.</p>{% endif %}
       <p id="rt-status" class="rt-status" role="status">Ready to synthesize.</p>
       <div id="rt-takes-grid" class="rt-takes-grid"></div>
       <div class="rt-rtttl-panel">
@@ -926,5 +927,5 @@
 <script src="/static/app/vexflow.js?v={{ version }}"></script>
 <script src="/static/app/sheetmusic.js?v={{ version }}"></script>
 <script src="/static/app/free-studio.js?v=c6101e57988c"></script>
-<script src="/static/app/retro-ringtones.js?v=b0366dc821bc"></script>
+<script src="/static/app/retro-ringtones.js?v=0e5711ebb6c8"></script>
 {% endblock %}

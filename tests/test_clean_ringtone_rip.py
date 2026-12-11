@@ -170,9 +170,15 @@ def test_clean_rip_live_worker_and_open_in_midi_studio_e2e(monkeypatch: pytest.M
             page.click("#ms-retro-ringtone-open-top")
             expect(page.locator("#retro-ringtone-modal")).to_be_visible()
             expect(page.locator("#rt-clean-rip-wrap")).to_be_visible()
-            assert page.locator("#rt-clean-rip-chk").is_checked()
+            consent = page.locator("#rt-clean-rip-chk")
+            expect(consent).not_to_be_checked()
+            expect(consent).to_be_disabled()
+            expect(page.locator("#rt-clean-rip-privacy")).to_contain_text("entire original audio file and its filename")
 
             page.set_input_files("#rt-local-file-input", str(wav_path))
+            expect(page.locator("#rt-takes-grid article")).to_have_count(4, timeout=90000)
+            assert not transcribe_posts
+            consent.check()
             expect(page.locator("#rt-takes-grid article")).to_have_count(4, timeout=90000)
             expect(page.locator("#rt-status")).to_contain_text("Clean-Room Rip", timeout=90000)
             expect(page.locator("#rt-open-in-studio-btn")).to_be_visible()
@@ -525,3 +531,62 @@ def test_adversarial_security_rate_limit_and_header_hardening(monkeypatch: pytes
         RR._verify_clean_receipt({"ok": True, "receipt": {"clean_room": True, "encumbered_dependencies": False, "sheetsage2": False, "extra_encumbered": True}})
 
     RR.reset_rate_limiter()
+
+
+def test_ringtone_upload_is_per_recording_and_can_be_cancelled(monkeypatch, tmp_path):
+    """The fallback uses the browser. Selecting another original never inherits an earlier approval."""
+    from playwright.sync_api import expect, sync_playwright
+    from test_playwright_e2e import _free_port
+
+    monkeypatch.setattr(RR, "capability_info", lambda: {"available": True})
+    fixture = _synth_test_wav(tmp_path / "first-tune.wav")
+    raw = fixture.read_bytes()
+    port = _free_port()
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    try:
+        deadline = time.monotonic() + 10
+        while not server.started and time.monotonic() < deadline:
+            time.sleep(.05)
+        assert server.started
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page()
+            # Intercept the exact request before any bytes leave the browser. Retain only safe fixture facts.
+            page.add_init_script("""(() => {
+                window.__ripCalls = [];
+                const original = window.fetch.bind(window);
+                window.fetch = (url, opt) => {
+                    if (!String(url).endsWith('/api/ringtone/transcribe')) return original(url, opt);
+                    const record = {name:decodeURIComponent(opt.headers['X-File-Name']),len:opt.body.byteLength, aborted:false};
+                    window.__ripCalls.push(record);
+                    return new Promise((resolve,reject) => opt.signal.addEventListener('abort', () => {
+                        record.aborted=true; reject(new DOMException('cancelled','AbortError'));
+                    }, {once:true}));
+                };
+            })()""")
+            page.goto(f"http://127.0.0.1:{port}/")
+            page.locator("#ms-retro-ringtone-open-top").click()
+            consent = page.locator("#rt-clean-rip-chk")
+            expect(consent).not_to_be_checked()
+            expect(consent).to_be_disabled()
+            for ix, name in enumerate(("first-tune.wav", "second-tune.wav")):
+                page.set_input_files("#rt-local-file-input", {"name": name, "mimeType":"audio/wav", "buffer":raw})
+                expect(consent).to_be_enabled()
+                expect(consent).not_to_be_checked()
+                expect(page.locator("#rt-takes-grid article")).to_have_count(4, timeout=60000)
+                assert len(page.evaluate("window.__ripCalls")) == ix
+                consent.check()
+                page.wait_for_function("n => window.__ripCalls.length === n", arg=ix+1)
+                assert page.evaluate("window.__ripCalls.at(-1)") == {"name":name,"len":len(raw),"aborted":False}
+                if ix == 0:
+                    consent.uncheck()
+                    expect(page.locator("#rt-status")).to_contain_text("after a server request", timeout=60000)
+                else:
+                    page.keyboard.press("Escape")
+                page.wait_for_function("() => window.__ripCalls.at(-1).aborted")
+            browser.close()
+    finally:
+        server.should_exit = True
+        thread.join(timeout=5)

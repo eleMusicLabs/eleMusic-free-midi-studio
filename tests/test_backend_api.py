@@ -526,3 +526,4 @@ def test_file_chooser_discloses_local_and_service_conversions_before_selection()
     assert "file bytes and filename" in privacy and "single-track Format-0 MIDI" in privacy
     assert "sends the file and its name" in client.get("/llms.txt").text
     assert "33-tool" not in client.get("/online-midi-editor").text.lower()
+    assert "entire recording and filename" in client.get("/free-ringtone-maker").text

@@ -288,7 +288,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             "monophonic piezo, flip-phone 2-operator FM, 8-bit chiptune, and polyphonic studio voices."
         ),
         "drop_title": "Drop a .MID, .PDF, or .MusicXML Melody, or Launch the Ringtone Synth",
-        "drop_hint": "Includes visual waveform loop cropping (1s to 30s), fade-in/out guards, and zero watermarks.",
+        "drop_hint": "Ringtone playback and export start on your device. Optional server transcription sends the entire recording and filename to eleMusic, even for a short excerpt.",
         "accept": ".mid,.midi,.pdf,.musicxml,.mxl,.xml,.abc,.wav",
         "button_label": "Import Melody for Ringtone",
         "launch_href": "/?launch=ringtone",
