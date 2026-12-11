@@ -293,9 +293,10 @@ function deskew(pixels, angle, phaseX, phaseY, brighten) {
 
 export async function recognizePhoto(pixels, signal) {
   const {recognize} = await import('./local-pdf-omr.mjs');
+  const {scanQuarterTempo} = await import('./local-pdf-tempo.mjs');
   levelPaper(pixels);
   const angle = staffTilt(pixels);
-  if (!angle) return recognize(pixels, {signal});
+  if (!angle) return recognize(pixels, {signal, scanQuarterTempo});
 
   // Rotating a low-resolution staff by half a pixel can join or split a natural
   // sign. Check independent sampling grids before choosing the transcription.
@@ -304,7 +305,7 @@ export async function recognizePhoto(pixels, signal) {
   for (const [x, y, brighten] of [[1, 0, false], [0, 0, false], [0, 1, true]]) {
     signal?.throwIfAborted();
     try {
-      const result = await recognize(deskew(pixels, angle, x, y, brighten), {signal});
+      const result = await recognize(deskew(pixels, angle, x, y, brighten), {signal, scanQuarterTempo});
       const key = JSON.stringify([result.meter, result.keyChanges, result.tracks, result.measureStarts]);
       if (readings.has(key)) return result;
       readings.set(key, result);

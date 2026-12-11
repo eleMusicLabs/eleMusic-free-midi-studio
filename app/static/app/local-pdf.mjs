@@ -1,4 +1,5 @@
 import {recognize} from "./local-pdf-omr.mjs";
+import {scanQuarterTempo} from "./local-pdf-tempo.mjs";
 import {extractVectorPage} from "./local-pdf-vector.mjs";
 import {formatPdfLyricItems, readNotationPages} from "./local-pdf-notation.mjs";
 
@@ -49,7 +50,7 @@ export async function readPdf(file, {signal, onProgress, maxNotes = 12000, force
   let pageNumber = 0;
   const review = {rhythmMeasures:[], measureStarts:[], skippedScans:[], signatures:[], repeats:false, lyricItems:[]};
   const result = {title:"Local arrangement", tracks:{}, bars:0, pdfReview:review};
-  const options = {signal};
+  const options = {signal, scanQuarterTempo};
   let offset = 0, count = 0;
   const vectorPages = [];
   function append(decoded) {
@@ -89,6 +90,7 @@ export async function readPdf(file, {signal, onProgress, maxNotes = 12000, force
     }
     offset += decoded.lengthQ ?? decoded.bars * n * 4 / d;
     result.bars += decoded.bars;
+    options.previousBpm = decoded.bpm;
     options.previousMeter = decoded.finalMeter || decoded.meter;
     options.previousFifths = decoded.finalFifths ?? decoded.fifths;
   }
