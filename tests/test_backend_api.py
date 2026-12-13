@@ -665,3 +665,13 @@ def test_unknown_pages_get_an_html_404_with_a_way_back() -> None:
         api = client.get(path)
         assert api.status_code == 404, path
         assert api.json() == {"detail": "Not Found"}, path
+
+
+def test_ringtone_page_leads_with_the_no_file_action() -> None:
+    html = client.get("/free-ringtone-maker").text
+    row = html[html.index('<div class="wf-cta-row">'):]
+    row = row[: row.index("</div>")]
+    assert row.index('href="/?launch=ringtone"') < row.index('id="wf-pick-file-btn"')
+    assert '<a class="button gold-btn" href="/?launch=ringtone">' in row
+    pdf = client.get("/pdf-sheet-music-to-midi").text
+    assert '<button id="wf-pick-file-btn" type="button" class="button gold-btn">' in pdf

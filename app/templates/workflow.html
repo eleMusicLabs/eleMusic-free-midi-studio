@@ -23,8 +23,13 @@
         <strong class="wf-drop-title">{{ workflow.drop_title }}</strong>
         <p class="wf-drop-hint">{{ workflow.drop_hint }}</p>
         <div class="wf-cta-row">
+          {% if workflow.handoff_ringtone %}
+          <a class="button gold-btn" href="{{ workflow.launch_href }}">{{ workflow.launch_label }}</a>
+          <button id="wf-pick-file-btn" type="button" class="button quiet">{{ workflow.button_label }}</button>
+          {% else %}
           <button id="wf-pick-file-btn" type="button" class="button gold-btn">{{ workflow.button_label }}</button>
           <a class="button quiet" href="{{ workflow.launch_href }}">{{ workflow.launch_label }}</a>
+          {% endif %}
           <input id="wf-file-input" type="file" accept="{{ workflow.accept }}" hidden>
         </div>
         <p id="wf-status-msg" class="wf-status-msg" role="status" aria-live="polite" hidden></p>
