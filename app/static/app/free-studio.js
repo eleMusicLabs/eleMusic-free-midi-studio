@@ -8000,6 +8000,12 @@
     document.querySelectorAll(".ms-deck-tab").forEach(function (btn) {
       btn.addEventListener("click", function () { switchMsDeck(btn.getAttribute("data-ms-deck")); });
     });
+    /* "Play a song" jumps to the piano: open the keys deck first, in case Chord Pads, Drums or Mic is showing. */
+    if (dom.byId("ms-play-a-song")) {
+      dom.byId("ms-play-a-song").addEventListener("click", function () {
+        if (webMidi.activeDeck !== "keys") { switchMsDeck("keys"); }
+      });
+    }
     document.querySelectorAll(".ms-view-btn").forEach(function (btn) {
       btn.addEventListener("click", function () { setWebMsViewKind(btn.getAttribute("data-ms-view") || "roll"); });
     });

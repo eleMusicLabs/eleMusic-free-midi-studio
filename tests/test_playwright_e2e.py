@@ -1117,3 +1117,22 @@ def test_info_and_tool_pages_fit_a_390px_phone(live_server_url: str, path: str) 
         }""")
         assert split_words == [], f"{path} breaks table words mid-word on a 390 px phone: {split_words}"
         assert widths == [390, 390], f"{path} is wider than a 390 px phone: innerWidth, scrollWidth = {widths}"
+
+
+def test_play_a_song_is_on_the_first_phone_screen(live_server_url: str) -> None:
+    with sync_playwright() as pw, pw.chromium.launch(headless=True) as browser:
+        context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        page = context.new_page()
+        page.goto(live_server_url + "/", wait_until="networkidle")
+        link = page.locator("#ms-play-a-song")
+        box = link.bounding_box()
+        assert box is not None and box["y"] + box["height"] <= 844, box
+        assert page.locator(".hero-export-cluster").get_attribute("aria-label") == "Play a song, import and export"
+        # Open another deck first (Chord Pads hides the piano): the link must still land on the piano.
+        page.locator('.ms-deck-tab[data-ms-deck="chords"]').tap()
+        expect(page.locator("#ms-keys-deck")).to_be_hidden()
+        page.evaluate("() => window.scrollTo(0, 0)")
+        link.tap()
+        expect(page.locator("#ms-keys-deck")).to_be_visible()
+        page.wait_for_function("() => Math.abs(document.getElementById('ms-keys-deck').getBoundingClientRect().top) < 120")
+        assert page.evaluate("() => window.location.hash") == "#ms-keys-deck"
