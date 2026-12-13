@@ -606,3 +606,15 @@ def test_product_urls_sit_on_their_product_nodes_not_the_organization() -> None:
     assert app_node["sameAs"] == [repo, space]
     assert connector["sameAs"] == [npm, glama]
     assert "https://github.com/eleMusicLabs" in org["sameAs"] and "https://huggingface.co/elemusic" in org["sameAs"]
+
+
+def test_fm_marketing_lines_drop_ai_and_keep_the_disclosure_link() -> None:
+    home = client.get("/").text
+    for path in ("/", "/about", "/free-ringtone-maker", "/llms.txt", "/llms-full.txt"):
+        body = client.get(path).text
+        assert "original AI" not in body, path
+    fm_card = home[home.index('<article class="paid-card">'):]
+    fm_card = fm_card[: fm_card.index("</article>")]
+    assert 'href="https://elemusic.fm/ai-transparency"' in fm_card
+    assert ">How eleMusic.fm music is made &#8599;</a>" in fm_card
+    assert "how they are made: https://elemusic.fm/ai-transparency" in home

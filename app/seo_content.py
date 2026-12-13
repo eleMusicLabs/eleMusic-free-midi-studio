@@ -35,7 +35,7 @@ PAID_SERVICES = (
         "url": "https://elemusic.fm/?utm_source=elemusic.studio&utm_medium=referral&utm_campaign=free_midi_studio",
         "app_url": "https://elemusic.fm/for-business?utm_source=elemusic.studio&utm_medium=referral",
         "midi_page_url": "https://elemusic.fm/developers?utm_source=elemusic.studio&utm_medium=referral",
-        "headline": "Stream original AI songs & 24/7 radio free for home, business & custom apps",
+        "headline": "Stream original songs & 24/7 radio free for home, business & custom apps",
         "summary": (
             "Press play with zero login on original vocal songs, curated showcase albums like Spectrum, Vol. 1, "
             "and eight 24/7 instrumental stations, including free Google Cast and AirPlay for cafes, shops, and salons plus a zero-key OpenAPI 3.1 Streaming API."
@@ -104,7 +104,8 @@ FAQ_ITEMS = (
             "(2108 N St #4693, Sacramento, CA 95816, USA). Alongside elemusic.studio, eleMusic Inc. operates "
             "eleMusic Create (https://elemusiclabs.com and https://create.elemusiclabs.com) for original song and album production, "
             "brand jingles, clean style parodies, covers, and music videos, and elemusic.fm (https://elemusic.fm), our public "
-            "zero-login streaming library and 24/7 genre radio showcasing original AI songs and mastered instrumentals."
+            "zero-login streaming library and 24/7 genre radio of original songs and mastered instrumentals "
+            "(how they are made: https://elemusic.fm/ai-transparency)."
         ),
     },
 )
@@ -162,7 +163,7 @@ def build_home_jsonld() -> str:
                     "@type": "Brand",
                     "name": "elemusic.fm",
                     "url": "https://elemusic.fm/",
-                    "description": "Public streaming library and 24/7 genre radio of original AI songs and instrumentals by eleMusic Inc.",
+                    "description": "Public streaming library and 24/7 genre radio of original songs and instrumentals by eleMusic Inc.",
                 },
             ],
         },
