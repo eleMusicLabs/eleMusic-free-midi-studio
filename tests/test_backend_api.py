@@ -655,11 +655,16 @@ def test_unknown_pages_get_an_html_404_with_a_way_back() -> None:
     assert 'href="/"' in res.text and 'href="/free-ringtone-maker"' in res.text
     assert "Page not found | eleMusic Free MIDI Studio" in res.text
     assert 'rel="canonical"' not in res.text
+    assert 'property="og:url"' not in res.text
+    assert '<meta name="robots" content="noindex, nofollow">' in res.text
     assert "style=" not in res.text and "\u2014" not in res.text and "\u2013" not in res.text
     assert client.head("/ringtone").status_code == 404
 
     hop = client.get("/%23songbook", follow_redirects=False)
     assert hop.status_code == 302 and hop.headers["location"] == "/#songbook"
+    hop_q = client.get("/%23songbook?utm_source=ig", follow_redirects=False)
+    assert hop_q.status_code == 302 and hop_q.headers["location"] == "/?utm_source=ig#songbook"
+    assert client.get("/%23songbook%0a", follow_redirects=False).status_code == 404
 
     for path in ("/api/not-a-route", "/static/app/not-a-file.js"):
         api = client.get(path)

@@ -210,7 +210,7 @@ async def notices_page(request: Request) -> Response:
     return templates.TemplateResponse(request, "notices.html", ctx)
 
 
-_FRAGMENT_PATH_RE = re.compile(r"^/#[A-Za-z0-9_-]{1,64}$")
+_FRAGMENT_PATH_RE = re.compile(r"^/#[A-Za-z0-9_-]{1,64}\Z")
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -222,10 +222,13 @@ async def not_found_page(request: Request, exc: StarletteHTTPException) -> Respo
     decoded_path = str(request.scope.get("path") or "")
     if _FRAGMENT_PATH_RE.match(decoded_path):
         # Instagram and some apps store "#" as "%23", so elemusic.studio/#songbook arrives as the path "/#songbook".
-        return RedirectResponse(url=decoded_path, status_code=302)
+        query = str(request.url.query or "")
+        target_url = f"/?{query}{decoded_path[1:]}" if query else decoded_path
+        return RedirectResponse(url=target_url, status_code=302)
     ctx = _page_context(request, path="/")
     ctx["jsonld"] = ""
     ctx["omit_canonical"] = True
+    ctx["robots_meta"] = "noindex, nofollow"
     ctx["page_title"] = "Page not found | eleMusic Free MIDI Studio"
     ctx["page_description"] = "This page does not exist on elemusic.studio. Open the free MIDI studio, the ringtone maker or the PDF to MIDI converter instead."
     resp = templates.TemplateResponse(request, "not_found.html", ctx, status_code=404)

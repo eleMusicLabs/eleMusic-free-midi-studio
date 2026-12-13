@@ -1062,6 +1062,16 @@ def test_song_deep_link_offers_a_saved_draft_back(live_server_url: str) -> None:
         expect(restore).to_be_hidden()
         expect(page.locator("#ms-draft-status")).to_have_text("Restored local draft")
         assert page.evaluate("() => window.location.search") == ""
+        assert "Jingle Bells" not in page.title()
+
+        # Reloading after restoring the draft keeps the restored draft, and editing a linked song disarms the restore button
+        page.reload(wait_until="networkidle")
+        expect(page.locator("#ms-title")).to_have_value("My Saved Draft")
+
+        page.goto(live_server_url + "/?song=jingle-bells", wait_until="networkidle")
+        expect(restore).to_be_visible()
+        page.fill("#ms-title", "Jingle Bells Edited")
+        expect(restore).to_be_hidden()
     assert page_errors == [], page_errors
 
 

@@ -817,6 +817,12 @@
 
   function markMidiDraftChanged() {
     if (midiDraft.suppressMark) { return; }
+    var restoreBtn = dom.byId("ms-restore-draft-btn");
+    if (restoreBtn && !restoreBtn.hidden) {
+      restoreBtn.hidden = true;
+      restoreBtn.onclick = null;
+      showStatusBanner("");
+    }
     startupScoreSuperseded = true;
     midiDraft.dirty = true;
     if (!midiDraft.ready) { return; }
@@ -7481,7 +7487,7 @@
   function loadTemplateById(tplId, opts) {
     var options = opts || {};
     if (options.startup) {
-      if (startupScoreSuperseded) { return; }
+      if (startupScoreSuperseded) { return Promise.resolve(false); }
     } else {
       startupScoreSuperseded = true;
     }
@@ -7497,7 +7503,7 @@
       })
       .then(function (r) { return r.json(); })
       .then(function (data) {
-        if (options.startup && startupScoreSuperseded) { return; }
+        if (options.startup && startupScoreSuperseded) { return false; }
         if (!data || !data.ok || !data.session) { throw new Error("Template not found."); }
         webMidi.activeTemplateId = tplId;
         applyImportedWebSession(data.session, options);
@@ -7506,9 +7512,11 @@
           var sTitle = data.title || data.session.title || tplId;
           showStatusBanner("Loaded song: " + sTitle + " (" + data.session.bpm + " BPM " + data.session.meter + ").", { autoHideMs: 7000, showLearnCta: true });
         }
+        return true;
       })
       .catch(function () {
         if (!options.silent) { showStatusBanner("Could not load starter score.", { warn: true }); }
+        return false;
       });
   }
 
@@ -8801,16 +8809,31 @@
 
   /* The linked song opened over a saved draft: say so, and offer the draft back before an edit replaces it. */
   function offerSavedDraftOverLinkedSong(savedSnap) {
-    Promise.resolve(linkedSongLoad).then(function () {
+    Promise.resolve(linkedSongLoad).then(function (loaded) {
+      if (!loaded) { return; }
       var btn = dom.byId("ms-restore-draft-btn");
       if (!btn || midiDraft.dirty) { return; }
       var draftTitle = String(savedSnap.title || "Untitled Arrangement");
       showStatusBanner("You have a saved draft: " + draftTitle + ". Editing this song replaces it.", { showRestoreDraft: true });
       btn.onclick = function () {
         btn.onclick = null;
+        btn.hidden = true;
+        if (learnState.active) { exitLearnMode(); }
+        stopWebMidiPlaybackOnly();
+        if (webMidi.vocalRecording) { stopVocalMicCapture(); }
+        if (webMidi.recording) { stopWebMidiRec(); }
         webMidi.activeTemplateId = "";
         restoreSnapshot(savedSnap, true);
+        clearTimeout(midiDraft.timer);
+        midiDraft.dirty = false;
+        if (midiDraft.db) {
+          try {
+            var tx = midiDraft.db.transaction(["drafts"], "readwrite");
+            tx.objectStore("drafts").put({ version: 1, savedAt: Date.now(), snapshot: captureUndoSnapshot() }, "active");
+          } catch (_e) {}
+        }
         renderSongbookCards();
+        document.title = "eleMusic Free MIDI Studio: Free Browser MIDI Editor, Sheet Music & .MIDI Export";
         if (window.history && window.history.replaceState) {
           window.history.replaceState(null, "", window.location.pathname + window.location.hash);
         }
