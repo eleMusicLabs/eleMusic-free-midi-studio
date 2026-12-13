@@ -742,3 +742,18 @@ def test_mcp_faq_says_the_connector_is_for_invited_create_accounts() -> None:
     assert "Invited eleMusic Create accounts can connect our OAuth 2.1 remote MCP server" in page
     assert "Create is invitation-only for now (waitlist: https://elemusiclabs.com/#waitlist)." in page
     assert "Developers and producers using eleMusic Create can also connect" not in page
+
+
+def test_share_card_is_the_refreshed_1200x630_image_with_matching_alt_text() -> None:
+    import hashlib
+    import struct
+
+    png = client.get("/og-image.png").content
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    assert struct.unpack(">II", png[16:24]) == (1200, 630)
+    assert hashlib.sha256(png).hexdigest() == "38bf3a9dbfb5c03036a0bb6a645c2dce987a8f7d3ee24fe790ae518f769264dc"
+    home = client.get("/").text
+    alt = "Free MIDI Studio: play piano on your keyboard, turn sheet music into MIDI, make ringtones. Free, no login, open source. elemusic.studio by eleMusic Inc."
+    assert f'<meta property="og:image:alt" content="{alt}">' in home
+    assert f'<meta name="twitter:image:alt" content="{alt}">' in home
+    assert "/og-image.png?v=1.1.6" in home
