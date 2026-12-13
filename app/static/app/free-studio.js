@@ -88,6 +88,8 @@
     }
     var workspace = dom.byId("ms-banner-revise");
     if (workspace) workspace.hidden = !options.showWorkspace;
+    var waitlist = dom.byId("ms-banner-waitlist");
+    if (waitlist) waitlist.hidden = !options.showWorkspace;
     box.hidden = false;
     if (options.autoHideMs && options.autoHideMs > 0) {
       bannerTimer = setTimeout(function () {
@@ -6857,7 +6859,7 @@
       dom.byId("web-midi-badge").className = "rec-badge on";
     }
     var message = "Downloaded " + fname + ".";
-    if (forRevision) message += " In Beethoven, choose this file under Import a MIDI arrangement.";
+    if (forRevision) message += " Invited to eleMusic Create? In Beethoven, choose this file under Import a MIDI arrangement. Not yet? Join the waitlist.";
     showStatusBanner(message, { showWorkspace: true, autoHideMs: forRevision ? 0 : 9000 });
   }
 

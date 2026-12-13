@@ -11,7 +11,7 @@
     <div class="hero-export-cluster" role="group" aria-label="Play a song, import and export">
       <a id="ms-play-a-song" class="button gold-btn small-btn" href="#ms-keys-deck">Play a song</a>
       <button id="ms-import-open-top" aria-describedby="ms-import-privacy" type="button" class="button quiet small-btn">Import Sheet / MIDI</button>
-      <button id="ms-revise-song" type="button" class="button quiet small-btn" title="Download the arrangement, then open it in your eleMusic Create account">Revise with Beethoven</button>
+      <button id="ms-revise-song" type="button" class="button quiet small-btn" title="Download the arrangement for eleMusic Create (invitation-only)">Invited? Revise with Beethoven</button>
       <button id="ms-export-midi-top" type="button" class="button small-btn" title="Download multi-track 480 PPQ .midi file">Export .MIDI</button>
       <button id="ms-export-mid-top" type="button" class="button quiet small-btn" title="Download multi-track 480 PPQ .mid file">Export .MID</button>
       <button id="ms-export-pdf-top" type="button" class="button gold-btn small-btn" title="Download print-ready Multi-Page Vector PDF Sheet Music">Export Sheet Music (PDF)</button>
@@ -67,7 +67,8 @@
         <button id="ms-restore-draft-btn" type="button" class="oct-pill" hidden>Restore my draft</button>
         <button id="ms-clean-undo-btn" type="button" class="oct-pill" hidden>Undo Clean</button>
         <a id="ms-banner-studio-cta" class="oct-pill ms-sheet-export-pill" href="{{ paid_services[0].midi_page_url }}&amp;utm_campaign=free_midi_studio&amp;utm_content=midi_export" target="_blank" rel="noopener" hidden>Explore MIDI production in Create &#8599;</a>
-        <a id="ms-banner-revise" class="oct-pill" href="https://create.elemusiclabs.com/daw#guide-file" target="_blank" rel="noopener noreferrer" hidden>Open Beethoven workspace &#8599;</a>
+        <a id="ms-banner-revise" class="oct-pill" href="https://create.elemusiclabs.com/daw#guide-file" target="_blank" rel="noopener noreferrer" hidden>Invited? Open Beethoven workspace &#8599;</a>
+        <a id="ms-banner-waitlist" class="oct-pill" href="{{ paid_services[0].waitlist_url }}&amp;utm_content=midi_export_waitlist#waitlist" target="_blank" rel="noopener" hidden>Join the Create waitlist &#8599;</a>
         <button id="ms-status-banner-close" type="button" class="oct-pill" aria-label="Dismiss notice">Dismiss</button>
       </div>
     </div>

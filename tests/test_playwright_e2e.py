@@ -1191,3 +1191,23 @@ def test_share_link_uses_the_share_sheet_on_touch_devices(live_server_url: str, 
             ("desktop", "blocked"): "Share link: ",
         }[(outcome, clipboard)]
         expect(banner).to_have_text(re.compile("^" + re.escape(expected) + re.escape(live_server_url) + "/s/"))
+
+
+def test_midi_export_offers_the_create_waitlist_beside_beethoven(live_server_url: str, tmp_path: Path) -> None:
+    with sync_playwright() as pw, pw.chromium.launch(headless=True) as browser:
+        page = browser.new_page(accept_downloads=True)
+        page.goto(live_server_url + "/", wait_until="networkidle")
+        waitlist = page.locator("#ms-banner-waitlist")
+        assert waitlist.is_hidden()
+        page.wait_for_function("() => Number((document.getElementById('web-midi-notes').textContent.match(/(\\d+)/) || [0, 0])[1]) > 0", timeout=15000)
+        with page.expect_download():
+            page.get_by_role("button", name="Invited? Revise with Beethoven").click()
+        expect(waitlist).to_be_visible()
+        assert waitlist.get_attribute("href").endswith("&utm_content=midi_export_waitlist#waitlist")
+        expect(page.get_by_role("link", name="Invited? Open Beethoven workspace")).to_be_visible()
+        expect(page.locator("#ms-status-banner-text")).to_contain_text("Invited to eleMusic Create? In Beethoven")
+        expect(page.locator("#ms-status-banner-text")).to_contain_text("Not yet? Join the waitlist.")
+        page.click("#ms-status-banner-close")
+        page.click("#ms-share-btn")
+        expect(page.locator("#ms-status-banner-text")).to_contain_text("Share link")
+        assert waitlist.is_hidden()
