@@ -1081,3 +1081,39 @@ def test_song_deep_link_opens_the_linked_song(live_server_url: str) -> None:
         page.goto(live_server_url + "/?song=not-a-song", wait_until="networkidle")
         expect(page.locator("#ms-title")).to_have_value(re.compile("Ode to Joy"))
     assert page_errors == [], page_errors
+
+
+@pytest.mark.parametrize("path", [
+    "/about",
+    "/pdf-sheet-music-to-midi",
+    "/sheet-music-photo-to-musicxml",
+    "/online-midi-editor",
+    "/musicxml-viewer",
+    "/free-ringtone-maker",
+])
+def test_info_and_tool_pages_fit_a_390px_phone(live_server_url: str, path: str) -> None:
+    with sync_playwright() as pw, pw.chromium.launch(headless=True) as browser:
+        context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=3)
+        page = context.new_page()
+        page.goto(live_server_url + path, wait_until="networkidle")
+        widths = page.evaluate("() => [window.innerWidth, document.documentElement.scrollWidth]")
+        split_words = page.evaluate("""() => {
+          const split = [];
+          for (const cell of document.querySelectorAll('.data-table th, .data-table td')) {
+            const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+            let node;
+            while ((node = walker.nextNode())) {
+              const re = /[A-Za-z]{4,}/g;
+              let m;
+              while ((m = re.exec(node.data))) {
+                const r = document.createRange();
+                r.setStart(node, m.index);
+                r.setEnd(node, m.index + m[0].length);
+                if (new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1) split.push(m[0]);
+              }
+            }
+          }
+          return split;
+        }""")
+        assert split_words == [], f"{path} breaks table words mid-word on a 390 px phone: {split_words}"
+        assert widths == [390, 390], f"{path} is wider than a 390 px phone: innerWidth, scrollWidth = {widths}"

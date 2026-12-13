@@ -255,6 +255,8 @@ a:hover {
 }
 
 .prose-shell {
+  width: 100%;
+  box-sizing: border-box;
   max-width: 58rem;
   margin: 0 auto;
   padding: 24px 16px 56px;
@@ -2370,6 +2372,7 @@ input[type="range"].ms-synth-slider {
   color: var(--text);
   font-size: 0.94rem;
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .data-table-wrap {
@@ -2758,6 +2761,11 @@ select,
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 4px;
+}
+
+.wf-cta-row .button {
+  white-space: normal;
+  text-align: center;
 }
 
 .wf-status-msg {
