@@ -133,9 +133,14 @@ def build_home_jsonld() -> str:
                 "https://elemusiclabs.com/",
                 "https://create.elemusiclabs.com/login",
                 "https://elemusic.fm/",
-                "https://www.linkedin.com/company/elemusic",
-                "https://www.crunchbase.com/organization/elemusic",
+                "https://www.instagram.com/elemusiclabs/",
+                "https://www.tiktok.com/@elemusiclabs",
+                "https://www.facebook.com/elemusiclabs",
+                "https://x.com/elemusiclabs",
                 "https://www.youtube.com/@elemusiclabs",
+                "https://www.linkedin.com/company/elemusic",
+                "https://www.reddit.com/user/eleMusic/",
+                "https://www.crunchbase.com/organization/elemusic",
                 "https://github.com/eleMusicLabs",
                 GITHUB_REPO_URL,
                 "https://huggingface.co/elemusic",
@@ -376,10 +381,15 @@ Canonical URL: https://elemusic.studio/
 Open-Source Repository (MIT): https://github.com/eleMusicLabs/eleMusic-free-midi-studio
 GitHub Organization: https://github.com/eleMusicLabs
 Hugging Face Hub & Space: https://huggingface.co/elemusic | https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio
+Official Instagram: https://www.instagram.com/elemusiclabs/
+Official TikTok: https://www.tiktok.com/@elemusiclabs
+Official Facebook: https://www.facebook.com/elemusiclabs
+Official X: https://x.com/elemusiclabs
+Official YouTube Channel: https://www.youtube.com/@elemusiclabs
 Official LinkedIn: https://www.linkedin.com/company/elemusic
+Official Reddit: https://www.reddit.com/user/eleMusic/
 Official Crunchbase: https://www.crunchbase.com/organization/elemusic
 Official MCP Registry & npm: com.elemusiclabs/mcp | https://www.npmjs.com/package/@elemusic/mcp | https://glama.ai/mcp/connectors/com.elemusiclabs/mcp
-Official YouTube Channel: https://www.youtube.com/@elemusiclabs
 Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816, USA | hello@elemusiclabs.com)
 
 ## What eleMusic Free MIDI Studio Does (100% Free, Zero Login, Zero AI)

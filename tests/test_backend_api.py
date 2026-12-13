@@ -527,3 +527,56 @@ def test_file_chooser_discloses_local_and_service_conversions_before_selection()
     assert "sends the file and its name" in client.get("/llms.txt").text
     assert "33-tool" not in client.get("/online-midi-editor").text.lower()
     assert "entire recording and filename" in client.get("/free-ringtone-maker").text
+
+
+OFFICIAL_PROFILES = (
+    ("Instagram", "https://www.instagram.com/elemusiclabs/"),
+    ("TikTok", "https://www.tiktok.com/@elemusiclabs"),
+    ("Facebook", "https://www.facebook.com/elemusiclabs"),
+    ("X", "https://x.com/elemusiclabs"),
+    ("YouTube", "https://www.youtube.com/@elemusiclabs"),
+    ("LinkedIn", "https://www.linkedin.com/company/elemusic"),
+    ("Reddit", "https://www.reddit.com/user/eleMusic/"),
+)
+
+
+def _assert_in_order(haystack: str, needles: list[str], where: str) -> None:
+    pos = -1
+    for needle in needles:
+        found = haystack.find(needle, pos + 1)
+        assert found > pos, f"{needle!r} missing or out of house order in {where}"
+        pos = found
+
+
+def _home_organization() -> dict:
+    html = client.get("/").text
+    m = re.search(r'<script type="application/ld\+json">\s*(\{.*?\})\s*</script>', html, re.S)
+    assert m is not None
+    return next(node for node in json.loads(m.group(1))["@graph"] if node.get("@type") == "Organization")
+
+
+def test_seven_official_profiles_in_house_order() -> None:
+    urls = [url for _, url in OFFICIAL_PROFILES]
+
+    same_as = _home_organization()["sameAs"]
+    positions = [same_as.index(url) for url in urls]
+    assert positions == list(range(positions[0], positions[0] + 7)), same_as
+
+    llms_lines = [
+        f"Official {label}{' Channel' if label == 'YouTube' else ''}: {url}\n" for label, url in OFFICIAL_PROFILES
+    ]
+    for path in ("/llms.txt", "/llms-full.txt"):
+        _assert_in_order(client.get(path).text, llms_lines, path)
+
+    footer_links = [f'<a href="{url}" target="_blank" rel="me noopener">{label}</a>' for label, url in OFFICIAL_PROFILES]
+    for path in ("/", "/about", "/privacy", "/free-ringtone-maker"):
+        html = client.get(path).text
+        _assert_in_order(html[html.index('<footer class="site-footer">'):], footer_links, f"footer of {path}")
+
+    about = client.get("/about").text
+    profiles_line = about[about.index("Official Social Profiles:"):]
+    _assert_in_order(profiles_line.split("<br>")[0], [f'href="{url}"' for url in urls], "/about profiles line")
+    about_main = about[about.index("<main"):about.index("</main>")]
+    for url in urls:
+        assert about_main.count(f'href="{url}"') == 1, f"{url} is listed more than once on /about"
+    assert "Reddit (u/eleMusic)" in about
