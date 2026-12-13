@@ -633,3 +633,14 @@ def test_fm_product_name_is_written_elemusic_fm() -> None:
 def test_x_cards_credit_the_x_profile() -> None:
     for path in ("/", "/about", "/free-ringtone-maker"):
         assert '<meta name="twitter:site" content="@elemusiclabs">' in client.get(path).text, path
+
+
+def test_song_deep_link_names_the_song_and_keeps_the_canonical() -> None:
+    linked = client.get("/?song=jingle-bells").text
+    assert "<title>Jingle Bells (Chorus) | Play free on elemusic.studio</title>" in linked
+    assert '<meta property="og:title" content="Jingle Bells (Chorus) | Play free on elemusic.studio">' in linked
+    assert 'rel="canonical" href="https://elemusic.studio/"' in linked
+    assert '<meta property="og:url" content="https://elemusic.studio/?song=jingle-bells">' in linked
+    unknown = client.get("/?song=not-a-song").text
+    assert '<meta property="og:url" content="https://elemusic.studio/">' in unknown
+    assert "<title>eleMusic Free MIDI Studio: Free Browser MIDI Editor, Sheet Music &amp; .MIDI Export</title>" in unknown

@@ -1040,3 +1040,44 @@ def test_zero_upload_ringtone_preserves_recorded_register(live_server_url, tmp_p
             assert posts == []
         finally:
             browser.close()
+
+
+def test_song_deep_link_offers_a_saved_draft_back(live_server_url: str) -> None:
+    page_errors: list[str] = []
+    with sync_playwright() as pw, pw.chromium.launch(headless=True) as browser:
+        page = browser.new_page()
+        page.on("pageerror", lambda exc: page_errors.append(str(exc)))
+        page.goto(live_server_url + "/", wait_until="networkidle")
+        page.wait_for_function("() => Number((document.getElementById('web-midi-notes').textContent.match(/(\\d+)/) || [0, 0])[1]) > 0", timeout=15000)
+        page.fill("#ms-title", "My Saved Draft")
+        expect(page.locator("#ms-draft-status")).to_have_text("Saved locally in browser", timeout=10000)
+
+        page.goto(live_server_url + "/?song=jingle-bells", wait_until="networkidle")
+        expect(page.locator("#ms-title")).to_have_value(re.compile("Jingle Bells"))
+        restore = page.locator("#ms-restore-draft-btn")
+        expect(restore).to_be_visible()
+        expect(page.locator("#ms-status-banner-text")).to_have_text("You have a saved draft: My Saved Draft. Editing this song replaces it.")
+        restore.click()
+        expect(page.locator("#ms-title")).to_have_value("My Saved Draft")
+        expect(restore).to_be_hidden()
+        expect(page.locator("#ms-draft-status")).to_have_text("Restored local draft")
+        assert page.evaluate("() => window.location.search") == ""
+    assert page_errors == [], page_errors
+
+
+def test_song_deep_link_opens_the_linked_song(live_server_url: str) -> None:
+    page_errors: list[str] = []
+    with sync_playwright() as pw, pw.chromium.launch(headless=True) as browser:
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.on("pageerror", lambda exc: page_errors.append(str(exc)))
+        page.goto(live_server_url + "/?song=jingle-bells", wait_until="networkidle")
+        expect(page.locator("#ms-template-select")).to_have_value("jingle-bells")
+        expect(page.locator("#ms-title")).to_have_value(re.compile("Jingle Bells"))
+        page.wait_for_timeout(500)
+        expect(page.locator("#ms-title")).to_have_value(re.compile("Jingle Bells"))
+        assert page.evaluate("() => window.location.search") == "?song=jingle-bells"
+        expect(page.locator("#ms-restore-draft-btn")).to_be_hidden()
+
+        page.goto(live_server_url + "/?song=not-a-song", wait_until="networkidle")
+        expect(page.locator("#ms-title")).to_have_value(re.compile("Ode to Joy"))
+    assert page_errors == [], page_errors

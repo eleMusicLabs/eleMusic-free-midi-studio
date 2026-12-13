@@ -139,6 +139,13 @@ async def home_page(request: Request) -> Response:
         "Free, zero-AI browser multi-track MIDI workstation and VexFlow grand staff sheet music editor. "
         "Play with your keyboard or MIDI controller, import SVG scores, score photos, PDFs, MusicXML and MIDI, and export .midi, .mid, Vector PDF, and MusicXML."
     )
+    song_id = str(request.query_params.get("song") or "").strip().lower()
+    linked_song = next((tpl for tpl in ctx["starter_templates"] if tpl["id"] == song_id), None) if song_id else None
+    if linked_song:
+        # Link previews of /?song=<id> name the song. The canonical URL stays https://elemusic.studio/ (one indexed
+        # home page); og:url keeps the song, because Facebook re-fetches og:url and builds the preview from that page.
+        ctx["page_title"] = f"{linked_song['title']} | Play free on elemusic.studio"
+        ctx["og_url"] = f"{SEO.SITE_ORIGIN}/?song={linked_song['id']}"
     return templates.TemplateResponse(request, "index.html", ctx)
 
 

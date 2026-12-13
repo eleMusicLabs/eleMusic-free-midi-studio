@@ -77,6 +77,9 @@
     if (dom.byId("ms-import-cancel-btn")) {
       dom.byId("ms-import-cancel-btn").hidden = !options.showCancelImport;
     }
+    if (dom.byId("ms-restore-draft-btn")) {
+      dom.byId("ms-restore-draft-btn").hidden = !options.showRestoreDraft;
+    }
     if (dom.byId("ms-clean-undo-btn")) {
       dom.byId("ms-clean-undo-btn").hidden = !options.showUndoClean;
     }
@@ -8741,6 +8744,41 @@
     return true;
   };
 
+  /* A shared link such as /?song=jingle-bells opens that built-in song. Unknown ids fall through to the normal start.
+     Like the welcome score, it skips the undo snapshot and the draft mark, so a returning visitor's saved draft
+     stays in storage until they edit the linked song. */
+  var linkedSongLoad = null;
+  function loadLinkedSong(songId) {
+    var sel = dom.byId("ms-template-select");
+    if (!songId || !sel || !/^[a-z0-9-]{1,48}$/.test(songId)) { return false; }
+    var known = Array.prototype.some.call(sel.options, function (opt) { return opt.value === songId; });
+    if (!known) { return false; }
+    sel.value = songId;
+    linkedSongLoad = loadTemplateById(songId, { skipUndo: true, suppressDraft: true });
+    return true;
+  }
+
+  /* The linked song opened over a saved draft: say so, and offer the draft back before an edit replaces it. */
+  function offerSavedDraftOverLinkedSong(savedSnap) {
+    Promise.resolve(linkedSongLoad).then(function () {
+      var btn = dom.byId("ms-restore-draft-btn");
+      if (!btn || midiDraft.dirty) { return; }
+      var draftTitle = String(savedSnap.title || "Untitled Arrangement");
+      showStatusBanner("You have a saved draft: " + draftTitle + ". Editing this song replaces it.", { showRestoreDraft: true });
+      btn.onclick = function () {
+        btn.onclick = null;
+        webMidi.activeTemplateId = "";
+        restoreSnapshot(savedSnap, true);
+        renderSongbookCards();
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+        }
+        showStatusBanner("");
+        showDraftStatus("Restored local draft");
+      };
+    });
+  }
+
   function consumeWorkflowLaunchParams() {
     var params;
     try {
@@ -8750,8 +8788,10 @@
     }
     var launch = params.get("launch") || "";
     var view = params.get("view") || "";
+    var song = (params.get("song") || "").toLowerCase();
     var wantRingtone = params.get("ringtone") === "1" || launch === "ringtone";
-    if (!launch && !view && !wantRingtone) { return false; }
+    var linkedSong = (launch === "" || launch === "ringtone") ? loadLinkedSong(song) : false;
+    if (!launch && !view && !wantRingtone) { return linkedSong; }
 
     if (window.history && window.history.replaceState) {
       window.history.replaceState(null, "", window.location.pathname + window.location.hash);
@@ -8818,6 +8858,25 @@
     return false;
   }
 
+  function snapshotHasDraft(savedSnap) {
+    var hasSavedDraft = false;
+    if (savedSnap && typeof savedSnap === "object") {
+      if (savedSnap.tracks) {
+        Object.keys(savedSnap.tracks).forEach(function (tid) {
+          var t = savedSnap.tracks[tid];
+          if (t && Array.isArray(t.notes) && t.notes.length > 0) { hasSavedDraft = true; }
+        });
+      }
+      if (savedSnap.lyrics || savedSnap.composer ||
+          (savedSnap.customPartIds && savedSnap.customPartIds.length > 0) ||
+          (savedSnap.chordOverrides && Object.keys(savedSnap.chordOverrides).length > 0) ||
+          (savedSnap.title && savedSnap.title !== "Ode to Joy (Studio Arrangement)" && savedSnap.title !== "Studio Arrangement" && savedSnap.title !== "Untitled Arrangement")) {
+        hasSavedDraft = true;
+      }
+    }
+    return hasSavedDraft;
+  }
+
   /* ---- Initialize Workstation ---- */
 
   function initFreeMidiStudio() {
@@ -8848,7 +8907,11 @@
     var sharedSlug = (mainEl && mainEl.getAttribute("data-shared-slug")) || "";
     openLocalDraftDb().then(function (savedSnap) {
       if (startupScoreSuperseded) {
-        if (midiDraft.dirty) { markMidiDraftChanged(); }
+        if (midiDraft.dirty) {
+          markMidiDraftChanged();
+        } else if (linkedSongLoad && snapshotHasDraft(savedSnap)) {
+          offerSavedDraftOverLinkedSong(savedSnap);
+        }
         return;
       }
       if (sharedSlug) {
@@ -8870,22 +8933,7 @@
         return;
       }
 
-      var hasSavedDraft = false;
-      if (savedSnap && typeof savedSnap === "object") {
-        if (savedSnap.tracks) {
-          Object.keys(savedSnap.tracks).forEach(function (tid) {
-            var t = savedSnap.tracks[tid];
-            if (t && Array.isArray(t.notes) && t.notes.length > 0) { hasSavedDraft = true; }
-          });
-        }
-        if (savedSnap.lyrics || savedSnap.composer ||
-            (savedSnap.customPartIds && savedSnap.customPartIds.length > 0) ||
-            (savedSnap.chordOverrides && Object.keys(savedSnap.chordOverrides).length > 0) ||
-            (savedSnap.title && savedSnap.title !== "Ode to Joy (Studio Arrangement)" && savedSnap.title !== "Studio Arrangement" && savedSnap.title !== "Untitled Arrangement")) {
-          hasSavedDraft = true;
-        }
-      }
-      if (hasSavedDraft) {
+      if (snapshotHasDraft(savedSnap)) {
         restoreSnapshot(savedSnap, true);
         showDraftStatus("Restored local draft");
       } else {
