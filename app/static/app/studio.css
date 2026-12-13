@@ -406,6 +406,26 @@ select {
   line-height: 1.4;
 }
 
+.follow-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.follow-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .clock {
   color: var(--muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;

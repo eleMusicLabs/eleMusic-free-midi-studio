@@ -675,3 +675,12 @@ def test_ringtone_page_leads_with_the_no_file_action() -> None:
     assert '<a class="button gold-btn" href="/?launch=ringtone">' in row
     pdf = client.get("/pdf-sheet-music-to-midi").text
     assert '<button id="wf-pick-file-btn" type="button" class="button gold-btn">' in pdf
+
+
+def test_home_has_a_follow_row_in_house_order() -> None:
+    home = client.get("/").text
+    row = home[home.index('<nav id="follow-elemusic" class="follow-row" aria-label="Follow eleMusic">'):]
+    row = row[: row.index("</nav>")]
+    _assert_in_order(row, [f'<li><a href="{url}" target="_blank" rel="me noopener">{label}</a></li>' for label, url in OFFICIAL_PROFILES], "follow row list")
+    assert row.count("<li>") == 7 and "·" not in row
+    _assert_in_order(row, [f'<a href="{url}" target="_blank" rel="me noopener">{label}</a>' for label, url in OFFICIAL_PROFILES], "follow row")
