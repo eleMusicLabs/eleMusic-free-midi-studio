@@ -495,3 +495,270 @@ def test_share_store_s3_r2_multi_instance_round_trip(monkeypatch, tmp_path) -> N
     monkeypatch.setenv("SHARE_S3_ENDPOINT", "https://OBJECT.EXAMPLE.TEST:443")
     norm_cfg = SHARES._s3_config()
     assert norm_cfg is not None and norm_cfg["endpoint"] == "https://object.example.test"
+
+
+def test_file_chooser_discloses_local_and_service_conversions_before_selection() -> None:
+    from html.parser import HTMLParser
+
+    class Elements(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.by_id = {}
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if "id" in attrs:
+                self.by_id[attrs["id"]] = attrs
+
+    page = client.get("/").text
+    elements = Elements()
+    elements.feed(page)
+    for element in ("ms-import-open-top", "ms-import-open-btn", "ms-import-file"):
+        assert elements.by_id[element]["aria-describedby"] == "ms-import-privacy"
+    note = re.search(r'<p id="ms-import-privacy"[^>]*>(.*?)</p>', page, re.S).group(1)
+    assert "PDFs, SVG scores and score photos are read on this device" in note
+    assert "MIDI, MusicXML (including MXL), ABC, WAV and Studio JSON" in note
+    assert "selected file and its name to elemusic.studio" in note
+    assert 'href="/privacy"' in note
+    for route in ("/online-midi-editor", "/musicxml-viewer"):
+        assert "file and its name to elemusic.studio for conversion" in client.get(route).text
+    privacy = client.get("/privacy").text
+    assert "file bytes and filename" in privacy and "single-track Format-0 MIDI" in privacy
+    assert "sends the file and its name" in client.get("/llms.txt").text
+    assert "33-tool" not in client.get("/online-midi-editor").text.lower()
+    assert "entire recording and filename" in client.get("/free-ringtone-maker").text
+
+
+OFFICIAL_PROFILES = (
+    ("Instagram", "https://www.instagram.com/elemusiclabs/"),
+    ("TikTok", "https://www.tiktok.com/@elemusiclabs"),
+    ("Facebook", "https://www.facebook.com/elemusiclabs"),
+    ("X", "https://x.com/elemusiclabs"),
+    ("YouTube", "https://www.youtube.com/@elemusiclabs"),
+    ("LinkedIn", "https://www.linkedin.com/company/elemusic"),
+    ("Reddit", "https://www.reddit.com/user/eleMusic/"),
+)
+
+
+def _assert_in_order(haystack: str, needles: list[str], where: str) -> None:
+    pos = -1
+    for needle in needles:
+        found = haystack.find(needle, pos + 1)
+        assert found > pos, f"{needle!r} missing or out of house order in {where}"
+        pos = found
+
+
+def _home_organization() -> dict:
+    html = client.get("/").text
+    m = re.search(r'<script type="application/ld\+json">\s*(\{.*?\})\s*</script>', html, re.S)
+    assert m is not None
+    return next(node for node in json.loads(m.group(1))["@graph"] if node.get("@type") == "Organization")
+
+
+def test_seven_official_profiles_in_house_order() -> None:
+    urls = [url for _, url in OFFICIAL_PROFILES]
+
+    same_as = _home_organization()["sameAs"]
+    positions = [same_as.index(url) for url in urls]
+    assert positions == list(range(positions[0], positions[0] + 7)), same_as
+
+    llms_lines = [
+        f"Official {label}{' Channel' if label == 'YouTube' else ''}: {url}\n" for label, url in OFFICIAL_PROFILES
+    ]
+    for path in ("/llms.txt", "/llms-full.txt"):
+        _assert_in_order(client.get(path).text, llms_lines, path)
+
+    footer_links = [f'<a href="{url}" target="_blank" rel="me noopener">{label}</a>' for label, url in OFFICIAL_PROFILES]
+    for path in ("/", "/about", "/privacy", "/free-ringtone-maker"):
+        html = client.get(path).text
+        _assert_in_order(html[html.index('<footer class="site-footer">'):], footer_links, f"footer of {path}")
+
+    about = client.get("/about").text
+    profiles_line = about[about.index("Official Social Profiles:"):]
+    _assert_in_order(profiles_line.split("<br>")[0], [f'href="{url}"' for url in urls], "/about profiles line")
+    about_main = about[about.index("<main"):about.index("</main>")]
+    for url in urls:
+        assert about_main.count(f'href="{url}"') == 1, f"{url} is listed more than once on /about"
+    assert "Reddit (u/eleMusic)" in about
+
+
+def test_spoken_name_and_alternate_name() -> None:
+    line = "Pronunciation: eleMusic is said Ella-Music and always written eleMusic.\n"
+    for path in ("/llms.txt", "/llms-full.txt"):
+        assert "Canonical URL: https://elemusic.studio/\n" + line in client.get(path).text
+    assert _home_organization()["alternateName"] == ["eleMusic Inc."]
+
+
+def test_product_urls_sit_on_their_product_nodes_not_the_organization() -> None:
+    html = client.get("/").text
+    m = re.search(r'<script type="application/ld\+json">\s*(\{.*?\})\s*</script>', html, re.S)
+    assert m is not None
+    graph = json.loads(m.group(1))["@graph"]
+    org = next(n for n in graph if n.get("@type") == "Organization")
+    app_node = next(n for n in graph if n.get("@id") == "https://elemusic.studio/#app")
+    connector = next(n for n in graph if n.get("@id") == "https://elemusic.studio/#create-mcp-connector")
+    repo = "https://github.com/eleMusicLabs/eleMusic-free-midi-studio"
+    space = "https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio"
+    npm = "https://www.npmjs.com/package/@elemusic/mcp"
+    glama = "https://glama.ai/mcp/connectors/com.elemusiclabs/mcp"
+    for url in (repo, space, npm, glama):
+        assert url not in org["sameAs"], url
+    assert app_node["sameAs"] == [repo, space]
+    assert connector["sameAs"] == [npm, glama]
+    assert "https://github.com/eleMusicLabs" in org["sameAs"] and "https://huggingface.co/elemusic" in org["sameAs"]
+
+
+def test_fm_marketing_lines_drop_ai_and_keep_the_disclosure_link() -> None:
+    home = client.get("/").text
+    for path in ("/", "/about", "/free-ringtone-maker", "/llms.txt", "/llms-full.txt"):
+        body = client.get(path).text
+        assert "original AI" not in body, path
+    fm_card = home[home.index('<article class="paid-card">'):]
+    fm_card = fm_card[: fm_card.index("</article>")]
+    assert 'href="https://elemusic.fm/ai-transparency"' in fm_card
+    assert ">How eleMusic.fm music is made &#8599;</a>" in fm_card
+    assert "how they are made: https://elemusic.fm/ai-transparency" in home
+
+
+def test_fm_product_name_is_written_elemusic_fm() -> None:
+    home = client.get("/").text
+    assert ">eleMusic.fm (Originals &amp; Radio)" in home
+    assert ">elemusic.fm (" not in home
+    assert "<h3>eleMusic.fm: " in home
+    brands = {b["name"] for b in _home_organization()["brand"]}
+    assert "eleMusic.fm" in brands and "elemusic.fm" not in brands
+    assert "2. **eleMusic.fm (https://elemusic.fm/" in client.get("/llms.txt").text
+
+
+def test_x_cards_credit_the_x_profile() -> None:
+    for path in ("/", "/about", "/free-ringtone-maker"):
+        assert '<meta name="twitter:site" content="@elemusiclabs">' in client.get(path).text, path
+
+
+def test_song_deep_link_names_the_song_and_keeps_the_canonical() -> None:
+    linked = client.get("/?song=jingle-bells").text
+    assert "<title>Jingle Bells (Chorus) | Play free on elemusic.studio</title>" in linked
+    assert '<meta property="og:title" content="Jingle Bells (Chorus) | Play free on elemusic.studio">' in linked
+    assert 'rel="canonical" href="https://elemusic.studio/"' in linked
+    assert '<meta property="og:url" content="https://elemusic.studio/?song=jingle-bells">' in linked
+    unknown = client.get("/?song=not-a-song").text
+    assert '<meta property="og:url" content="https://elemusic.studio/">' in unknown
+    assert "<title>eleMusic Free MIDI Studio: Free Browser MIDI Editor, Sheet Music &amp; .MIDI Export</title>" in unknown
+
+
+def test_unknown_pages_get_an_html_404_with_a_way_back() -> None:
+    res = client.get("/ringtone", headers={"Host": "elemusic.studio", "X-Forwarded-Proto": "https"})
+    assert res.status_code == 404
+    assert res.headers["content-type"].startswith("text/html")
+    assert "noindex" in res.headers.get("X-Robots-Tag", "")
+    assert "script-src 'self'" in res.headers["Content-Security-Policy"]
+    assert 'href="/"' in res.text and 'href="/free-ringtone-maker"' in res.text
+    assert "Page not found | eleMusic Free MIDI Studio" in res.text
+    assert 'rel="canonical"' not in res.text
+    assert 'property="og:url"' not in res.text
+    assert '<meta name="robots" content="noindex, nofollow">' in res.text
+    assert "style=" not in res.text and "\u2014" not in res.text and "\u2013" not in res.text
+    assert client.head("/ringtone").status_code == 404
+
+    hop = client.get("/%23songbook", follow_redirects=False)
+    assert hop.status_code == 302 and hop.headers["location"] == "/#songbook"
+    hop_q = client.get("/%23songbook?utm_source=ig", follow_redirects=False)
+    assert hop_q.status_code == 302 and hop_q.headers["location"] == "/?utm_source=ig#songbook"
+    assert client.get("/%23songbook%0a", follow_redirects=False).status_code == 404
+
+    for path in ("/api/not-a-route", "/static/app/not-a-file.js"):
+        api = client.get(path)
+        assert api.status_code == 404, path
+        assert api.json() == {"detail": "Not Found"}, path
+
+
+def test_ringtone_page_leads_with_the_no_file_action() -> None:
+    html = client.get("/free-ringtone-maker").text
+    row = html[html.index('<div class="wf-cta-row">'):]
+    row = row[: row.index("</div>")]
+    assert row.index('href="/?launch=ringtone"') < row.index('id="wf-pick-file-btn"')
+    assert '<a class="button gold-btn" href="/?launch=ringtone">' in row
+    pdf = client.get("/pdf-sheet-music-to-midi").text
+    assert '<button id="wf-pick-file-btn" type="button" class="button gold-btn">' in pdf
+
+
+def test_home_has_a_follow_row_in_house_order() -> None:
+    home = client.get("/").text
+    row = home[home.index('<nav id="follow-elemusic" class="follow-row" aria-label="Follow eleMusic">'):]
+    row = row[: row.index("</nav>")]
+    _assert_in_order(row, [f'<li><a href="{url}" target="_blank" rel="me noopener">{label}</a></li>' for label, url in OFFICIAL_PROFILES], "follow row list")
+    assert row.count("<li>") == 7 and "·" not in row
+    _assert_in_order(row, [f'<a href="{url}" target="_blank" rel="me noopener">{label}</a>' for label, url in OFFICIAL_PROFILES], "follow row")
+
+
+def test_links_to_elemusiclabs_carry_utm_content_per_placement() -> None:
+    home = client.get("/").text
+    base = "utm_source=elemusic.studio&amp;utm_medium=referral&amp;utm_campaign=free_midi_studio&amp;utm_content="
+    assert 'href="https://elemusiclabs.com/?' + base + 'home_card"' in home
+    assert 'href="https://elemusiclabs.com/midi-studio/?' + base + 'midi_export"' in home
+    assert 'href="https://elemusiclabs.com/midi-studio/?' + base + 'home_card_guide"' in home
+    ringtone = client.get("/free-ringtone-maker").text
+    assert 'href="https://elemusiclabs.com/?' + base + 'workflow_free_ringtone_maker"' in ringtone
+    hrefs = re.findall(r'href="(https://elemusiclabs\.com/[^"]*)"', home + ringtone)
+    assert hrefs and all("utm_content=" in h for h in hrefs), hrefs
+
+
+def test_create_links_lead_to_the_waitlist_and_sign_in_is_for_invited_accounts() -> None:
+    waitlist = "https://elemusiclabs.com/?utm_source=elemusic.studio&amp;utm_medium=referral&amp;utm_campaign=free_midi_studio&amp;utm_content="
+    home = client.get("/").text
+    assert 'class="nav-pill-studio" href="' + waitlist + 'header#waitlist"' in home
+    assert '<a href="' + waitlist + 'footer#waitlist" target="_blank" rel="noopener">Join the eleMusic Create waitlist</a>' in home
+    assert 'rel="noopener">Invited? Sign in to Create</a>' in home
+    assert "Invited? Sign in to Create &#8599;" in home and "Invited? Open the album composer" in home
+    assert waitlist + 'home_hint#waitlist"' in home and "eleMusic Create is invitation-only for now" in home
+    about = client.get("/about").text
+    assert waitlist + 'about#waitlist"' in about and "Invitation-only (waitlist); paid credits" in about
+    assert "Paid Plans &amp; Create Credits" not in about
+    for path in ("/", "/about", "/privacy", "/free-ringtone-maker"):
+        html = client.get(path).text
+        assert ">eleMusic Create (Paid Songs &amp; Albums)<" not in html, path
+        assert "create.elemusiclabs.com/login?utm_source=elemusic.studio" in html, path
+
+
+def test_create_claims_say_invitation_only_and_drop_retired_lanes() -> None:
+    retired = ("brand jingles", "brand jingle", "parodies", "licensed cover", "music videos", "24 fps", "Create Credits", "studio AI ringtones")
+    pages = ["/", "/about", "/llms.txt", "/llms-full.txt", "/pdf-sheet-music-to-midi", "/free-ringtone-maker", "/online-midi-editor"]
+    for path in pages:
+        body = client.get(path).text
+        for phrase in retired:
+            assert phrase not in body, (path, phrase)
+    llms = client.get("/llms.txt").text
+    assert "Paid, invitation-only song and album app by eleMusic Inc. (join the waitlist at https://elemusiclabs.com/#waitlist)" in llms
+    assert "(`com.elemusiclabs/mcp`) for invited eleMusic Create accounts." in llms
+    brands = {b["name"]: b["description"] for b in _home_organization()["brand"]}
+    assert brands["eleMusic Create"] == "Paid, invitation-only app for original songs and albums by eleMusic Inc."
+    home = client.get("/").text
+    graph = json.loads(re.search(r'<script type="application/ld\+json">\s*(\{.*?\})\s*</script>', home, re.S).group(1))["@graph"]
+    connector = next(n for n in graph if n.get("@id") == "https://elemusic.studio/#create-mcp-connector")
+    assert connector["description"].endswith("for invited eleMusic Create accounts.")
+    ringtone = client.get("/free-ringtone-maker").text
+    assert "How is this different from ringtones made in eleMusic Create?" in ringtone
+    assert "is invitation-only for now: join the waitlist at" in ringtone
+    assert "_create#waitlist" in ringtone
+
+
+def test_mcp_faq_says_the_connector_is_for_invited_create_accounts() -> None:
+    page = client.get("/online-midi-editor").text
+    assert "Invited eleMusic Create accounts can connect our OAuth 2.1 remote MCP server" in page
+    assert "Create is invitation-only for now (waitlist: https://elemusiclabs.com/#waitlist)." in page
+    assert "Developers and producers using eleMusic Create can also connect" not in page
+
+
+def test_share_card_is_the_refreshed_1200x630_image_with_matching_alt_text() -> None:
+    import hashlib
+    import struct
+
+    png = client.get("/og-image.png").content
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    assert struct.unpack(">II", png[16:24]) == (1200, 630)
+    assert hashlib.sha256(png).hexdigest() == "38bf3a9dbfb5c03036a0bb6a645c2dce987a8f7d3ee24fe790ae518f769264dc"
+    home = client.get("/").text
+    alt = "Free MIDI Studio: play piano on your keyboard, turn sheet music into MIDI, make ringtones. Free, no login, open source. elemusic.studio by eleMusic Inc."
+    assert f'<meta property="og:image:alt" content="{alt}">' in home
+    assert f'<meta name="twitter:image:alt" content="{alt}">' in home
+    assert "/og-image.png?v=1.1.6" in home

@@ -5,26 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ page_title }}</title>
   <meta name="description" content="{{ page_description }}">
-  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+  <meta name="robots" content="{{ robots_meta | default('index, follow, max-image-preview:large, max-snippet:-1') }}">
   <meta name="google-site-verification" content="eiOZp_f6979h5U6YWIDKtOQ0HJSgGUzRENFWPLfwZMs">
   <meta name="author" content="{{ company_legal }}">
   <meta name="theme-color" content="#0d1015">
-  <link rel="canonical" href="{{ canonical_url }}">
+  {% if not omit_canonical %}<link rel="canonical" href="{{ canonical_url }}">{% endif %}
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="{{ site_name }}">
   <meta property="og:title" content="{{ page_title }}">
   <meta property="og:description" content="{{ page_description }}">
-  <meta property="og:url" content="{{ canonical_url }}">
+  {% if not omit_canonical %}<meta property="og:url" content="{{ og_url or canonical_url }}">{% endif %}
   <meta property="og:image" content="{{ site_origin }}/og-image.png?v={{ version }}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="eleMusic Free MIDI Studio - Multi-track browser MIDI workstation, VexFlow grand staff sheet music editor, and free .MIDI + PDF exporter">
+  <meta property="og:image:alt" content="Free MIDI Studio: play piano on your keyboard, turn sheet music into MIDI, make ringtones. Free, no login, open source. elemusic.studio by eleMusic Inc.">
 
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{{ page_title }}">
   <meta name="twitter:description" content="{{ page_description }}">
   <meta name="twitter:image" content="{{ site_origin }}/og-image.png?v={{ version }}">
+  <meta name="twitter:image:alt" content="Free MIDI Studio: play piano on your keyboard, turn sheet music into MIDI, make ringtones. Free, no login, open source. elemusic.studio by eleMusic Inc.">
+  <meta name="twitter:site" content="@elemusiclabs">
 
   <link rel="icon" href="/favicon.svg?v={{ version }}" type="image/svg+xml">
   <link rel="icon" href="/favicon.ico?v={{ version }}" sizes="48x48">
@@ -54,8 +56,8 @@
         <a class="nav-link" href="/musicxml-viewer">MusicXML</a>
         <a class="nav-link" href="/about">About</a>
         <a class="nav-link" href="{{ github_repo_url }}" target="_blank" rel="noopener">GitHub</a>
-        <a class="nav-pill-studio" href="{{ paid_services[0].app_url }}" target="_blank" rel="noopener" title="Make an original song or album in eleMusic Create">eleMusic Create (Songs &amp; Albums) &#8599;</a>
-        <a class="nav-pill-fm" href="{{ paid_services[1].url }}" target="_blank" rel="noopener" title="Stream original AI vocal songs, albums &amp; 24/7 genre radio on elemusic.fm">elemusic.fm (Originals &amp; Radio) &#8599;</a>
+        <a class="nav-pill-studio" href="{{ paid_services[0].waitlist_url }}&amp;utm_content=header#waitlist" target="_blank" rel="noopener" title="eleMusic Create is invitation-only: join the waitlist">eleMusic Create (Songs &amp; Albums) &#8599;</a>
+        <a class="nav-pill-fm" href="{{ paid_services[1].url }}" target="_blank" rel="noopener" title="Stream original songs, albums &amp; 24/7 genre radio on eleMusic.fm">eleMusic.fm (Originals &amp; Radio) &#8599;</a>
       </nav>
     </div>
   </header>
@@ -75,8 +77,9 @@
         <a href="/online-midi-editor">Online MIDI Editor</a>
         <a href="/musicxml-viewer">MusicXML Viewer</a>
         <a href="/free-ringtone-maker">Free Ringtone Maker</a>
-        <a href="{{ paid_services[0].app_url }}" target="_blank" rel="noopener">eleMusic Create (Paid Songs &amp; Albums)</a>
-        <a href="{{ paid_services[1].url }}" target="_blank" rel="noopener">elemusic.fm (Originals &amp; Radio)</a>
+        <a href="{{ paid_services[0].waitlist_url }}&amp;utm_content=footer#waitlist" target="_blank" rel="noopener">Join the eleMusic Create waitlist</a>
+        <a href="{{ paid_services[0].app_url }}" target="_blank" rel="noopener">Invited? Sign in to Create</a>
+        <a href="{{ paid_services[1].url }}" target="_blank" rel="noopener">eleMusic.fm (Originals &amp; Radio)</a>
         <a href="/about">About</a>
         <a href="/privacy">Privacy</a>
         <a href="/terms">Terms</a>
@@ -84,10 +87,15 @@
         <a href="/llms.txt">llms.txt</a>
         <a href="/sitemap.xml">Sitemap</a>
         <a href="{{ github_repo_url }}" target="_blank" rel="me noopener">Source (MIT)</a>
+        <a href="https://www.instagram.com/elemusiclabs/" target="_blank" rel="me noopener">Instagram</a>
+        <a href="https://www.tiktok.com/@elemusiclabs" target="_blank" rel="me noopener">TikTok</a>
+        <a href="https://www.facebook.com/elemusiclabs" target="_blank" rel="me noopener">Facebook</a>
+        <a href="https://x.com/elemusiclabs" target="_blank" rel="me noopener">X</a>
+        <a href="https://www.youtube.com/@elemusiclabs" target="_blank" rel="me noopener">YouTube</a>
         <a href="https://www.linkedin.com/company/elemusic" target="_blank" rel="me noopener">LinkedIn</a>
+        <a href="https://www.reddit.com/user/eleMusic/" target="_blank" rel="me noopener">Reddit</a>
         <a href="https://www.crunchbase.com/organization/elemusic" target="_blank" rel="me noopener">Crunchbase</a>
         <a href="https://huggingface.co/elemusic" target="_blank" rel="me noopener">Hugging Face</a>
-        <a href="https://www.youtube.com/@elemusiclabs" target="_blank" rel="me noopener">YouTube</a>
       </nav>
     </div>
   </footer>

@@ -77,6 +77,9 @@
     if (dom.byId("ms-import-cancel-btn")) {
       dom.byId("ms-import-cancel-btn").hidden = !options.showCancelImport;
     }
+    if (dom.byId("ms-restore-draft-btn")) {
+      dom.byId("ms-restore-draft-btn").hidden = !options.showRestoreDraft;
+    }
     if (dom.byId("ms-clean-undo-btn")) {
       dom.byId("ms-clean-undo-btn").hidden = !options.showUndoClean;
     }
@@ -85,6 +88,8 @@
     }
     var workspace = dom.byId("ms-banner-revise");
     if (workspace) workspace.hidden = !options.showWorkspace;
+    var waitlist = dom.byId("ms-banner-waitlist");
+    if (waitlist) waitlist.hidden = !options.showWorkspace;
     box.hidden = false;
     if (options.autoHideMs && options.autoHideMs > 0) {
       bannerTimer = setTimeout(function () {
@@ -812,6 +817,12 @@
 
   function markMidiDraftChanged() {
     if (midiDraft.suppressMark) { return; }
+    var restoreBtn = dom.byId("ms-restore-draft-btn");
+    if (restoreBtn && !restoreBtn.hidden) {
+      restoreBtn.hidden = true;
+      restoreBtn.onclick = null;
+      showStatusBanner("");
+    }
     startupScoreSuperseded = true;
     midiDraft.dirty = true;
     if (!midiDraft.ready) { return; }
@@ -6854,7 +6865,7 @@
       dom.byId("web-midi-badge").className = "rec-badge on";
     }
     var message = "Downloaded " + fname + ".";
-    if (forRevision) message += " In Beethoven, choose this file under Import a MIDI arrangement.";
+    if (forRevision) message += " Invited to eleMusic Create? In Beethoven, choose this file under Import a MIDI arrangement. Not yet? Join the waitlist.";
     showStatusBanner(message, { showWorkspace: true, autoHideMs: forRevision ? 0 : 9000 });
   }
 
@@ -7476,7 +7487,7 @@
   function loadTemplateById(tplId, opts) {
     var options = opts || {};
     if (options.startup) {
-      if (startupScoreSuperseded) { return; }
+      if (startupScoreSuperseded) { return Promise.resolve(false); }
     } else {
       startupScoreSuperseded = true;
     }
@@ -7492,7 +7503,7 @@
       })
       .then(function (r) { return r.json(); })
       .then(function (data) {
-        if (options.startup && startupScoreSuperseded) { return; }
+        if (options.startup && startupScoreSuperseded) { return false; }
         if (!data || !data.ok || !data.session) { throw new Error("Template not found."); }
         webMidi.activeTemplateId = tplId;
         applyImportedWebSession(data.session, options);
@@ -7501,9 +7512,11 @@
           var sTitle = data.title || data.session.title || tplId;
           showStatusBanner("Loaded song: " + sTitle + " (" + data.session.bpm + " BPM " + data.session.meter + ").", { autoHideMs: 7000, showLearnCta: true });
         }
+        return true;
       })
       .catch(function () {
         if (!options.silent) { showStatusBanner("Could not load starter score.", { warn: true }); }
+        return false;
       });
   }
 
@@ -7560,13 +7573,46 @@
       if (!data || !data.ok) { throw new Error((data && data.message) || "Share failed."); }
       var remoteBase = resolveApiBase();
       var fullUrl = (remoteBase || window.location.origin) + data.path;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(fullUrl).catch(function () {});
-      }
       if (!remoteBase && window.history && window.history.replaceState) {
         window.history.replaceState(null, "", data.path);
       }
-      showStatusBanner("Share link copied to clipboard: " + fullUrl, { autoHideMs: 10000 });
+      var showLink = function () {
+        showStatusBanner("Share link: " + fullUrl, { autoHideMs: 10000 });
+      };
+      /* Say "copied" only when the clipboard write succeeds; Safari also refuses it once the tap's activation expires. */
+      var copyLink = function () {
+        var write = null;
+        try {
+          write = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(fullUrl) : null;
+        } catch (_clipErr) {
+          write = null;
+        }
+        if (!write || typeof write.then !== "function") {
+          showLink();
+          return;
+        }
+        write.then(function () {
+          showStatusBanner("Share link copied to clipboard: " + fullUrl, { autoHideMs: 10000 });
+        }, showLink);
+      };
+      if (typeof navigator.share !== "function" || !(navigator.maxTouchPoints > 0)) {
+        copyLink();
+        return;
+      }
+      /* Phones open the share sheet. The link is created by a network call first, so the tap's user activation can
+         expire (NotAllowedError, mostly Safari); any refusal falls back to the clipboard. Closing the sheet keeps the
+         link on screen. */
+      navigator.share({ title: String(sess.title || "My song") + " | eleMusic Free MIDI Studio", url: fullUrl })
+        .then(function () {
+          showStatusBanner("Shared: " + fullUrl, { autoHideMs: 10000 });
+        })
+        .catch(function (shareErr) {
+          if (shareErr && shareErr.name === "AbortError") {
+            showLink();
+            return;
+          }
+          copyLink();
+        });
     }).catch(function (err) {
       showStatusBanner(err.message || "Could not create Share Link.", { warn: true });
     });
@@ -7997,6 +8043,12 @@
     document.querySelectorAll(".ms-deck-tab").forEach(function (btn) {
       btn.addEventListener("click", function () { switchMsDeck(btn.getAttribute("data-ms-deck")); });
     });
+    /* "Play a song" jumps to the piano: open the keys deck first, in case Chord Pads, Drums or Mic is showing. */
+    if (dom.byId("ms-play-a-song")) {
+      dom.byId("ms-play-a-song").addEventListener("click", function () {
+        if (webMidi.activeDeck !== "keys") { switchMsDeck("keys"); }
+      });
+    }
     document.querySelectorAll(".ms-view-btn").forEach(function (btn) {
       btn.addEventListener("click", function () { setWebMsViewKind(btn.getAttribute("data-ms-view") || "roll"); });
     });
@@ -8741,6 +8793,56 @@
     return true;
   };
 
+  /* A shared link such as /?song=jingle-bells opens that built-in song. Unknown ids fall through to the normal start.
+     Like the welcome score, it skips the undo snapshot and the draft mark, so a returning visitor's saved draft
+     stays in storage until they edit the linked song. */
+  var linkedSongLoad = null;
+  function loadLinkedSong(songId) {
+    var sel = dom.byId("ms-template-select");
+    if (!songId || !sel || !/^[a-z0-9-]{1,48}$/.test(songId)) { return false; }
+    var known = Array.prototype.some.call(sel.options, function (opt) { return opt.value === songId; });
+    if (!known) { return false; }
+    sel.value = songId;
+    linkedSongLoad = loadTemplateById(songId, { skipUndo: true, suppressDraft: true });
+    return true;
+  }
+
+  /* The linked song opened over a saved draft: say so, and offer the draft back before an edit replaces it. */
+  function offerSavedDraftOverLinkedSong(savedSnap) {
+    Promise.resolve(linkedSongLoad).then(function (loaded) {
+      if (!loaded) { return; }
+      var btn = dom.byId("ms-restore-draft-btn");
+      if (!btn || midiDraft.dirty) { return; }
+      var draftTitle = String(savedSnap.title || "Untitled Arrangement");
+      showStatusBanner("You have a saved draft: " + draftTitle + ". Editing this song replaces it.", { showRestoreDraft: true });
+      btn.onclick = function () {
+        btn.onclick = null;
+        btn.hidden = true;
+        if (learnState.active) { exitLearnMode(); }
+        stopWebMidiPlaybackOnly();
+        if (webMidi.vocalRecording) { stopVocalMicCapture(); }
+        if (webMidi.recording) { stopWebMidiRec(); }
+        webMidi.activeTemplateId = "";
+        restoreSnapshot(savedSnap, true);
+        clearTimeout(midiDraft.timer);
+        midiDraft.dirty = false;
+        if (midiDraft.db) {
+          try {
+            var tx = midiDraft.db.transaction(["drafts"], "readwrite");
+            tx.objectStore("drafts").put({ version: 1, savedAt: Date.now(), snapshot: captureUndoSnapshot() }, "active");
+          } catch (_e) {}
+        }
+        renderSongbookCards();
+        document.title = "eleMusic Free MIDI Studio: Free Browser MIDI Editor, Sheet Music & .MIDI Export";
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+        }
+        showStatusBanner("");
+        showDraftStatus("Restored local draft");
+      };
+    });
+  }
+
   function consumeWorkflowLaunchParams() {
     var params;
     try {
@@ -8750,8 +8852,10 @@
     }
     var launch = params.get("launch") || "";
     var view = params.get("view") || "";
+    var song = (params.get("song") || "").toLowerCase();
     var wantRingtone = params.get("ringtone") === "1" || launch === "ringtone";
-    if (!launch && !view && !wantRingtone) { return false; }
+    var linkedSong = (launch === "" || launch === "ringtone") ? loadLinkedSong(song) : false;
+    if (!launch && !view && !wantRingtone) { return linkedSong; }
 
     if (window.history && window.history.replaceState) {
       window.history.replaceState(null, "", window.location.pathname + window.location.hash);
@@ -8818,6 +8922,25 @@
     return false;
   }
 
+  function snapshotHasDraft(savedSnap) {
+    var hasSavedDraft = false;
+    if (savedSnap && typeof savedSnap === "object") {
+      if (savedSnap.tracks) {
+        Object.keys(savedSnap.tracks).forEach(function (tid) {
+          var t = savedSnap.tracks[tid];
+          if (t && Array.isArray(t.notes) && t.notes.length > 0) { hasSavedDraft = true; }
+        });
+      }
+      if (savedSnap.lyrics || savedSnap.composer ||
+          (savedSnap.customPartIds && savedSnap.customPartIds.length > 0) ||
+          (savedSnap.chordOverrides && Object.keys(savedSnap.chordOverrides).length > 0) ||
+          (savedSnap.title && savedSnap.title !== "Ode to Joy (Studio Arrangement)" && savedSnap.title !== "Studio Arrangement" && savedSnap.title !== "Untitled Arrangement")) {
+        hasSavedDraft = true;
+      }
+    }
+    return hasSavedDraft;
+  }
+
   /* ---- Initialize Workstation ---- */
 
   function initFreeMidiStudio() {
@@ -8848,7 +8971,11 @@
     var sharedSlug = (mainEl && mainEl.getAttribute("data-shared-slug")) || "";
     openLocalDraftDb().then(function (savedSnap) {
       if (startupScoreSuperseded) {
-        if (midiDraft.dirty) { markMidiDraftChanged(); }
+        if (midiDraft.dirty) {
+          markMidiDraftChanged();
+        } else if (linkedSongLoad && snapshotHasDraft(savedSnap)) {
+          offerSavedDraftOverLinkedSong(savedSnap);
+        }
         return;
       }
       if (sharedSlug) {
@@ -8870,22 +8997,7 @@
         return;
       }
 
-      var hasSavedDraft = false;
-      if (savedSnap && typeof savedSnap === "object") {
-        if (savedSnap.tracks) {
-          Object.keys(savedSnap.tracks).forEach(function (tid) {
-            var t = savedSnap.tracks[tid];
-            if (t && Array.isArray(t.notes) && t.notes.length > 0) { hasSavedDraft = true; }
-          });
-        }
-        if (savedSnap.lyrics || savedSnap.composer ||
-            (savedSnap.customPartIds && savedSnap.customPartIds.length > 0) ||
-            (savedSnap.chordOverrides && Object.keys(savedSnap.chordOverrides).length > 0) ||
-            (savedSnap.title && savedSnap.title !== "Ode to Joy (Studio Arrangement)" && savedSnap.title !== "Studio Arrangement" && savedSnap.title !== "Untitled Arrangement")) {
-          hasSavedDraft = true;
-        }
-      }
-      if (hasSavedDraft) {
+      if (snapshotHasDraft(savedSnap)) {
         restoreSnapshot(savedSnap, true);
         showDraftStatus("Restored local draft");
       } else {

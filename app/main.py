@@ -14,10 +14,12 @@ mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("font/woff2", ".woff2")
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import __version__
 from . import audio_dsp as ADSP
@@ -139,6 +141,13 @@ async def home_page(request: Request) -> Response:
         "Free, zero-AI browser multi-track MIDI workstation and VexFlow grand staff sheet music editor. "
         "Play with your keyboard or MIDI controller, import SVG scores, score photos, PDFs, MusicXML and MIDI, and export .midi, .mid, Vector PDF, and MusicXML."
     )
+    song_id = str(request.query_params.get("song") or "").strip().lower()
+    linked_song = next((tpl for tpl in ctx["starter_templates"] if tpl["id"] == song_id), None) if song_id else None
+    if linked_song:
+        # Link previews of /?song=<id> name the song. The canonical URL stays https://elemusic.studio/ (one indexed
+        # home page); og:url keeps the song, because Facebook re-fetches og:url and builds the preview from that page.
+        ctx["page_title"] = f"{linked_song['title']} | Play free on elemusic.studio"
+        ctx["og_url"] = f"{SEO.SITE_ORIGIN}/?song={linked_song['id']}"
     return templates.TemplateResponse(request, "index.html", ctx)
 
 
@@ -169,7 +178,7 @@ async def about_page(request: Request) -> Response:
     ctx["page_title"] = "About eleMusic Free MIDI Studio & eleMusic Inc. Services"
     ctx["page_description"] = (
         "Learn how eleMusic Free MIDI Studio delivers free zero-AI multi-track MIDI and sheet music engraving, "
-        "and explore eleMusic Create (create.elemusiclabs.com) and elemusic.fm."
+        "and explore eleMusic Create (create.elemusiclabs.com) and eleMusic.fm."
     )
     return templates.TemplateResponse(request, "about.html", ctx)
 
@@ -199,6 +208,32 @@ async def notices_page(request: Request) -> Response:
     ctx["page_title"] = "Open-Source & Font Notices | eleMusic Free MIDI Studio"
     ctx["page_description"] = "Open-source software and music font attributions for eleMusic Free MIDI Studio."
     return templates.TemplateResponse(request, "notices.html", ctx)
+
+
+_FRAGMENT_PATH_RE = re.compile(r"^/#[A-Za-z0-9_-]{1,64}\Z")
+
+
+@app.exception_handler(StarletteHTTPException)
+async def not_found_page(request: Request, exc: StarletteHTTPException) -> Response:
+    """Pages get an HTML 404 with links back; /api and /static keep FastAPI's JSON error body."""
+    path = request.url.path
+    if exc.status_code != 404 or path.startswith(("/api/", "/static/")):
+        return await http_exception_handler(request, exc)
+    decoded_path = str(request.scope.get("path") or "")
+    if _FRAGMENT_PATH_RE.match(decoded_path):
+        # Instagram and some apps store "#" as "%23", so elemusic.studio/#songbook arrives as the path "/#songbook".
+        query = str(request.url.query or "")
+        target_url = f"/?{query}{decoded_path[1:]}" if query else decoded_path
+        return RedirectResponse(url=target_url, status_code=302)
+    ctx = _page_context(request, path="/")
+    ctx["jsonld"] = ""
+    ctx["omit_canonical"] = True
+    ctx["robots_meta"] = "noindex, nofollow"
+    ctx["page_title"] = "Page not found | eleMusic Free MIDI Studio"
+    ctx["page_description"] = "This page does not exist on elemusic.studio. Open the free MIDI studio, the ringtone maker or the PDF to MIDI converter instead."
+    resp = templates.TemplateResponse(request, "not_found.html", ctx, status_code=404)
+    resp.headers["X-Robots-Tag"] = "noindex"
+    return resp
 
 
 def _make_workflow_handler(slug: str):

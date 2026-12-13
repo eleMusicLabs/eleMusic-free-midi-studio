@@ -19,7 +19,7 @@
 |---|---|---|
 | **Export (MIDI & Audio)** | `.midi`, `.mid`, `.wav` | Multi-track **Format-1 480 PPQ** (full arrangement or harmony/backing only), **Format-0** single-track, Channel 10 GM drums, tempo/meter/key meta events, and stereo **16-bit 44.1 kHz PCM WAV** |
 | **Export (Sheet Music)** | `.pdf`, `.musicxml`, `.mxl`, `.svg`, `.png`, `.abc` | Multi-page **Vector PDF** (`612x792 pt` US Letter), uncompressed **MusicXML 4.0**, compressed **`.mxl`** ZIP container, **Vector SVG**, **Concert PNG**, and **ABC Notation** across all 30 major/minor keys |
-| **Import** | `.svg`, `.jpg`, `.jpeg`, `.png`, `.webp`, device-supported `.heic` / `.heif`, `.pdf`, `.musicxml`, `.mxl`, `.xml`, `.mid`, `.midi`, `.abc`, `.wav`, `.json` | Client-side vector & scanned **PDF Optical Music Recognition (OMR)** via Apache-2.0 PDF.js, MusicXML, Standard MIDI Files, ABC lead sheets, monophonic PCM WAV pitch tracking, and Studio JSON |
+| **Import** | `.svg`, `.jpg`, `.jpeg`, `.png`, `.webp`, device-supported `.heic` / `.heif`, `.pdf`, `.musicxml`, `.mxl`, `.xml`, `.mid`, `.midi`, `.abc`, `.wav`, `.json` | Browser-based optical music recognition for PDF, SVG and score photos. MIDI, MusicXML (including MXL), ABC, WAV and Studio JSON files and their names go to elemusic.studio for conversion. |
 
 ---
 
@@ -82,7 +82,7 @@ Companion open-source audio and Music Information Retrieval (MIR) packages on [G
 
 - **[elemusic-melodia](https://github.com/eleMusicLabs/elemusic-melodia)** ([PyPI](https://pypi.org/project/elemusic-melodia/) · [Hugging Face](https://huggingface.co/elemusic/elemusic-melodia-v1), `Apache-2.0`) - Clean-room, AGPL-free Python/NumPy/SciPy implementation of Salamon & Gomez (2012) predominant-melody `f0` contour extraction (`r = 0.9767`, `42.3x` real-time).
 - **[elemusic-voicedetect](https://github.com/eleMusicLabs/elemusic-voicedetect)** ([PyPI](https://pypi.org/project/elemusic-voicedetect/) · [Hugging Face](https://huggingface.co/elemusic/elemusic-voicedetect-v1), `Apache-2.0`) - Compact `6.38 MiB` neural vocal & speech bleed detector trained from scratch on `CC BY 4.0` / `CC0` audio (`0.9467` ROC-AUC, `0.0000` solo-instrument FPR).
-- **[elemusic-studio-mcp](https://github.com/eleMusicLabs/elemusic-studio-mcp)** ([npm `@elemusic/mcp`](https://www.npmjs.com/package/@elemusic/mcp) · [Glama](https://glama.ai/mcp/connectors/com.elemusiclabs/mcp), `MIT`) - Official 33-tool OAuth 2.1 Remote MCP connector bundle for eleMusic Create (`https://create.elemusiclabs.com/mcp`).
+- **[elemusic-studio-mcp](https://github.com/eleMusicLabs/elemusic-studio-mcp)** ([npm `@elemusic/mcp`](https://www.npmjs.com/package/@elemusic/mcp) · [Glama](https://glama.ai/mcp/connectors/com.elemusiclabs/mcp), `MIT`) - Official OAuth 2.1 Remote MCP connector bundle for eleMusic Create (`https://create.elemusiclabs.com/mcp`).
 
 ---
 

@@ -1040,3 +1040,184 @@ def test_zero_upload_ringtone_preserves_recorded_register(live_server_url, tmp_p
             assert posts == []
         finally:
             browser.close()
+
+
+def test_song_deep_link_offers_a_saved_draft_back(live_server_url: str) -> None:
+    page_errors: list[str] = []
+    with sync_playwright() as pw, pw.chromium.launch(headless=True) as browser:
+        page = browser.new_page()
+        page.on("pageerror", lambda exc: page_errors.append(str(exc)))
+        page.goto(live_server_url + "/", wait_until="networkidle")
+        page.wait_for_function("() => Number((document.getElementById('web-midi-notes').textContent.match(/(\\d+)/) || [0, 0])[1]) > 0", timeout=15000)
+        page.fill("#ms-title", "My Saved Draft")
+        expect(page.locator("#ms-draft-status")).to_have_text("Saved locally in browser", timeout=10000)
+
+        page.goto(live_server_url + "/?song=jingle-bells", wait_until="networkidle")
+        expect(page.locator("#ms-title")).to_have_value(re.compile("Jingle Bells"))
+        restore = page.locator("#ms-restore-draft-btn")
+        expect(restore).to_be_visible()
+        expect(page.locator("#ms-status-banner-text")).to_have_text("You have a saved draft: My Saved Draft. Editing this song replaces it.")
+        restore.click()
+        expect(page.locator("#ms-title")).to_have_value("My Saved Draft")
+        expect(restore).to_be_hidden()
+        expect(page.locator("#ms-draft-status")).to_have_text("Restored local draft")
+        assert page.evaluate("() => window.location.search") == ""
+        assert "Jingle Bells" not in page.title()
+
+        # Reloading after restoring the draft keeps the restored draft, and editing a linked song disarms the restore button
+        page.reload(wait_until="networkidle")
+        expect(page.locator("#ms-title")).to_have_value("My Saved Draft")
+
+        page.goto(live_server_url + "/?song=jingle-bells", wait_until="networkidle")
+        expect(restore).to_be_visible()
+        page.fill("#ms-title", "Jingle Bells Edited")
+        expect(restore).to_be_hidden()
+    assert page_errors == [], page_errors
+
+
+def test_song_deep_link_opens_the_linked_song(live_server_url: str) -> None:
+    page_errors: list[str] = []
+    with sync_playwright() as pw, pw.chromium.launch(headless=True) as browser:
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.on("pageerror", lambda exc: page_errors.append(str(exc)))
+        page.goto(live_server_url + "/?song=jingle-bells", wait_until="networkidle")
+        expect(page.locator("#ms-template-select")).to_have_value("jingle-bells")
+        expect(page.locator("#ms-title")).to_have_value(re.compile("Jingle Bells"))
+        page.wait_for_timeout(500)
+        expect(page.locator("#ms-title")).to_have_value(re.compile("Jingle Bells"))
+        assert page.evaluate("() => window.location.search") == "?song=jingle-bells"
+        expect(page.locator("#ms-restore-draft-btn")).to_be_hidden()
+
+        page.goto(live_server_url + "/?song=not-a-song", wait_until="networkidle")
+        expect(page.locator("#ms-title")).to_have_value(re.compile("Ode to Joy"))
+    assert page_errors == [], page_errors
+
+
+@pytest.mark.parametrize("path", [
+    "/about",
+    "/pdf-sheet-music-to-midi",
+    "/sheet-music-photo-to-musicxml",
+    "/online-midi-editor",
+    "/musicxml-viewer",
+    "/free-ringtone-maker",
+])
+def test_info_and_tool_pages_fit_a_390px_phone(live_server_url: str, path: str) -> None:
+    with sync_playwright() as pw, pw.chromium.launch(headless=True) as browser:
+        context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=3)
+        page = context.new_page()
+        page.goto(live_server_url + path, wait_until="networkidle")
+        widths = page.evaluate("() => [window.innerWidth, document.documentElement.scrollWidth]")
+        split_words = page.evaluate("""() => {
+          const split = [];
+          for (const cell of document.querySelectorAll('.data-table th, .data-table td')) {
+            const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+            let node;
+            while ((node = walker.nextNode())) {
+              const re = /[A-Za-z]{4,}/g;
+              let m;
+              while ((m = re.exec(node.data))) {
+                const r = document.createRange();
+                r.setStart(node, m.index);
+                r.setEnd(node, m.index + m[0].length);
+                if (new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1) split.push(m[0]);
+              }
+            }
+          }
+          return split;
+        }""")
+        assert split_words == [], f"{path} breaks table words mid-word on a 390 px phone: {split_words}"
+        assert widths == [390, 390], f"{path} is wider than a 390 px phone: innerWidth, scrollWidth = {widths}"
+
+
+def test_play_a_song_is_on_the_first_phone_screen(live_server_url: str) -> None:
+    with sync_playwright() as pw, pw.chromium.launch(headless=True) as browser:
+        context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        page = context.new_page()
+        page.goto(live_server_url + "/", wait_until="networkidle")
+        link = page.locator("#ms-play-a-song")
+        box = link.bounding_box()
+        assert box is not None and box["y"] + box["height"] <= 844, box
+        assert page.locator(".hero-export-cluster").get_attribute("aria-label") == "Play a song, import and export"
+        # Open another deck first (Chord Pads hides the piano): the link must still land on the piano.
+        page.locator('.ms-deck-tab[data-ms-deck="chords"]').tap()
+        expect(page.locator("#ms-keys-deck")).to_be_hidden()
+        page.evaluate("() => window.scrollTo(0, 0)")
+        link.tap()
+        expect(page.locator("#ms-keys-deck")).to_be_visible()
+        page.wait_for_function("() => Math.abs(document.getElementById('ms-keys-deck').getBoundingClientRect().top) < 120")
+        assert page.evaluate("() => window.location.hash") == "#ms-keys-deck"
+
+
+@pytest.mark.parametrize("outcome,clipboard", [
+    ("resolve", "ok"),
+    ("NotAllowedError", "ok"),
+    ("NotAllowedError", "blocked"),
+    ("AbortError", "ok"),
+    ("desktop", "blocked"),
+])
+def test_share_link_uses_the_share_sheet_on_touch_devices(live_server_url: str, outcome: str, clipboard: str) -> None:
+    touch = outcome != "desktop"
+    with sync_playwright() as pw, pw.chromium.launch(headless=True) as browser:
+        context = browser.new_context(viewport={"width": 1280, "height": 900}, has_touch=touch)
+        page = context.new_page()
+        page.add_init_script("""(() => {
+          window.__shareCalls = [];
+          window.__clipboardWrites = [];
+          const outcome = %r;
+          const clipboard = %r;
+          navigator.share = (data) => {
+            window.__shareCalls.push({ title: data.title, url: data.url });
+            if (outcome === "resolve") { return Promise.resolve(); }
+            return Promise.reject(new DOMException("blocked", outcome));
+          };
+          Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: (text) => {
+            window.__clipboardWrites.push(text);
+            if (clipboard === "ok") { return Promise.resolve(); }
+            return Promise.reject(new DOMException("blocked", "NotAllowedError"));
+          } } });
+        })()""" % (outcome, clipboard))
+        page.goto(live_server_url + "/", wait_until="networkidle")
+        page.wait_for_function("() => Number((document.getElementById('web-midi-notes').textContent.match(/(\\d+)/) || [0, 0])[1]) > 0", timeout=15000)
+        page.click("#ms-share-btn")
+        page.wait_for_function("() => window.location.pathname.startsWith('/s/')", timeout=8000)
+        calls = page.evaluate("() => window.__shareCalls")
+        if touch:
+            assert len(calls) == 1, calls
+            assert calls[0]["url"].startswith(live_server_url + "/s/")
+            assert calls[0]["title"].endswith(" | eleMusic Free MIDI Studio")
+        else:
+            assert calls == [], calls
+        writes = page.evaluate("() => window.__clipboardWrites")
+        if outcome in ("NotAllowedError", "desktop"):
+            assert len(writes) == 1 and writes[0].startswith(live_server_url + "/s/"), writes
+        else:
+            assert writes == [], writes
+        banner = page.locator("#ms-status-banner-text")
+        expected = {
+            ("resolve", "ok"): "Shared: ",
+            ("NotAllowedError", "ok"): "Share link copied to clipboard: ",
+            ("NotAllowedError", "blocked"): "Share link: ",
+            ("AbortError", "ok"): "Share link: ",
+            ("desktop", "blocked"): "Share link: ",
+        }[(outcome, clipboard)]
+        expect(banner).to_have_text(re.compile("^" + re.escape(expected) + re.escape(live_server_url) + "/s/"))
+
+
+def test_midi_export_offers_the_create_waitlist_beside_beethoven(live_server_url: str, tmp_path: Path) -> None:
+    with sync_playwright() as pw, pw.chromium.launch(headless=True) as browser:
+        page = browser.new_page(accept_downloads=True)
+        page.goto(live_server_url + "/", wait_until="networkidle")
+        waitlist = page.locator("#ms-banner-waitlist")
+        assert waitlist.is_hidden()
+        page.wait_for_function("() => Number((document.getElementById('web-midi-notes').textContent.match(/(\\d+)/) || [0, 0])[1]) > 0", timeout=15000)
+        with page.expect_download():
+            page.get_by_role("button", name="Invited? Revise with Beethoven").click()
+        expect(waitlist).to_be_visible()
+        assert waitlist.get_attribute("href").endswith("&utm_content=midi_export_waitlist#waitlist")
+        expect(page.get_by_role("link", name="Invited? Open Beethoven workspace")).to_be_visible()
+        expect(page.locator("#ms-status-banner-text")).to_contain_text("Invited to eleMusic Create? In Beethoven")
+        expect(page.locator("#ms-status-banner-text")).to_contain_text("Not yet? Join the waitlist.")
+        page.click("#ms-status-banner-close")
+        page.click("#ms-share-btn")
+        expect(page.locator("#ms-status-banner-text")).to_contain_text("Share link")
+        assert waitlist.is_hidden()

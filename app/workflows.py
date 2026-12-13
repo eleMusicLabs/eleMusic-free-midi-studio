@@ -72,7 +72,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             },
             {
                 "q": "Can I turn my converted PDF score into a full studio song recording afterward?",
-                "a": "Yes. Export your .midi or MusicXML free here, or click Revise with Beethoven inside the studio to arrange your score into a 48 kHz / -14.0 LUFS studio master in eleMusic Create (create.elemusiclabs.com).",
+                "a": "Export your .midi or MusicXML free here. eleMusic Create, our paid app for arranging a song from MIDI or sheet music, is invitation-only for now: join the waitlist at https://elemusiclabs.com/#waitlist.",
             },
         ],
     },
@@ -158,7 +158,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             "or hardware MIDI controller, and export DAW-ready Format-1 MIDI with zero account or paywall."
         ),
         "drop_title": "Drop a .MID or .MIDI File to Edit, or Launch a Blank Canvas",
-        "drop_hint": "Supports Format-0 and Format-1 Standard MIDI Files with tempo, meter, key, GM patches, and Channel 10 drums.",
+        "drop_hint": "The editor sends the selected MIDI file and its name to elemusic.studio for conversion. Format-0 and Format-1 files are supported.",
         "accept": ".mid,.midi,audio/midi,audio/x-midi",
         "button_label": "Open .MID / .MIDI File",
         "launch_href": "/?launch=blank&view=split",
@@ -202,7 +202,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             },
             {
                 "q": "Can I automate multi-track MIDI compilation over Model Context Protocol (MCP)?",
-                "a": "Yes. Developers and producers using eleMusic Create can also connect our 33-tool OAuth 2.1 Remote MCP server (com.elemusiclabs/mcp at create.elemusiclabs.com/mcp-setup) to compile 5-track 480 PPQ DAW .mid files directly inside MCP-compatible coding editors and assistants.",
+                "a": "Not on elemusic.studio, which needs no account. Invited eleMusic Create accounts can connect our OAuth 2.1 remote MCP server (com.elemusiclabs/mcp at create.elemusiclabs.com/mcp-setup) to compile 5-track 480 PPQ DAW .mid files inside MCP-compatible coding editors and assistants. Create is invitation-only for now (waitlist: https://elemusiclabs.com/#waitlist).",
             },
         ],
     },
@@ -223,7 +223,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             "and convert cleanly to Multi-Page Vector PDF, 480 PPQ .midi, ABC, or stereo WAV."
         ),
         "drop_title": "Drop a .MusicXML, .MXL, or .XML Score to View & Play",
-        "drop_hint": "Supports MusicXML 3.x and 4.0 partwise scores and compressed .mxl ZIP packages.",
+        "drop_hint": "The editor sends the selected MusicXML or MXL file and its name to elemusic.studio for conversion. MusicXML 3.x and 4.0 partwise scores are supported.",
         "accept": ".musicxml,.mxl,.xml,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml,text/xml,application/xml",
         "button_label": "Open MusicXML / .MXL File",
         "launch_href": "/?launch=import-dialog&view=sheet",
@@ -288,7 +288,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             "monophonic piezo, flip-phone 2-operator FM, 8-bit chiptune, and polyphonic studio voices."
         ),
         "drop_title": "Drop a .MID, .PDF, or .MusicXML Melody, or Launch the Ringtone Synth",
-        "drop_hint": "Includes visual waveform loop cropping (1s to 30s), fade-in/out guards, and zero watermarks.",
+        "drop_hint": "Ringtone playback and export start on your device. Optional server transcription sends the entire recording and filename to eleMusic, even for a short excerpt.",
         "accept": ".mid,.midi,.pdf,.musicxml,.mxl,.xml,.abc,.wav",
         "button_label": "Import Melody for Ringtone",
         "launch_href": "/?launch=ringtone",
@@ -328,8 +328,8 @@ WORKFLOW_PAGES: dict[str, dict] = {
                 "a": "Yes. The 2000s Ringtone drawer includes a live bidirectional RTTTL editor so you can paste any classic RTTTL string, hear it immediately through the monophonic piezo or FM synth, and export it to .m4r, .mp3, or .midi.",
             },
             {
-                "q": "How is this different from full-vocal or studio AI ringtones in eleMusic Create?",
-                "a": "elemusic.studio synthesizes deterministic, zero-AI instrumental and retro chip/FM ringtones completely free from scores and MIDI. If you want custom sung vocals, brand jingles, or full 48 kHz studio band ringtones, eleMusic Create (create.elemusiclabs.com) renders those with Create Credits.",
+                "q": "How is this different from ringtones made in eleMusic Create?",
+                "a": "elemusic.studio synthesizes deterministic, zero-AI instrumental and retro chip/FM ringtones completely free from scores and MIDI. eleMusic Create, a separate paid app, is invitation-only for now: join the waitlist at https://elemusiclabs.com/#waitlist.",
             },
             {
                 "q": "Are exported ringtones watermarked or rate-limited behind an email gate?",
