@@ -14,10 +14,12 @@ mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("font/woff2", ".woff2")
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import __version__
 from . import audio_dsp as ADSP
@@ -206,6 +208,29 @@ async def notices_page(request: Request) -> Response:
     ctx["page_title"] = "Open-Source & Font Notices | eleMusic Free MIDI Studio"
     ctx["page_description"] = "Open-source software and music font attributions for eleMusic Free MIDI Studio."
     return templates.TemplateResponse(request, "notices.html", ctx)
+
+
+_FRAGMENT_PATH_RE = re.compile(r"^/#[A-Za-z0-9_-]{1,64}$")
+
+
+@app.exception_handler(StarletteHTTPException)
+async def not_found_page(request: Request, exc: StarletteHTTPException) -> Response:
+    """Pages get an HTML 404 with links back; /api and /static keep FastAPI's JSON error body."""
+    path = request.url.path
+    if exc.status_code != 404 or path.startswith(("/api/", "/static/")):
+        return await http_exception_handler(request, exc)
+    decoded_path = str(request.scope.get("path") or "")
+    if _FRAGMENT_PATH_RE.match(decoded_path):
+        # Instagram and some apps store "#" as "%23", so elemusic.studio/#songbook arrives as the path "/#songbook".
+        return RedirectResponse(url=decoded_path, status_code=302)
+    ctx = _page_context(request, path="/")
+    ctx["jsonld"] = ""
+    ctx["omit_canonical"] = True
+    ctx["page_title"] = "Page not found | eleMusic Free MIDI Studio"
+    ctx["page_description"] = "This page does not exist on elemusic.studio. Open the free MIDI studio, the ringtone maker or the PDF to MIDI converter instead."
+    resp = templates.TemplateResponse(request, "not_found.html", ctx, status_code=404)
+    resp.headers["X-Robots-Tag"] = "noindex"
+    return resp
 
 
 def _make_workflow_handler(slug: str):

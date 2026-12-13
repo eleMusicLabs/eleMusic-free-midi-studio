@@ -644,3 +644,24 @@ def test_song_deep_link_names_the_song_and_keeps_the_canonical() -> None:
     unknown = client.get("/?song=not-a-song").text
     assert '<meta property="og:url" content="https://elemusic.studio/">' in unknown
     assert "<title>eleMusic Free MIDI Studio: Free Browser MIDI Editor, Sheet Music &amp; .MIDI Export</title>" in unknown
+
+
+def test_unknown_pages_get_an_html_404_with_a_way_back() -> None:
+    res = client.get("/ringtone", headers={"Host": "elemusic.studio", "X-Forwarded-Proto": "https"})
+    assert res.status_code == 404
+    assert res.headers["content-type"].startswith("text/html")
+    assert "noindex" in res.headers.get("X-Robots-Tag", "")
+    assert "script-src 'self'" in res.headers["Content-Security-Policy"]
+    assert 'href="/"' in res.text and 'href="/free-ringtone-maker"' in res.text
+    assert "Page not found | eleMusic Free MIDI Studio" in res.text
+    assert 'rel="canonical"' not in res.text
+    assert "style=" not in res.text and "\u2014" not in res.text and "\u2013" not in res.text
+    assert client.head("/ringtone").status_code == 404
+
+    hop = client.get("/%23songbook", follow_redirects=False)
+    assert hop.status_code == 302 and hop.headers["location"] == "/#songbook"
+
+    for path in ("/api/not-a-route", "/static/app/not-a-file.js"):
+        api = client.get(path)
+        assert api.status_code == 404, path
+        assert api.json() == {"detail": "Not Found"}, path

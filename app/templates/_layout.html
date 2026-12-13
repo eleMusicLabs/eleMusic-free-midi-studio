@@ -9,7 +9,7 @@
   <meta name="google-site-verification" content="eiOZp_f6979h5U6YWIDKtOQ0HJSgGUzRENFWPLfwZMs">
   <meta name="author" content="{{ company_legal }}">
   <meta name="theme-color" content="#0d1015">
-  <link rel="canonical" href="{{ canonical_url }}">
+  {% if not omit_canonical %}<link rel="canonical" href="{{ canonical_url }}">{% endif %}
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="{{ site_name }}">
