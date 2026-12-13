@@ -684,3 +684,15 @@ def test_home_has_a_follow_row_in_house_order() -> None:
     _assert_in_order(row, [f'<li><a href="{url}" target="_blank" rel="me noopener">{label}</a></li>' for label, url in OFFICIAL_PROFILES], "follow row list")
     assert row.count("<li>") == 7 and "·" not in row
     _assert_in_order(row, [f'<a href="{url}" target="_blank" rel="me noopener">{label}</a>' for label, url in OFFICIAL_PROFILES], "follow row")
+
+
+def test_links_to_elemusiclabs_carry_utm_content_per_placement() -> None:
+    home = client.get("/").text
+    base = "utm_source=elemusic.studio&amp;utm_medium=referral&amp;utm_campaign=free_midi_studio&amp;utm_content="
+    assert 'href="https://elemusiclabs.com/?' + base + 'home_card"' in home
+    assert 'href="https://elemusiclabs.com/midi-studio/?' + base + 'midi_export"' in home
+    assert 'href="https://elemusiclabs.com/midi-studio/?' + base + 'home_card_guide"' in home
+    ringtone = client.get("/free-ringtone-maker").text
+    assert 'href="https://elemusiclabs.com/?' + base + 'workflow_free_ringtone_maker"' in ringtone
+    hrefs = re.findall(r'href="(https://elemusiclabs\.com/[^"]*)"', home + ringtone)
+    assert hrefs and all("utm_content=" in h for h in hrefs), hrefs

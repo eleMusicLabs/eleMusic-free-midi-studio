@@ -66,7 +66,7 @@
         <button id="ms-import-cancel-btn" type="button" class="oct-pill danger-pill" hidden>Cancel Import</button>
         <button id="ms-restore-draft-btn" type="button" class="oct-pill" hidden>Restore my draft</button>
         <button id="ms-clean-undo-btn" type="button" class="oct-pill" hidden>Undo Clean</button>
-        <a id="ms-banner-studio-cta" class="oct-pill ms-sheet-export-pill" href="{{ paid_services[0].midi_page_url }}" target="_blank" rel="noopener" hidden>Explore MIDI production in Create &#8599;</a>
+        <a id="ms-banner-studio-cta" class="oct-pill ms-sheet-export-pill" href="{{ paid_services[0].midi_page_url }}&amp;utm_campaign=free_midi_studio&amp;utm_content=midi_export" target="_blank" rel="noopener" hidden>Explore MIDI production in Create &#8599;</a>
         <a id="ms-banner-revise" class="oct-pill" href="https://create.elemusiclabs.com/daw#guide-file" target="_blank" rel="noopener noreferrer" hidden>Open Beethoven workspace &#8599;</a>
         <button id="ms-status-banner-close" type="button" class="oct-pill" aria-label="Dismiss notice">Dismiss</button>
       </div>
@@ -779,10 +779,10 @@
           <p>{{ paid_services[0].summary }}</p>
         </div>
         <div class="paid-card-actions">
-          <a class="button gold-btn small-btn" href="{{ paid_services[0].url }}" target="_blank" rel="noopener">{{ paid_services[0].cta }} &#8599;</a>
+          <a class="button gold-btn small-btn" href="{{ paid_services[0].url }}&amp;utm_content=home_card" target="_blank" rel="noopener">{{ paid_services[0].cta }} &#8599;</a>
           <a class="button quiet small-btn" href="{{ paid_services[0].app_url }}" target="_blank" rel="noopener">{{ paid_services[0].secondary_cta }} &#8599;</a>
           <a class="nav-link" href="{{ paid_services[0].album_url }}" target="_blank" rel="noopener">Open the album composer</a>
-          <a class="nav-link" href="{{ paid_services[0].midi_page_url }}" target="_blank" rel="noopener">MIDI-to-Song Guide</a>
+          <a class="nav-link" href="{{ paid_services[0].midi_page_url }}&amp;utm_campaign=free_midi_studio&amp;utm_content=home_card_guide" target="_blank" rel="noopener">MIDI-to-Song Guide</a>
         </div>
       </article>
 
