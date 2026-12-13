@@ -735,3 +735,10 @@ def test_create_claims_say_invitation_only_and_drop_retired_lanes() -> None:
     assert "How is this different from ringtones made in eleMusic Create?" in ringtone
     assert "is invitation-only for now: join the waitlist at" in ringtone
     assert "_create#waitlist" in ringtone
+
+
+def test_mcp_faq_says_the_connector_is_for_invited_create_accounts() -> None:
+    page = client.get("/online-midi-editor").text
+    assert "Invited eleMusic Create accounts can connect our OAuth 2.1 remote MCP server" in page
+    assert "Create is invitation-only for now (waitlist: https://elemusiclabs.com/#waitlist)." in page
+    assert "Developers and producers using eleMusic Create can also connect" not in page

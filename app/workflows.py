@@ -202,7 +202,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             },
             {
                 "q": "Can I automate multi-track MIDI compilation over Model Context Protocol (MCP)?",
-                "a": "Yes. Developers and producers using eleMusic Create can also connect our OAuth 2.1 remote MCP server (com.elemusiclabs/mcp at create.elemusiclabs.com/mcp-setup) to compile 5-track 480 PPQ DAW .mid files directly inside MCP-compatible coding editors and assistants.",
+                "a": "Not on elemusic.studio, which needs no account. Invited eleMusic Create accounts can connect our OAuth 2.1 remote MCP server (com.elemusiclabs/mcp at create.elemusiclabs.com/mcp-setup) to compile 5-track 480 PPQ DAW .mid files inside MCP-compatible coding editors and assistants. Create is invitation-only for now (waitlist: https://elemusiclabs.com/#waitlist).",
             },
         ],
     },
