@@ -143,11 +143,7 @@ def build_home_jsonld() -> str:
                 "https://www.reddit.com/user/eleMusic/",
                 "https://www.crunchbase.com/organization/elemusic",
                 "https://github.com/eleMusicLabs",
-                GITHUB_REPO_URL,
                 "https://huggingface.co/elemusic",
-                "https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio",
-                "https://www.npmjs.com/package/@elemusic/mcp",
-                "https://glama.ai/mcp/connectors/com.elemusiclabs/mcp",
             ],
             "brand": [
                 {
@@ -191,6 +187,10 @@ def build_home_jsonld() -> str:
             "isAccessibleForFree": True,
             "license": "https://opensource.org/licenses/MIT",
             "codeRepository": GITHUB_REPO_URL,
+            "sameAs": [
+                GITHUB_REPO_URL,
+                "https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio",
+            ],
             "publisher": {"@id": "https://elemusic.fm/#org"},
             "offers": {
                 "@type": "Offer",
@@ -210,6 +210,19 @@ def build_home_jsonld() -> str:
                 "100% deterministic music-theory score rhythm & barline cleaner with zero AI and no account required",
             ],
             "image": f"{SITE_ORIGIN}/og-image.png",
+        },
+        {
+            "@type": "SoftwareSourceCode",
+            "@id": f"{SITE_ORIGIN}/#create-mcp-connector",
+            "name": "@elemusic/mcp (eleMusic Create Remote MCP Connector)",
+            "description": "MIT-licensed OAuth 2.1 remote MCP connector bundle (com.elemusiclabs/mcp) for eleMusic Create accounts.",
+            "codeRepository": "https://github.com/eleMusicLabs/elemusic-studio-mcp",
+            "license": "https://opensource.org/licenses/MIT",
+            "publisher": {"@id": "https://elemusic.fm/#org"},
+            "sameAs": [
+                "https://www.npmjs.com/package/@elemusic/mcp",
+                "https://glama.ai/mcp/connectors/com.elemusiclabs/mcp",
+            ],
         },
         {
             "@type": "HowTo",

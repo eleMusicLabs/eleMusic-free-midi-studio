@@ -587,3 +587,22 @@ def test_spoken_name_and_alternate_name() -> None:
     for path in ("/llms.txt", "/llms-full.txt"):
         assert "Canonical URL: https://elemusic.studio/\n" + line in client.get(path).text
     assert _home_organization()["alternateName"] == ["eleMusic Inc."]
+
+
+def test_product_urls_sit_on_their_product_nodes_not_the_organization() -> None:
+    html = client.get("/").text
+    m = re.search(r'<script type="application/ld\+json">\s*(\{.*?\})\s*</script>', html, re.S)
+    assert m is not None
+    graph = json.loads(m.group(1))["@graph"]
+    org = next(n for n in graph if n.get("@type") == "Organization")
+    app_node = next(n for n in graph if n.get("@id") == "https://elemusic.studio/#app")
+    connector = next(n for n in graph if n.get("@id") == "https://elemusic.studio/#create-mcp-connector")
+    repo = "https://github.com/eleMusicLabs/eleMusic-free-midi-studio"
+    space = "https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio"
+    npm = "https://www.npmjs.com/package/@elemusic/mcp"
+    glama = "https://glama.ai/mcp/connectors/com.elemusiclabs/mcp"
+    for url in (repo, space, npm, glama):
+        assert url not in org["sameAs"], url
+    assert app_node["sameAs"] == [repo, space]
+    assert connector["sameAs"] == [npm, glama]
+    assert "https://github.com/eleMusicLabs" in org["sameAs"] and "https://huggingface.co/elemusic" in org["sameAs"]
