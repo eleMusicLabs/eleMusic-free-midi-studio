@@ -7563,13 +7563,46 @@
       if (!data || !data.ok) { throw new Error((data && data.message) || "Share failed."); }
       var remoteBase = resolveApiBase();
       var fullUrl = (remoteBase || window.location.origin) + data.path;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(fullUrl).catch(function () {});
-      }
       if (!remoteBase && window.history && window.history.replaceState) {
         window.history.replaceState(null, "", data.path);
       }
-      showStatusBanner("Share link copied to clipboard: " + fullUrl, { autoHideMs: 10000 });
+      var showLink = function () {
+        showStatusBanner("Share link: " + fullUrl, { autoHideMs: 10000 });
+      };
+      /* Say "copied" only when the clipboard write succeeds; Safari also refuses it once the tap's activation expires. */
+      var copyLink = function () {
+        var write = null;
+        try {
+          write = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(fullUrl) : null;
+        } catch (_clipErr) {
+          write = null;
+        }
+        if (!write || typeof write.then !== "function") {
+          showLink();
+          return;
+        }
+        write.then(function () {
+          showStatusBanner("Share link copied to clipboard: " + fullUrl, { autoHideMs: 10000 });
+        }, showLink);
+      };
+      if (typeof navigator.share !== "function" || !(navigator.maxTouchPoints > 0)) {
+        copyLink();
+        return;
+      }
+      /* Phones open the share sheet. The link is created by a network call first, so the tap's user activation can
+         expire (NotAllowedError, mostly Safari); any refusal falls back to the clipboard. Closing the sheet keeps the
+         link on screen. */
+      navigator.share({ title: String(sess.title || "My song") + " | eleMusic Free MIDI Studio", url: fullUrl })
+        .then(function () {
+          showStatusBanner("Shared: " + fullUrl, { autoHideMs: 10000 });
+        })
+        .catch(function (shareErr) {
+          if (shareErr && shareErr.name === "AbortError") {
+            showLink();
+            return;
+          }
+          copyLink();
+        });
     }).catch(function (err) {
       showStatusBanner(err.message || "Could not create Share Link.", { warn: true });
     });

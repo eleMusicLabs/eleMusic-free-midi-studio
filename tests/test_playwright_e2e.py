@@ -1136,3 +1136,58 @@ def test_play_a_song_is_on_the_first_phone_screen(live_server_url: str) -> None:
         expect(page.locator("#ms-keys-deck")).to_be_visible()
         page.wait_for_function("() => Math.abs(document.getElementById('ms-keys-deck').getBoundingClientRect().top) < 120")
         assert page.evaluate("() => window.location.hash") == "#ms-keys-deck"
+
+
+@pytest.mark.parametrize("outcome,clipboard", [
+    ("resolve", "ok"),
+    ("NotAllowedError", "ok"),
+    ("NotAllowedError", "blocked"),
+    ("AbortError", "ok"),
+    ("desktop", "blocked"),
+])
+def test_share_link_uses_the_share_sheet_on_touch_devices(live_server_url: str, outcome: str, clipboard: str) -> None:
+    touch = outcome != "desktop"
+    with sync_playwright() as pw, pw.chromium.launch(headless=True) as browser:
+        context = browser.new_context(viewport={"width": 1280, "height": 900}, has_touch=touch)
+        page = context.new_page()
+        page.add_init_script("""(() => {
+          window.__shareCalls = [];
+          window.__clipboardWrites = [];
+          const outcome = %r;
+          const clipboard = %r;
+          navigator.share = (data) => {
+            window.__shareCalls.push({ title: data.title, url: data.url });
+            if (outcome === "resolve") { return Promise.resolve(); }
+            return Promise.reject(new DOMException("blocked", outcome));
+          };
+          Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: (text) => {
+            window.__clipboardWrites.push(text);
+            if (clipboard === "ok") { return Promise.resolve(); }
+            return Promise.reject(new DOMException("blocked", "NotAllowedError"));
+          } } });
+        })()""" % (outcome, clipboard))
+        page.goto(live_server_url + "/", wait_until="networkidle")
+        page.wait_for_function("() => Number((document.getElementById('web-midi-notes').textContent.match(/(\\d+)/) || [0, 0])[1]) > 0", timeout=15000)
+        page.click("#ms-share-btn")
+        page.wait_for_function("() => window.location.pathname.startsWith('/s/')", timeout=8000)
+        calls = page.evaluate("() => window.__shareCalls")
+        if touch:
+            assert len(calls) == 1, calls
+            assert calls[0]["url"].startswith(live_server_url + "/s/")
+            assert calls[0]["title"].endswith(" | eleMusic Free MIDI Studio")
+        else:
+            assert calls == [], calls
+        writes = page.evaluate("() => window.__clipboardWrites")
+        if outcome in ("NotAllowedError", "desktop"):
+            assert len(writes) == 1 and writes[0].startswith(live_server_url + "/s/"), writes
+        else:
+            assert writes == [], writes
+        banner = page.locator("#ms-status-banner-text")
+        expected = {
+            ("resolve", "ok"): "Shared: ",
+            ("NotAllowedError", "ok"): "Share link copied to clipboard: ",
+            ("NotAllowedError", "blocked"): "Share link: ",
+            ("AbortError", "ok"): "Share link: ",
+            ("desktop", "blocked"): "Share link: ",
+        }[(outcome, clipboard)]
+        expect(banner).to_have_text(re.compile("^" + re.escape(expected) + re.escape(live_server_url) + "/s/"))
