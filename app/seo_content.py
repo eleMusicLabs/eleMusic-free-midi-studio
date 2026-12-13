@@ -117,6 +117,7 @@ def build_home_jsonld() -> str:
             "@id": "https://elemusic.fm/#org",
             "name": "eleMusic",
             "legalName": COMPANY_LEGAL,
+            "alternateName": ["eleMusic Inc."],
             "url": "https://elemusic.fm/",
             "email": COMPANY_EMAIL,
             "telephone": COMPANY_PHONE,
@@ -378,6 +379,7 @@ LLMS_TXT = """# eleMusic Free MIDI Studio (elemusic.studio)
 > Free, open-source, zero-AI multi-track browser MIDI workstation, VexFlow grand staff sheet music editor, PDF/MusicXML/MIDI score importer, computer keyboard & Web MIDI controller studio, and instant .midi / .mid + Vector PDF / MusicXML exporter by eleMusic Inc.
 
 Canonical URL: https://elemusic.studio/
+Pronunciation: eleMusic is said Ella-Music and always written eleMusic.
 Open-Source Repository (MIT): https://github.com/eleMusicLabs/eleMusic-free-midi-studio
 GitHub Organization: https://github.com/eleMusicLabs
 Hugging Face Hub & Space: https://huggingface.co/elemusic | https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio

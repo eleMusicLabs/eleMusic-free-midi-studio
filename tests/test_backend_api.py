@@ -580,3 +580,10 @@ def test_seven_official_profiles_in_house_order() -> None:
     for url in urls:
         assert about_main.count(f'href="{url}"') == 1, f"{url} is listed more than once on /about"
     assert "Reddit (u/eleMusic)" in about
+
+
+def test_spoken_name_and_alternate_name() -> None:
+    line = "Pronunciation: eleMusic is said Ella-Music and always written eleMusic.\n"
+    for path in ("/llms.txt", "/llms-full.txt"):
+        assert "Canonical URL: https://elemusic.studio/\n" + line in client.get(path).text
+    assert _home_organization()["alternateName"] == ["eleMusic Inc."]
