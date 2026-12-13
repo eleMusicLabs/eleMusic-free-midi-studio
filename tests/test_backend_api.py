@@ -696,3 +696,20 @@ def test_links_to_elemusiclabs_carry_utm_content_per_placement() -> None:
     assert 'href="https://elemusiclabs.com/?' + base + 'workflow_free_ringtone_maker"' in ringtone
     hrefs = re.findall(r'href="(https://elemusiclabs\.com/[^"]*)"', home + ringtone)
     assert hrefs and all("utm_content=" in h for h in hrefs), hrefs
+
+
+def test_create_links_lead_to_the_waitlist_and_sign_in_is_for_invited_accounts() -> None:
+    waitlist = "https://elemusiclabs.com/?utm_source=elemusic.studio&amp;utm_medium=referral&amp;utm_campaign=free_midi_studio&amp;utm_content="
+    home = client.get("/").text
+    assert 'class="nav-pill-studio" href="' + waitlist + 'header#waitlist"' in home
+    assert '<a href="' + waitlist + 'footer#waitlist" target="_blank" rel="noopener">Join the eleMusic Create waitlist</a>' in home
+    assert 'rel="noopener">Invited? Sign in to Create</a>' in home
+    assert "Invited? Sign in to Create &#8599;" in home and "Invited? Open the album composer" in home
+    assert waitlist + 'home_hint#waitlist"' in home and "eleMusic Create is invitation-only for now" in home
+    about = client.get("/about").text
+    assert waitlist + 'about#waitlist"' in about and "Invitation-only (waitlist); paid credits" in about
+    assert "Paid Plans &amp; Create Credits" not in about
+    for path in ("/", "/about", "/privacy", "/free-ringtone-maker"):
+        html = client.get(path).text
+        assert ">eleMusic Create (Paid Songs &amp; Albums)<" not in html, path
+        assert "create.elemusiclabs.com/login?utm_source=elemusic.studio" in html, path

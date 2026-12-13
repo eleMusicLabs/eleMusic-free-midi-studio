@@ -20,13 +20,15 @@ PAID_SERVICES = (
         "app_url": "https://create.elemusiclabs.com/login?utm_source=elemusic.studio&utm_medium=referral",
         "midi_page_url": "https://elemusiclabs.com/midi-studio/?utm_source=elemusic.studio&utm_medium=referral",
         "album_url": "https://create.elemusiclabs.com/?release=album",
+        # Templates add "&utm_content=<placement>#waitlist"; the UTMs must sit before the "#" for labs.js to read them.
+        "waitlist_url": "https://elemusiclabs.com/?utm_source=elemusic.studio&utm_medium=referral&utm_campaign=free_midi_studio",
         "headline": "Original Song or Album",
         "summary": (
             "Arrange a song from your exported MIDI or sheet music. For an EP or album, start with a concept, "
             "plan 2 to 16 tracks, and review the credit quote. Album cover art is included."
         ),
         "cta": "Explore eleMusic Create",
-        "secondary_cta": "Sign in to Create",
+        "secondary_cta": "Invited? Sign in to Create",
     },
     {
         "id": "elemusic-fm",
