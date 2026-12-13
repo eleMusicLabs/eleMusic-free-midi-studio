@@ -628,3 +628,8 @@ def test_fm_product_name_is_written_elemusic_fm() -> None:
     brands = {b["name"] for b in _home_organization()["brand"]}
     assert "eleMusic.fm" in brands and "elemusic.fm" not in brands
     assert "2. **eleMusic.fm (https://elemusic.fm/" in client.get("/llms.txt").text
+
+
+def test_x_cards_credit_the_x_profile() -> None:
+    for path in ("/", "/about", "/free-ringtone-maker"):
+        assert '<meta name="twitter:site" content="@elemusiclabs">' in client.get(path).text, path
