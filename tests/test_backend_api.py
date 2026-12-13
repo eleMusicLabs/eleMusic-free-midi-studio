@@ -618,3 +618,13 @@ def test_fm_marketing_lines_drop_ai_and_keep_the_disclosure_link() -> None:
     assert 'href="https://elemusic.fm/ai-transparency"' in fm_card
     assert ">How eleMusic.fm music is made &#8599;</a>" in fm_card
     assert "how they are made: https://elemusic.fm/ai-transparency" in home
+
+
+def test_fm_product_name_is_written_elemusic_fm() -> None:
+    home = client.get("/").text
+    assert ">eleMusic.fm (Originals &amp; Radio)" in home
+    assert ">elemusic.fm (" not in home
+    assert "<h3>eleMusic.fm: " in home
+    brands = {b["name"] for b in _home_organization()["brand"]}
+    assert "eleMusic.fm" in brands and "elemusic.fm" not in brands
+    assert "2. **eleMusic.fm (https://elemusic.fm/" in client.get("/llms.txt").text

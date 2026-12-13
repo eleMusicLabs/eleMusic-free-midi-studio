@@ -30,7 +30,7 @@ PAID_SERVICES = (
     },
     {
         "id": "elemusic-fm",
-        "name": "elemusic.fm",
+        "name": "eleMusic.fm",
         "kicker": "Free Public, Business Venue & API Radio",
         "url": "https://elemusic.fm/?utm_source=elemusic.studio&utm_medium=referral&utm_campaign=free_midi_studio",
         "app_url": "https://elemusic.fm/for-business?utm_source=elemusic.studio&utm_medium=referral",
@@ -40,7 +40,7 @@ PAID_SERVICES = (
             "Press play with zero login on original vocal songs, curated showcase albums like Spectrum, Vol. 1, "
             "and eight 24/7 instrumental stations, including free Google Cast and AirPlay for cafes, shops, and salons plus a zero-key OpenAPI 3.1 Streaming API."
         ),
-        "cta": "Stream on elemusic.fm",
+        "cta": "Stream on eleMusic.fm",
         "secondary_cta": "Free Business & API Guide",
     },
 )
@@ -98,12 +98,12 @@ FAQ_ITEMS = (
         ),
     },
     {
-        "q": "Who builds eleMusic Free MIDI Studio and how does it connect to eleMusic Create and elemusic.fm?",
+        "q": "Who builds eleMusic Free MIDI Studio and how does it connect to eleMusic Create and eleMusic.fm?",
         "a": (
             "eleMusic Free MIDI Studio is built as a free open-source community instrument by eleMusic Inc. "
             "(2108 N St #4693, Sacramento, CA 95816, USA). Alongside elemusic.studio, eleMusic Inc. operates "
             "eleMusic Create (https://elemusiclabs.com and https://create.elemusiclabs.com) for original song and album production, "
-            "brand jingles, clean style parodies, covers, and music videos, and elemusic.fm (https://elemusic.fm), our public "
+            "brand jingles, clean style parodies, covers, and music videos, and eleMusic.fm (https://elemusic.fm), our public "
             "zero-login streaming library and 24/7 genre radio of original songs and mastered instrumentals "
             "(how they are made: https://elemusic.fm/ai-transparency)."
         ),
@@ -161,7 +161,7 @@ def build_home_jsonld() -> str:
                 },
                 {
                     "@type": "Brand",
-                    "name": "elemusic.fm",
+                    "name": "eleMusic.fm",
                     "url": "https://elemusic.fm/",
                     "description": "Public streaming library and 24/7 genre radio of original songs and instrumentals by eleMusic Inc.",
                 },
@@ -417,7 +417,7 @@ Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816,
 
 ## Produce an original song or album in eleMusic Create and listen on eleMusic.fm
 1. **eleMusic Create (https://elemusiclabs.com/ | https://create.elemusiclabs.com/)**: Full-stack music production studio by eleMusic Inc. Import your `.midi` or sheet music from elemusic.studio to render finished 48 kHz studio masters, custom sung vocals, commercial brand jingles, clean style parodies, licensed cover arrangements, 2K artwork, 24 fps music videos, and OAuth 2.1 MCP workflows. [Plan an album](https://create.elemusiclabs.com/?release=album) to review a tracklist and credit quote for 2 to 16 tracks with included cover art.
-2. **elemusic.fm (https://elemusic.fm/ | https://elemusic.fm/for-business | https://elemusic.fm/developers)**: Free public, commercial-venue, livestream, and developer-API streaming library and 24/7 genre radio by eleMusic Inc. showcasing original vocal songs, albums like Spectrum, Vol. 1, eight continuous mastered instrumental stations with free Google Cast and AirPlay, and a zero-key OpenAPI 3.1 Public Streaming API.
+2. **eleMusic.fm (https://elemusic.fm/ | https://elemusic.fm/for-business | https://elemusic.fm/developers)**: Free public, commercial-venue, livestream, and developer-API streaming library and 24/7 genre radio by eleMusic Inc. showcasing original vocal songs, albums like Spectrum, Vol. 1, eight continuous mastered instrumental stations with free Google Cast and AirPlay, and a zero-key OpenAPI 3.1 Public Streaming API.
 
 ## Open-Source Music Information Retrieval (MIR) & Research Releases (eleMusicLabs)
 - [elemusic-melodia](https://github.com/eleMusicLabs/elemusic-melodia) ([PyPI](https://pypi.org/project/elemusic-melodia/) · [Hugging Face](https://huggingface.co/elemusic/elemusic-melodia-v1)): Apache-2.0 clean-room Python/NumPy/SciPy implementation of Salamon & Gomez (2012) predominant-melody pitch contour extraction (AGPL-free).
@@ -431,7 +431,7 @@ Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816,
 - [Free Online Multi-Track MIDI Editor](https://elemusic.studio/online-midi-editor): Zero-login 480 PPQ Piano Roll, VexFlow Grand Staff, Web MIDI controller, and 19-instrument sequencer
 - [Free Online MusicXML & MXL Viewer & Player](https://elemusic.studio/musicxml-viewer): Browser .musicxml and .mxl score player, 61-key LED trainer, and PDF/MIDI converter
 - [Free Online iPhone (.m4r) & Android (.mp3) Ringtone Maker](https://elemusic.studio/free-ringtone-maker): 2000s Nokia piezo, flip-phone FM, 8-bit chiptune, and polyphonic studio ringtone cutter
-- [About & Product Comparison](https://elemusic.studio/about): Architecture, zero-AI design, and how elemusic.studio pairs with eleMusic Create and elemusic.fm
+- [About & Product Comparison](https://elemusic.studio/about): Architecture, zero-AI design, and how elemusic.studio pairs with eleMusic Create and eleMusic.fm
 - [Full Technical Reference for LLMs](https://elemusic.studio/llms-full.txt): Complete API, file formats, keyboard map, and product directory
 - [Open-Source & Font Notices](https://elemusic.studio/notices): MIT license, VexFlow, PDF.js, SMuFL, and Source Serif 4 attributions
 - [Privacy Policy](https://elemusic.studio/privacy): Local IndexedDB storage, zero account tracking, and ephemeral file conversion
