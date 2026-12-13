@@ -104,8 +104,8 @@ FAQ_ITEMS = (
         "a": (
             "eleMusic Free MIDI Studio is built as a free open-source community instrument by eleMusic Inc. "
             "(2108 N St #4693, Sacramento, CA 95816, USA). Alongside elemusic.studio, eleMusic Inc. operates "
-            "eleMusic Create (https://elemusiclabs.com and https://create.elemusiclabs.com) for original song and album production, "
-            "brand jingles, clean style parodies, covers, and music videos, and eleMusic.fm (https://elemusic.fm), our public "
+            "eleMusic Create (https://elemusiclabs.com and https://create.elemusiclabs.com), a paid, invitation-only app for original "
+            "songs and albums (join the waitlist at https://elemusiclabs.com/#waitlist), and eleMusic.fm (https://elemusic.fm), our public "
             "zero-login streaming library and 24/7 genre radio of original songs and mastered instrumentals "
             "(how they are made: https://elemusic.fm/ai-transparency)."
         ),
@@ -159,7 +159,7 @@ def build_home_jsonld() -> str:
                     "@type": "Brand",
                     "name": "eleMusic Create",
                     "url": "https://create.elemusiclabs.com/",
-                    "description": "Commercial music creation studio for original songs and albums, brand jingles, parodies, covers, and media.",
+                    "description": "Paid, invitation-only app for original songs and albums by eleMusic Inc.",
                 },
                 {
                     "@type": "Brand",
@@ -218,7 +218,7 @@ def build_home_jsonld() -> str:
             "@type": "SoftwareSourceCode",
             "@id": f"{SITE_ORIGIN}/#create-mcp-connector",
             "name": "@elemusic/mcp (eleMusic Create Remote MCP Connector)",
-            "description": "MIT-licensed OAuth 2.1 remote MCP connector bundle (com.elemusiclabs/mcp) for eleMusic Create accounts.",
+            "description": "MIT-licensed OAuth 2.1 remote MCP connector bundle (com.elemusiclabs/mcp) for invited eleMusic Create accounts.",
             "codeRepository": "https://github.com/eleMusicLabs/elemusic-studio-mcp",
             "license": "https://opensource.org/licenses/MIT",
             "publisher": {"@id": "https://elemusic.fm/#org"},
@@ -418,13 +418,13 @@ Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816,
 - **19 Instruments, Chord Pads, Arpeggiator & Drum Sequencer**: Includes 5-knob filter/envelope/chorus synth strip, 12 diatonic + borrowed chord pads with 1-click 4-bar progression stamping, beat-locked arpeggiator with latch, 16-step percussion sequencer with 7 studio grooves, and a 100% deterministic Lerdahl-Jackendoff + Viterbi music-theory rhythm cleaner (zero AI).
 
 ## Produce an original song or album in eleMusic Create and listen on eleMusic.fm
-1. **eleMusic Create (https://elemusiclabs.com/ | https://create.elemusiclabs.com/)**: Full-stack music production studio by eleMusic Inc. Import your `.midi` or sheet music from elemusic.studio to render finished 48 kHz studio masters, custom sung vocals, commercial brand jingles, clean style parodies, licensed cover arrangements, 2K artwork, 24 fps music videos, and OAuth 2.1 MCP workflows. [Plan an album](https://create.elemusiclabs.com/?release=album) to review a tracklist and credit quote for 2 to 16 tracks with included cover art.
+1. **eleMusic Create (https://elemusiclabs.com/ | https://create.elemusiclabs.com/)**: Paid, invitation-only song and album app by eleMusic Inc. (join the waitlist at https://elemusiclabs.com/#waitlist). Invited musicians can bring a `.midi` or sheet music from elemusic.studio to arrange an original song, or [plan an album](https://create.elemusiclabs.com/?release=album) of 2 to 16 tracks with cover art and a credit quote.
 2. **eleMusic.fm (https://elemusic.fm/ | https://elemusic.fm/for-business | https://elemusic.fm/developers)**: Free public, commercial-venue, livestream, and developer-API streaming library and 24/7 genre radio by eleMusic Inc. showcasing original vocal songs, albums like Spectrum, Vol. 1, eight continuous mastered instrumental stations with free Google Cast and AirPlay, and a zero-key OpenAPI 3.1 Public Streaming API.
 
 ## Open-Source Music Information Retrieval (MIR) & Research Releases (eleMusicLabs)
 - [elemusic-melodia](https://github.com/eleMusicLabs/elemusic-melodia) ([PyPI](https://pypi.org/project/elemusic-melodia/) · [Hugging Face](https://huggingface.co/elemusic/elemusic-melodia-v1)): Apache-2.0 clean-room Python/NumPy/SciPy implementation of Salamon & Gomez (2012) predominant-melody pitch contour extraction (AGPL-free).
 - [elemusic-voicedetect](https://github.com/eleMusicLabs/elemusic-voicedetect) ([PyPI](https://pypi.org/project/elemusic-voicedetect/) · [Hugging Face](https://huggingface.co/elemusic/elemusic-voicedetect-v1)): Apache-2.0 compact 6.38 MiB neural vocal and speech bleed detector trained from scratch on CC BY 4.0 and CC0 audio.
-- [eleMusic Create Official Remote MCP Connector](https://github.com/eleMusicLabs/elemusic-studio-mcp) ([npm `@elemusic/mcp`](https://www.npmjs.com/package/@elemusic/mcp) · [Glama](https://glama.ai/mcp/connectors/com.elemusiclabs/mcp)): MIT-licensed OAuth 2.1 Remote MCP connector bundle (`com.elemusiclabs/mcp`).
+- [eleMusic Create Official Remote MCP Connector](https://github.com/eleMusicLabs/elemusic-studio-mcp) ([npm `@elemusic/mcp`](https://www.npmjs.com/package/@elemusic/mcp) · [Glama](https://glama.ai/mcp/connectors/com.elemusiclabs/mcp)): MIT-licensed OAuth 2.1 Remote MCP connector bundle (`com.elemusiclabs/mcp`) for invited eleMusic Create accounts.
 
 ## Key Pages & Machine-Readable Endpoints
 - [Free MIDI Studio Workstation](https://elemusic.studio/): Instant browser DAW, sheet music importer/exporter, and keyboard/MIDI controller

@@ -713,3 +713,25 @@ def test_create_links_lead_to_the_waitlist_and_sign_in_is_for_invited_accounts()
         html = client.get(path).text
         assert ">eleMusic Create (Paid Songs &amp; Albums)<" not in html, path
         assert "create.elemusiclabs.com/login?utm_source=elemusic.studio" in html, path
+
+
+def test_create_claims_say_invitation_only_and_drop_retired_lanes() -> None:
+    retired = ("brand jingles", "brand jingle", "parodies", "licensed cover", "music videos", "24 fps", "Create Credits", "studio AI ringtones")
+    pages = ["/", "/about", "/llms.txt", "/llms-full.txt", "/pdf-sheet-music-to-midi", "/free-ringtone-maker", "/online-midi-editor"]
+    for path in pages:
+        body = client.get(path).text
+        for phrase in retired:
+            assert phrase not in body, (path, phrase)
+    llms = client.get("/llms.txt").text
+    assert "Paid, invitation-only song and album app by eleMusic Inc. (join the waitlist at https://elemusiclabs.com/#waitlist)" in llms
+    assert "(`com.elemusiclabs/mcp`) for invited eleMusic Create accounts." in llms
+    brands = {b["name"]: b["description"] for b in _home_organization()["brand"]}
+    assert brands["eleMusic Create"] == "Paid, invitation-only app for original songs and albums by eleMusic Inc."
+    home = client.get("/").text
+    graph = json.loads(re.search(r'<script type="application/ld\+json">\s*(\{.*?\})\s*</script>', home, re.S).group(1))["@graph"]
+    connector = next(n for n in graph if n.get("@id") == "https://elemusic.studio/#create-mcp-connector")
+    assert connector["description"].endswith("for invited eleMusic Create accounts.")
+    ringtone = client.get("/free-ringtone-maker").text
+    assert "How is this different from ringtones made in eleMusic Create?" in ringtone
+    assert "is invitation-only for now: join the waitlist at" in ringtone
+    assert "_create#waitlist" in ringtone

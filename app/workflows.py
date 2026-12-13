@@ -72,7 +72,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             },
             {
                 "q": "Can I turn my converted PDF score into a full studio song recording afterward?",
-                "a": "Yes. Export your .midi or MusicXML free here, or click Revise with Beethoven inside the studio to arrange your score into a 48 kHz / -14.0 LUFS studio master in eleMusic Create (create.elemusiclabs.com).",
+                "a": "Export your .midi or MusicXML free here. eleMusic Create, our paid app for arranging a song from MIDI or sheet music, is invitation-only for now: join the waitlist at https://elemusiclabs.com/#waitlist.",
             },
         ],
     },
@@ -328,8 +328,8 @@ WORKFLOW_PAGES: dict[str, dict] = {
                 "a": "Yes. The 2000s Ringtone drawer includes a live bidirectional RTTTL editor so you can paste any classic RTTTL string, hear it immediately through the monophonic piezo or FM synth, and export it to .m4r, .mp3, or .midi.",
             },
             {
-                "q": "How is this different from full-vocal or studio AI ringtones in eleMusic Create?",
-                "a": "elemusic.studio synthesizes deterministic, zero-AI instrumental and retro chip/FM ringtones completely free from scores and MIDI. If you want custom sung vocals, brand jingles, or full 48 kHz studio band ringtones, eleMusic Create (create.elemusiclabs.com) renders those with Create Credits.",
+                "q": "How is this different from ringtones made in eleMusic Create?",
+                "a": "elemusic.studio synthesizes deterministic, zero-AI instrumental and retro chip/FM ringtones completely free from scores and MIDI. eleMusic Create, a separate paid app, is invitation-only for now: join the waitlist at https://elemusiclabs.com/#waitlist.",
             },
             {
                 "q": "Are exported ringtones watermarked or rate-limited behind an email gate?",
