@@ -6,6 +6,8 @@
 (function () {
   "use strict";
 
+  var practice = null;
+  var playbackGeneration = 0;
   var DOT = " \u00b7 ";
   var NOTE_NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 
@@ -833,6 +835,10 @@
 
   function captureUndoSnapshot() {
     var snap = {
+      practice: Boolean(webMidi.practice), practice_ppq: webMidi.practicePpq,
+      grid: dom.byId("ms-q-grid").value, strength: dom.byId("ms-q-strength").value,
+      swing: dom.byId("ms-swing").value, humanize: dom.byId("ms-humanize-btn").classList.contains("on"),
+      legato: dom.byId("ms-legato-btn").classList.contains("on"),
       title: (dom.byId("ms-title") && dom.byId("ms-title").value) || "Studio Arrangement",
       composer: (dom.byId("ms-composer") && dom.byId("ms-composer").value) || "",
       tempoMarking: (dom.byId("ms-tempo-marking") && dom.byId("ms-tempo-marking").value) || "auto",
@@ -866,6 +872,16 @@
   function restoreSnapshot(snap, skipDraftMark) {
     if (!snap) { return; }
     if (!skipDraftMark) { markMidiDraftChanged(); }
+    if (practice && !skipDraftMark) { practice.close(); }
+    webMidi.practice = snap.practice === true;
+    webMidi.practicePpq = snap.practice_ppq || 480;
+    if (snap.grid !== undefined) {
+      dom.byId("ms-q-grid").value = snap.grid;
+      dom.byId("ms-q-strength").value = snap.strength;
+      dom.byId("ms-swing").value = snap.swing;
+      dom.byId("ms-humanize-btn").classList.toggle("on", Boolean(snap.humanize));
+      dom.byId("ms-legato-btn").classList.toggle("on", Boolean(snap.legato));
+    }
     webMidi.userShrankBars = false;
     if (snap.title !== undefined && dom.byId("ms-title")) { dom.byId("ms-title").value = snap.title; }
     if (snap.composer !== undefined && dom.byId("ms-composer")) { dom.byId("ms-composer").value = snap.composer; }
@@ -912,6 +928,7 @@
     syncWebMidiReadout(null);
     updateConditioningPreview();
     drawWebPianoRoll();
+    if (practice && webMidi.practice) { practice.open(false); }
   }
 
   function saveMidiDraftNow() {
@@ -1018,6 +1035,12 @@
       n.rawDurQ = rawDur;
       var qOn = rawOn;
       var clocked = n.fromStepGrid || n.fromGrid;
+      if (webMidi.practice && step === 0 && !humanize) {
+        n.onset_q = rawOn;
+        n.dur_q = rawDur;
+        n.velocity = n.rawVel !== undefined ? n.rawVel : (n.velocity || 96);
+        return;
+      }
       var minDur = clocked ? 0.0625 : 0.08;
       var qDur = Math.max(minDur, rawDur);
       if (step > 0 && !clocked) {
@@ -1119,7 +1142,7 @@
     }
   }
 
-  function playPercussionVoice(midi, velocity, volScale, startAtSec) {
+  function playPercussionVoice(midi, velocity, volScale, startAtSec, destination) {
     var ctx = getAudioCtx();
     if (!ctx || !isFinite(midi)) { return null; }
     var vScale = volScale !== undefined && isFinite(volScale) ? Number(volScale) : 1.0;
@@ -1127,7 +1150,7 @@
     try {
       var now = Math.max(ctx.currentTime, startAtSec !== undefined && isFinite(startAtSec) ? startAtSec : ctx.currentTime);
       var vel = Math.max(0.15, Math.min(1.0, (Number(velocity) || 100) / 127)) * Math.min(1.5, vScale);
-      var out = getPianoOut(ctx);
+      var out = destination || getPianoOut(ctx);
       var osc1 = ctx.createOscillator();
       var osc2 = ctx.createOscillator();
       var flt = ctx.createBiquadFilter();
@@ -1228,13 +1251,13 @@
     }
   }
 
-  function playSynthVoice(midi, velocity, startAtSec, durationSec, patchOverride, volScale, synthCfg, trackIdRef) {
+  function playSynthVoice(midi, velocity, startAtSec, durationSec, patchOverride, volScale, synthCfg, trackIdRef, destination) {
     var ctx = getAudioCtx();
     if (!ctx || !isFinite(midi)) { return null; }
     var patchBox = dom.byId("web-midi-patch");
     var patch = patchOverride || (patchBox && patchBox.value) || "piano";
     if (patch === "studio_perc" || patch === "drum_kit") {
-      return playPercussionVoice(midi, velocity, volScale, startAtSec);
+      return playPercussionVoice(midi, velocity, volScale, startAtSec, destination);
     }
     var vScale = volScale !== undefined && isFinite(volScale) ? Number(volScale) : 1.0;
     if (vScale <= 0.001) { return null; }
@@ -1342,7 +1365,7 @@
       var peakGain = Math.max(0.001, peakMul * vel);
       var endAt = 0;
       if (durationSec !== undefined && isFinite(durationSec)) {
-        var safeDur = Math.max(0.045, Math.min(12.0, durationSec));
+        var safeDur = destination ? Math.max(0.012, durationSec) : Math.max(0.045, Math.min(12.0, durationSec));
         var effAtt = Math.min(attSec, safeDur * 0.45);
         var tPeak = now + Math.max(0.003, effAtt);
         var tStop = Math.max(tPeak + 0.008, now + safeDur);
@@ -1373,7 +1396,7 @@
         lfoRef = lfo; lfoGainRef = lfoG;
       }
 
-      osc1.connect(filter); osc2.connect(g2); g2.connect(filter); filter.connect(master); master.connect(getPianoOut(ctx));
+      osc1.connect(filter); osc2.connect(g2); g2.connect(filter); filter.connect(master); master.connect(destination || getPianoOut(ctx));
       osc1.start(now); osc2.start(now);
       if (endAt > 0) { osc1.stop(endAt); osc2.stop(endAt); }
       return { osc1: osc1, osc2: osc2, filter: filter, master: master, lfo: lfoRef, lfoGain: lfoGainRef, ratio1: ratio1, ratio2: ratio2, cutoff: synCut, resonance: synRes, detune: synDet, modulation: modulation, baseMidi: safeMidi, rel: relSec, attack: attSec, peakGain: peakGain, startAt: now, trackId: trackIdRef || "lead", endAt: endAt };
@@ -1382,14 +1405,14 @@
     }
   }
 
-  function playTrackVoice(tid, midi, velocity, startAtSec, durationSec) {
+  function playTrackVoice(tid, midi, velocity, startAtSec, durationSec, destination) {
     var tr = getTrack(tid);
     if (tr) {
       var anySolo = allTrackIds().some(function (id) { return webMidi.tracks[id] && webMidi.tracks[id].solo; });
       if (tr.mute || (anySolo && !tr.solo)) { return null; }
     }
     var volVal = tr && tr.volume !== undefined ? Number(tr.volume) : 1.0;
-    return playSynthVoice(midi, velocity, startAtSec, durationSec, tr ? tr.patch : "piano", volVal, tr ? tr.synth : null, tid);
+    return playSynthVoice(midi, velocity, startAtSec, durationSec, tr ? tr.patch : "piano", volVal, tr ? tr.synth : null, tid, destination);
   }
 
   function updateActiveWebSynthVoicesLive() {
@@ -4226,6 +4249,7 @@
   }
 
   function updateConditioningPreview() {
+    if (practice) { practice.refresh(); }
     var elPrev = dom.byId("ms-conditioning-preview");
     if (!elPrev) { return; }
     var bars = getMsBars();
@@ -4915,6 +4939,7 @@
       pumpWebArrangementWindow(webAudioCtx, webMidi.playStartTime, clamped, clamped, clamped + 0.35 / seekSecPerQ, null);
       webMidi.schedCursorQ = clamped + 0.35 / seekSecPerQ;
     }
+    if (practice) { practice.tick(clamped); }
     syncWebPlayheadUI(clamped);
     if (!options.skipDraw) { drawWebPianoRoll(); }
   }
@@ -4943,9 +4968,12 @@
     pruneWebPlayOscs(ctx.currentTime);
     var bpm = getMsBpm();
     var secPerQ = 60 / bpm;
+    var firstWindow = fromQ === passOriginQ;
     fromQ = Math.max(fromQ, passOriginQ + (ctx.currentTime - passStartAudioTime - 0.035) / secPerQ);
     var totalQ = getMsBars() * quartersPerBar(getMsMeter());
-    var clampToQ = Math.min(totalQ, toQ);
+    var rehearsing = practice && practice.running();
+    var practiceEnd = rehearsing ? practice.range()[1] : totalQ;
+    var clampToQ = Math.min(totalQ, toQ, practiceEnd);
     if (clampToQ <= fromQ) { return; }
 
     var anySolo = allTrackIds().some(function (tid) { return webMidi.tracks[tid] && webMidi.tracks[tid].solo; });
@@ -4961,7 +4989,9 @@
           return;
         }
         var onQ = Number(n.onset_q);
-        if (isFinite(onQ) && onQ >= fromQ - 0.0001 && onQ < clampToQ) {
+        // At a seek or loop boundary resume notes that started in the preceding bar.
+        if (rehearsing && firstWindow && onQ < fromQ && onQ + n.dur_q > fromQ) { onQ = fromQ; }
+        if (isFinite(onQ) && onQ >= fromQ - (rehearsing ? 0 : 0.0001) && onQ < clampToQ) {
           due.push({ tid: tid, note: n, onQ: onQ, prio: pIdx });
         }
       });
@@ -4973,11 +5003,16 @@
     due.forEach(function (item) {
       var bucketKey = Math.round(item.onQ * 8);
       var curCnt = bucketCounts[bucketKey] || 0;
-      if (curCnt >= 18) { return; }
+      if (curCnt >= (rehearsing ? 96 : 18)) { return; }
       bucketCounts[bucketKey] = curCnt + 1;
       var when = Math.max(ctx.currentTime + 0.004, passStartAudioTime + (item.onQ - passOriginQ) * secPerQ);
       var dur = Math.max((item.note.fromStepGrid || item.note.fromGrid) ? 0.045 : 0.055, Math.min(10.0, (Number(item.note.dur_q) || 0.25) * secPerQ));
-      var v = playTrackVoice(item.tid, item.note.midi, item.note.velocity || 92, when, dur);
+      var destination;
+      if (rehearsing) {
+        destination = practice.output(ctx,item.tid,getPianoOut(ctx));
+        dur = (Math.min(practiceEnd,item.note.onset_q + item.note.dur_q) - item.onQ) * secPerQ;
+      }
+      var v = playTrackVoice(item.tid, item.note.midi, item.note.velocity || 92, when, dur, destination);
       if (v) {
         v.playTid = item.tid;
         v.playStartAt = when;
@@ -4988,7 +5023,12 @@
   }
 
   function stopWebMidiPlaybackOnly() {
+    playbackGeneration++;
     webMidi.playingBack = false;
+    if (practice) {
+      practice.clearBuses();
+      practice.tick(webMidi.playheadQ);
+    }
     webMidi.transportBpm = null;
     clearLearnBackingTimers();
     webMidi.playOscs.forEach(function (v) {
@@ -5185,6 +5225,13 @@
     var loopSubActive = Boolean(learnState.active && learnState.loopStartBar >= 0 && learnState.loopEndBar > learnState.loopStartBar);
     var boundStartQ = loopSubActive ? (learnState.loopStartBar * qpb) : 0;
     var boundEndQ = loopSubActive ? Math.min(totalQ, learnState.loopEndBar * qpb) : totalQ;
+    var playGeneration = playbackGeneration;
+    var nextPracticePass = null;
+    if (practice && practice.running()) {
+      var bounds = practice.range();
+      boundStartQ = bounds[0];
+      boundEndQ = bounds[1];
+    }
     var initialStartQ = loopSubActive
       ? boundStartQ
       : ((webMidi.playheadQ || 0) >= boundEndQ - 0.125 ? boundStartQ : Math.max(boundStartQ, webMidi.playheadQ || 0));
@@ -5214,13 +5261,19 @@
     ensureWebMasterArpClock();
 
     function tickPlay() {
-      if (!webMidi.playingBack || !webAudioCtx) { return; }
+      if (!webMidi.playingBack || !webAudioCtx || playGeneration !== playbackGeneration) { return; }
       var liveSecPerQ = 60 / getMsBpm();
       var liveQpb = quartersPerBar(getMsMeter());
       var liveFullQ = Math.max(liveQpb, getMsBars() * liveQpb);
       var subLoopNow = Boolean(learnState.active && learnState.loopStartBar >= 0 && learnState.loopEndBar > learnState.loopStartBar);
       var liveStartQ = subLoopNow ? (learnState.loopStartBar * liveQpb) : 0;
       var liveEndQ = subLoopNow ? Math.min(liveFullQ, learnState.loopEndBar * liveQpb) : liveFullQ;
+      var inPractice = practice && practice.running();
+      if (inPractice) {
+        var liveBounds = practice.range();
+        liveStartQ = liveBounds[0];
+        liveEndQ = liveBounds[1];
+      }
       var liveSpanQ = Math.max(liveQpb, liveEndQ - liveStartQ);
       var elap = Math.max(0, webAudioCtx.currentTime - webMidi.playStartTime);
       var curQ = (webMidi.playOriginQ || 0) + elap / liveSecPerQ;
@@ -5237,6 +5290,7 @@
         tickLearnRollingProgress(curQ);
       }
 
+      if (nextPracticePass && nextPracticePass.origin !== webMidi.playStartTime) { nextPracticePass = null; }
       if (curQ >= liveEndQ) {
         if (learnState.active && learnState.mode === "flow" && !subLoopNow) {
           stopWebMidiPlaybackOnly();
@@ -5244,7 +5298,7 @@
           finishLearnSongPass();
           return;
         }
-        var shouldLoop = subLoopNow || Boolean(dom.byId("ms-loop-btn") && dom.byId("ms-loop-btn").classList.contains("on"));
+        var shouldLoop = inPractice ? practice.loop() : subLoopNow || Boolean(dom.byId("ms-loop-btn") && dom.byId("ms-loop-btn").classList.contains("on"));
         if (shouldLoop && liveSpanQ > 0) {
           pruneWebPlayOscs(webAudioCtx.currentTime);
           var overQ = (curQ - liveStartQ) % liveSpanQ;
@@ -5258,7 +5312,12 @@
             resetFlowStepMarkersForLoop();
           }
           var loopLookQ = Math.min(liveEndQ, liveStartQ + overQ + 0.35 / liveSecPerQ);
-          pumpWebArrangementWindow(webAudioCtx, webMidi.playStartTime, liveStartQ, liveStartQ, loopLookQ, null);
+          var loopFromQ = liveStartQ;
+          if (nextPracticePass && Math.abs(nextPracticePass.at - webMidi.playStartTime) < 0.001) {
+            loopFromQ = nextPracticePass.until;
+          }
+          nextPracticePass = null;
+          pumpWebArrangementWindow(webAudioCtx, webMidi.playStartTime, liveStartQ, loopFromQ, loopLookQ, null);
           webMidi.schedCursorQ = loopLookQ;
           webMidi.playheadQ = liveStartQ;
           drawWebPianoRoll(liveStartQ);
@@ -5266,7 +5325,7 @@
           return;
         }
         stopWebMidiPlaybackOnly();
-        setWebPlayheadQ(initialStartQ <= 0.05 ? 0 : initialStartQ);
+        setWebPlayheadQ(inPractice ? liveStartQ : (initialStartQ <= 0.05 ? 0 : initialStartQ));
         if (badge) { badge.textContent = "Playback complete"; }
         return;
       }
@@ -5276,14 +5335,26 @@
         pumpWebArrangementWindow(webAudioCtx, webMidi.playStartTime, webMidi.playOriginQ || 0, webMidi.schedCursorQ, horizonQ, null);
         webMidi.schedCursorQ = horizonQ;
       }
+      // Schedule the downbeat on Web Audio time, before the animation frame wraps.
+      if (inPractice && practice.loop() && horizonQ >= liveEndQ) {
+        var nextAt = webMidi.playStartTime + (liveEndQ - webMidi.playOriginQ) * liveSecPerQ;
+        if (!nextPracticePass || nextPracticePass.at !== nextAt || nextPracticePass.origin !== webMidi.playStartTime) {
+          var until = Math.min(liveEndQ, liveStartQ + 0.32 / liveSecPerQ);
+          pumpWebArrangementWindow(webAudioCtx, nextAt, liveStartQ, liveStartQ, until, null);
+          nextPracticePass = { at: nextAt, origin: webMidi.playStartTime, until: until };
+        }
+      }
       webMidi.playheadQ = curQ;
+      if (practice) { practice.tick(curQ); }
       ensureWebPlayheadVisible(curQ);
       if (dom.byId("web-midi-timer")) { dom.byId("web-midi-timer").textContent = formatRecClock(curQ * liveSecPerQ); }
 
-      var armedTr = getTrack(webMidi.armedTrack);
+      var guideIds = inPractice ? allTrackIds().filter(practice.selected) : [webMidi.armedTrack];
       webMidi.keyEls.forEach(function (_list, mKey) { markWebKeyActive(mKey, false); });
-      (armedTr.notes || []).forEach(function (n) {
-        if (curQ >= n.onset_q && curQ <= n.onset_q + n.dur_q) { markWebKeyActive(n.midi, true); }
+      guideIds.forEach(function (tid) {
+        (getTrack(tid).notes || []).forEach(function (n) {
+          if (curQ >= n.onset_q && curQ < n.onset_q + n.dur_q) { markWebKeyActive(n.midi, true); }
+        });
       });
       syncCasioKeyLights(curQ);
 
@@ -5385,6 +5456,7 @@
     var items = collectGrandStaffClassifiedNotes();
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
+      if (practice && practice.running() && !practice.selected(it.trackId)) { continue; }
       if (curQ >= it.onsetQ - 0.02 && curQ <= it.onsetQ + it.durQ) {
         markCasioKeyCls(it.midi, it.staff === "bass" ? "casio-lh" : "casio-rh", true);
       } else if (it.onsetQ > curQ && it.onsetQ <= curQ + 0.65) {
@@ -5542,6 +5614,9 @@
           chosenItems = [lowest];
           autoItems = cl.items.slice(1);
         }
+      } else if (learnState.hand === "melody" && practice && practice.hasTarget()) {
+        chosenItems = cl.items.filter(function (x) { return practice.selected(x.trackId); });
+        autoItems = cl.items.filter(function (x) { return !practice.selected(x.trackId); });
       } else if (learnState.hand === "melody") {
         var pool = trebleItems.length ? trebleItems : (hasAnyTreble ? [] : cl.items);
         if (pool.length) {
@@ -6609,6 +6684,7 @@
       var vol = tr.volume !== undefined ? Number(tr.volume) : 1;
       var entry = {
         display_name: tr.displayName || undefined,
+        source_label: tr.source_label || undefined, practice_group: tr.practice_group || undefined,
         patch: tr.patch,
         preset: tr.patch,
         volume: vol,
@@ -6630,6 +6706,7 @@
       var vol = tr.volume !== undefined ? Number(tr.volume) : 0.95;
       return {
         id: tr.id, name: tr.name, role: tr.role || "counter",
+        source_label: tr.source_label || undefined, practice_group: tr.practice_group || undefined,
         patch: tr.patch, preset: tr.patch, volume: vol,
         pan: tr.pan !== undefined ? Number(tr.pan) : 0,
         active: !Boolean(tr.mute || vol <= 0.001 || (soloActive && !tr.solo)),
@@ -6642,6 +6719,7 @@
 
     return {
       schema: "elemusic-midi-studio/1",
+      practice: webMidi.practice || undefined, practice_ppq: webMidi.practice ? webMidi.practicePpq : undefined,
       title: title,
       composer: composer,
       tempo_marking: tempoMarking,
@@ -6686,7 +6764,7 @@
   }
 
   function serializeSessionToFormat1MidiBlob(sess, backingOnly) {
-    var tpq = 480;
+    var tpq = sess.practice && Number.isInteger(sess.practice_ppq) && sess.practice_ppq > 0 && sess.practice_ppq <= 32767 ? sess.practice_ppq : 480;
     var mpqn = Math.round(60000000 / sess.bpm);
     var mParts = sess.meter.split("/");
     var num = Number(mParts[0] || 4);
@@ -6711,7 +6789,7 @@
       var sb = Array.from(new TextEncoder().encode(String(text || "")));
       return [0xff, mtype].concat(vlq(sb.length), sb);
     }
-    function buildTrk(events) {
+    function buildTrk(events, endTick) {
       events.sort(function (a, b) { return a.tick - b.tick || a.order - b.order; });
       var bytes = [], last = 0;
       events.forEach(function (e) {
@@ -6720,7 +6798,8 @@
         vlq(dt).forEach(function (b) { bytes.push(b); });
         e.bytes.forEach(function (b) { bytes.push(b); });
       });
-      bytes.push(0x00, 0xff, 0x2f, 0x00);
+      vlq(Math.max(0, (endTick || 0) - last)).forEach(function (b) { bytes.push(b); });
+      bytes.push(0xff, 0x2f, 0x00);
       var len = bytes.length;
       return [0x4d, 0x54, 0x72, 0x6b, (len >>> 24) & 0xff, (len >>> 16) & 0xff, (len >>> 8) & 0xff, len & 0xff].concat(bytes);
     }
@@ -6756,7 +6835,7 @@
       t0.push({ tick: chTick, order: 6, bytes: metaText(0x01, "@CHORD:" + chOv.symbol) });
     });
 
-    var tracksBin = [buildTrk(t0)];
+    var tracksBin = [buildTrk(t0, sess.practice ? Math.round(sess.bars * qpbExp * tpq) : 0)];
     var GM_PROG = {
       piano: 0, vocal_lead: 52, felt_piano: 0, rhodes: 4, solo_violin: 40, strings: 48, flute: 73,
       alto_sax: 65, french_horn: 60, nylon_guitar: 24, harp: 46, pluck: 12, synth: 81,
@@ -6779,11 +6858,16 @@
       });
     });
 
+    var chPool = [5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
+    if (sess.practice) {
+      [0, 1, 2, 3, 4].forEach(function (ch) {
+        if (!exportList.some(function (line) { return line.ch === ch; })) { chPool.push(ch); }
+      });
+    }
     sess.custom_parts.forEach(function (cp, idx) {
       if (backingOnly && cp.role === "melody") { return; }
       if (cp.muted || cp.active === false || !cp.notes.length) { return; }
       var isPercCp = cp.patch === "studio_perc" || cp.patch === "drum_kit";
-      var chPool = [5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
       var ch = isPercCp ? 9 : chPool[idx % chPool.length];
       exportList.push({
         id: cp.id, name: cp.name, ch: ch, port: isPercCp ? 0 : Math.floor(idx / chPool.length),
@@ -6821,7 +6905,7 @@
       if (item.ch !== 9) { evs.push({ tick: 0, order: 2, bytes: [0xc0 | item.ch, GM_PROG[item.patch] || 0] }); }
       item.notes.forEach(function (n) {
         var st = Math.max(0, Math.round(n.start_q * tpq));
-        var en = Math.max(st + 20, Math.round((n.start_q + n.dur_q) * tpq));
+        var en = Math.max(st + (sess.practice ? 1 : 20), Math.round((n.start_q + n.dur_q) * tpq));
         evs.push({ tick: st, order: 4, bytes: [0x90 | item.ch, n.pitch & 0x7f, Math.max(1, Math.min(127, n.vel || 96))] });
         evs.push({ tick: en, order: 3, bytes: [0x80 | item.ch, n.pitch & 0x7f, 0] });
       });
@@ -7035,7 +7119,7 @@
   function mapImportedNoteObj(n) {
     var midi = n.midi !== undefined ? Number(n.midi) : Number(n.pitch || 60);
     var onQ = n.onset_q !== undefined ? Number(n.onset_q) : Number(n.start_q || 0);
-    var durQ = Math.max(0.0625, n.dur_q !== undefined ? Number(n.dur_q) : 0.25);
+    var durQ = Math.max(webMidi.practice ? 1/32767 : 0.0625, n.dur_q !== undefined ? Number(n.dur_q) : 0.25);
     var vel = Math.max(1, Math.min(127, Number(n.velocity !== undefined ? n.velocity : (n.vel || 96))));
     var out = { midi: midi, rawVel: vel, velocity: vel, rawOnsetQ: onQ, rawDurQ: durQ, onset_q: onQ, dur_q: durQ };
     if (n.fromStepGrid) { out.fromStepGrid = true; }
@@ -7055,6 +7139,9 @@
     if (!sess || typeof sess !== "object") { return; }
     var options = opts || {};
     if (!options.skipUndo) { pushUndoSnapshot(); }
+    if (practice && !options.suppressDraft) { practice.close(); }
+    webMidi.practice = sess.practice === true;
+    webMidi.practicePpq = sess.practice_ppq || 480;
     if (options.suppressDraft) { midiDraft.suppressMark = true; }
     webMidi.userShrankBars = false;
 
@@ -7090,6 +7177,13 @@
         if (sess.quantize.grid !== undefined && dom.byId("ms-q-grid")) { dom.byId("ms-q-grid").value = String(sess.quantize.grid); }
         if (sess.quantize.strength !== undefined && dom.byId("ms-q-strength")) { dom.byId("ms-q-strength").value = String(sess.quantize.strength); }
         if (sess.quantize.swing !== undefined && dom.byId("ms-swing")) { dom.byId("ms-swing").value = String(sess.quantize.swing); }
+        if (webMidi.practice) {
+          // Raw imports use zero strength. Leave the strength picker ready for a later grid choice.
+          var swing = Number(sess.quantize.swing);
+          if (swing > 0 && swing <= 1) { dom.byId("ms-swing").value = String(Math.round(100 * swing)); }
+          if (!dom.byId("ms-q-strength").value) { dom.byId("ms-q-strength").value = "100"; }
+          if (!dom.byId("ms-swing").value) { dom.byId("ms-swing").value = "50"; }
+        }
         if (sess.quantize.legato_lead !== undefined && dom.byId("ms-legato-btn")) { dom.byId("ms-legato-btn").classList.toggle("on", Boolean(sess.quantize.legato_lead)); }
         if (sess.quantize.humanize !== undefined && dom.byId("ms-humanize-btn")) { dom.byId("ms-humanize-btn").classList.toggle("on", Boolean(sess.quantize.humanize)); }
       }
@@ -7109,6 +7203,8 @@
           list = rawEntry;
         } else if (rawEntry && typeof rawEntry === "object") {
           list = Array.isArray(rawEntry.notes) ? rawEntry.notes : [];
+          webMidi.tracks[d.id].source_label = rawEntry.source_label;
+          webMidi.tracks[d.id].practice_group = cleanTrackName(rawEntry.practice_group);
           var label = cleanTrackName(rawEntry.display_name);
           if (label) { webMidi.tracks[d.id].displayName = webMidi.tracks[d.id].name = webMidi.tracks[d.id].short = label; }
           if (rawEntry.patch || rawEntry.preset) {
@@ -7121,9 +7217,10 @@
           if (rawEntry.volume !== undefined) { webMidi.tracks[d.id].volume = Number(rawEntry.volume); }
           if (rawEntry.pan !== undefined) { webMidi.tracks[d.id].pan = Number(rawEntry.pan); }
           if (rawEntry.solo !== undefined) { webMidi.tracks[d.id].solo = Boolean(rawEntry.solo); }
-          if (rawEntry.mute || rawEntry.muted || (rawEntry.active === false && list.length > 0 && !rawEntry.solo)) {
-            webMidi.tracks[d.id].mute = Boolean(rawEntry.mute || rawEntry.muted || (rawEntry.active === false && list.length > 0));
-          }
+          // Inactive can mean a different part is soloed. Only legacy files lack a mute flag.
+          var legacyInactive = rawEntry.mute === undefined && rawEntry.muted === undefined &&
+            rawEntry.active === false && list.length > 0 && !rawEntry.solo;
+          webMidi.tracks[d.id].mute = Boolean(rawEntry.mute || rawEntry.muted || legacyInactive);
           if (d.id === "perc" && rawEntry.pattern && typeof rawEntry.pattern === "object") {
             STEP_GRID_ROWS.forEach(function (r) {
               if (Array.isArray(rawEntry.pattern[r.id])) {
@@ -7150,6 +7247,7 @@
           volume: cp.volume !== undefined ? Number(cp.volume) : 0.95,
           pan: cp.pan !== undefined ? Number(cp.pan) : 0,
           mute: Boolean(cp.mute || cp.muted), solo: Boolean(cp.solo), custom: true,
+          source_label: cp.source_label, practice_group: cleanTrackName(cp.practice_group),
           synth: cpSynth,
           notes: (cp.notes || []).map(mapImportedNoteObj)
         };
@@ -7208,6 +7306,7 @@
     } finally {
       midiDraft.suppressMark = false;
     }
+    if (practice && webMidi.practice) { practice.open(false); }
   }
 
   async function importScoreOrMidiFile(file) {
@@ -7526,6 +7625,9 @@
     if (webMidi.vocalRecording) { stopVocalMicCapture(); }
     if (webMidi.recording) { stopWebMidiRec(); }
     pushUndoSnapshot();
+    if (practice) { practice.close(); }
+    webMidi.practice = false;
+    webMidi.practicePpq = 480;
     webMidi.activeTemplateId = "";
     webMidi.userShrankBars = false;
     if (dom.byId("ms-title")) { dom.byId("ms-title").value = "Untitled Arrangement"; }
@@ -8418,7 +8520,10 @@
         f.addEventListener("input", function () {
           if (id === "web-midi-bpm") {
             var v = Number(f.value);
-            if (v >= 36 && v <= 260) { reanchorLiveTransportBpm(v); }
+            if (v >= 36 && v <= 260) {
+              reanchorLiveTransportBpm(v);
+              if (practice && practice.running() && webMidi.playingBack) { setWebPlayheadQ(webMidi.playheadQ); }
+            }
           }
           if (webSheetCtrl && webSheetCtrl.state.viewKind !== "roll") { webSheetCtrl.invalidate(); }
           updateConditioningPreview();
@@ -8638,6 +8743,7 @@
     }
 
     window.addEventListener("keydown", function (ev) {
+      if (practice && practice.editing()) { return; }
       if (ev.code === "CapsLock" || ev.key === "CapsLock") { handleCapsLock(ev); return; }
       var tag = (ev.target && ev.target.tagName) || "";
       if (keyboardReservedForControl(ev)) { return; }
@@ -8958,6 +9064,31 @@
     syncNoteNamesButtons();
     syncKeyboardControlButton();
     bindAllControls();
+    if (window.ElePartPractice && dom.byId("ms-practice-panel")) {
+      practice = window.ElePartPractice({
+        dom: dom, state: webMidi, tracks: allTrackIds, bars: getMsBars, bpm: getScoreBpm,
+        qpb: function () { return quartersPerBar(getMsMeter()); },
+        url: apiUrl, audio: unlockAudioCtx, voice: playSynthVoice, stop: stopWebMidiPlaybackOnly,
+        play: playWebMidiRec, seek: setWebPlayheadQ, clean: cleanTrackName, slug: safeSlug,
+        download: triggerBlobDownload, snapshot: serializeWebMidiSession, midi: serializeSessionToFormat1MidiBlob,
+        undo: pushUndoSnapshot, lesson: function () { return learnState.active; }, endLesson: exitLearnMode,
+        targetChanged: function () {
+          if (learnState.active && learnState.hand === "melody") { restartLearnPass(); }
+        },
+        commit: function (session) {
+          if (webMidi.importAbort) { webMidi.importAbort.abort(); }
+          startupScoreSuperseded = true;
+          webMidi.activeTemplateId = "";
+          exitLearnMode();
+          applyImportedWebSession(session);
+        },
+        changed: function () {
+          renderTrackRack();
+          updateConditioningPreview();
+          drawWebPianoRoll();
+        }
+      });
+    }
     ensureSongbookLoaded();
     switchMsDeck("keys", true);
     connectWebMidiControllers(false);
@@ -8967,6 +9098,7 @@
       new ResizeObserver(function () { drawWebPianoRoll(); }).observe(dom.byId("web-midi-canvas"));
     }
 
+    if (practice && new URLSearchParams(window.location.search).get("practice") === "1") { practice.open(true); }
     var mainEl = dom.byId("main-content");
     var sharedSlug = (mainEl && mainEl.getAttribute("data-shared-slug")) || "";
     openLocalDraftDb().then(function (savedSnap) {

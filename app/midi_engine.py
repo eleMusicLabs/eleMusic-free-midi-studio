@@ -4,7 +4,7 @@ import io
 import wave
 import zipfile
 
-from collections import defaultdict
+from collections import Counter, defaultdict, deque
 from fractions import Fraction
 import hashlib
 import json
@@ -355,6 +355,7 @@ def quantize_note_list(
     snap_ends: bool = False,
     legato_monophonic: bool = False,
     humanize: float = 0.0,
+    min_duration_q: float = 0.03125,
 ) -> list[dict]:
     """Non-destructively compute `onset_q`, `dur_q`, and `velocity` from `raw_onset_q` and `raw_dur_q`."""
     step_q, is_triplet = grid_step_quarters(grid)
@@ -365,7 +366,7 @@ def quantize_note_list(
     for idx, n in enumerate(notes):
         midi_pitch = max(0, min(127, int(n.get("midi", 60))))
         raw_on = max(0.0, float(n.get("raw_onset_q", n.get("onset_q", 0.0))))
-        raw_dur = max(0.03125, float(n.get("raw_dur_q", n.get("dur_q", 0.25))))
+        raw_dur = max(min_duration_q, float(n.get("raw_dur_q", n.get("dur_q", 0.25))))
         raw_vel = max(1, min(127, int(n.get("raw_velocity", n.get("velocity", 96)))))
 
         q_on = raw_on
@@ -613,12 +614,29 @@ def _safe_float(val: object, default: float = 0.0) -> float:
     try:
         f = float(val)  # type: ignore[arg-type]
         return f if math.isfinite(f) else default
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return default
 
 
 def _safe_int(val: object, default: int = 0) -> int:
     return int(round(_safe_float(val, float(default))))
+
+
+def _practice_label(value: object, limit: int) -> str:
+    """Bound externally supplied display text and discard control characters."""
+    if not isinstance(value, str):
+        return ""
+    text = "".join(" " if unicodedata.category(c).startswith("C") else c for c in value[:1024])
+    return " ".join(text.split())[:limit].strip()
+
+
+def _practice_track_metadata(track: dict) -> dict:
+    metadata = {}
+    for field, limit in (("source_label", 160), ("practice_group", 64)):
+        label = _practice_label(track.get(field), limit)
+        if label:
+            metadata[field] = label
+    return metadata
 
 
 def normalize_session(raw: dict) -> dict:
@@ -631,12 +649,17 @@ def normalize_session(raw: dict) -> dict:
     bpm = max(36, min(260, _safe_int(raw.get("bpm"), 120)))
     meter = str(raw.get("meter") or "4/4").strip()
     if meter not in SUPPORTED_METERS:
+        if raw.get("practice") is True:
+            raise MidiStudioError("This project uses an unsupported time signature. Choose a supported meter.")
         meter = "4/4"
     q_per_bar = float(meter_quarters_per_bar(meter))
 
     h_early = raw.get("handoff") if isinstance(raw.get("handoff"), dict) else {}
     artic_early = str(h_early.get("articulation") or raw.get("articulation") or "auto").strip().lower()
-    is_verbatim_raw = artic_early == "verbatim"
+    practice = raw.get("practice") is True
+    is_verbatim_raw = artic_early == "verbatim" or practice
+    # Keep the smallest positive SMF note (one tick at 32767 PPQ) in practice projects.
+    min_duration_q = 1.0 / 32767 if practice else 0.03125
 
     q_cfg = raw.get("quantize") if isinstance(raw.get("quantize"), dict) else (
         raw.get("groove") if isinstance(raw.get("groove"), dict) else {}
@@ -674,6 +697,8 @@ def normalize_session(raw: dict) -> dict:
         if patch not in PATCH_GM_PROGRAM:
             patch = spec["default_patch"]
         disp_name = " ".join(str(t_in.get("display_name") or t_in.get("name") or spec["name"]).split()).strip()[:48] or spec["name"]
+        if practice:
+            disp_name = _practice_label(t_in.get("display_name") or t_in.get("name"), 64) or spec["name"]
         muted = bool(t_in.get("muted", t_in.get("mute", False)))
         solo = bool(t_in.get("solo", False))
         effective_active = solo if any_solo else (not muted)
@@ -681,6 +706,8 @@ def normalize_session(raw: dict) -> dict:
         pan = max(-1.0, min(1.0, _safe_float(t_in.get("pan"), 0.0)))
 
         in_notes = t_in.get("notes") if isinstance(t_in.get("notes"), list) else []
+        if practice and len(in_notes) > 20000:
+            raise MidiStudioError("One track exceeds 20,000 notes. Export a shorter section.")
         norm_in = []
         for n in in_notes[:20000]:
             if not isinstance(n, dict):
@@ -697,7 +724,7 @@ def normalize_session(raw: dict) -> dict:
             n_norm: dict = {
                 "midi": midi_p,
                 "raw_onset_q": max(0.0, r_on),
-                "raw_dur_q": max(0.03125, r_dur),
+                "raw_dur_q": max(min_duration_q, r_dur),
                 "raw_velocity": max(1, min(127, _safe_int(n.get("raw_velocity", n.get("velocity")), 96))),
             }
             if n.get("fromGrid") is True:
@@ -727,8 +754,9 @@ def normalize_session(raw: dict) -> dict:
             snap_ends=snap_ends,
             legato_monophonic=(tid in ("lead", "vocal") and legato_lead and not preserve_poly_lead),
             humanize=humanize if tid != "perc" else humanize * 0.5,
+            min_duration_q=min_duration_q,
         )
-        if q_notes and effective_active:
+        if q_notes and (effective_active or practice):
             max_end_q = max(max_end_q, max(x["onset_q"] + x["dur_q"] for x in q_notes))
 
         tracks_out[tid] = {
@@ -746,11 +774,14 @@ def normalize_session(raw: dict) -> dict:
             "notes": q_notes,
             "pattern": step_pattern,
             "synth": _normalize_synth_params(t_in.get("synth")),
+            **_practice_track_metadata(t_in),
         }
         notes_by_track[tid] = q_notes if effective_active else []
 
     # Normalize optional user-added `custom_parts` (extra multi-instrument tracks, up to 12)
     raw_custom = raw.get("custom_parts") if isinstance(raw.get("custom_parts"), list) else []
+    if practice and len(raw_custom) > 12:
+        raise MidiStudioError("Practice supports 12 parts. Choose up to 12 tracks or channels and export again.")
     custom_parts_out: list[dict] = []
     used_core_chs = {tracks_out[tid]["channel"] for tid in TRACK_IDS if tracks_out[tid]["notes"]}
     base_extra = [ch for ch in range(16) if ch != DRUM_CHANNEL and ch not in used_core_chs]
@@ -766,9 +797,15 @@ def normalize_session(raw: dict) -> dict:
 
     for idx_cp, cp in enumerate(raw_custom[:12]):
         if not isinstance(cp, dict):
+            if practice:
+                raise MidiStudioError("One practice part has an invalid format. Check the project.")
             continue
         cp_id = re.sub(r"[^a-z0-9_-]", "", str(cp.get("id") or f"part_{idx_cp + 1}").lower())[:24] or f"part_{idx_cp + 1}"
         cp_name = " ".join(str(cp.get("name") or f"Instrument {idx_cp + 1}").split()).strip()[:40] or f"Instrument {idx_cp + 1}"
+        if practice:
+            if cp_id in (*TRACK_IDS, "__proto__", "constructor") or any(c["id"] == cp_id for c in custom_parts_out):
+                raise MidiStudioError("Each practice part needs its own unique track ID.")
+            cp_name = _practice_label(cp.get("name"), 64) or f"Part {idx_cp + 1}"
         cp_role = str(cp.get("role") or "counter").strip().lower()
         if cp_role not in ("counter", "chords", "bass", "melody"):
             cp_role = "counter"
@@ -781,6 +818,8 @@ def normalize_session(raw: dict) -> dict:
         cp_vol = max(0.0, min(1.5, _safe_float(cp.get("volume"), 1.0)))
         cp_pan = max(-1.0, min(1.0, _safe_float(cp.get("pan"), 0.15 if idx_cp % 2 == 0 else -0.15)))
         cp_in_notes = cp.get("notes") if isinstance(cp.get("notes"), list) else []
+        if practice and len(cp_in_notes) > 8000:
+            raise MidiStudioError("One practice part exceeds 8,000 notes. Export a shorter section.")
         cp_norm = []
         for n in cp_in_notes[:8000]:
             if not isinstance(n, dict):
@@ -797,7 +836,7 @@ def normalize_session(raw: dict) -> dict:
             cp_item: dict = {
                 "midi": midi_p,
                 "raw_onset_q": max(0.0, r_on),
-                "raw_dur_q": max(0.03125, r_dur),
+                "raw_dur_q": max(min_duration_q, r_dur),
                 "raw_velocity": max(1, min(127, _safe_int(n.get("raw_velocity", n.get("velocity")), 92))),
             }
             if n.get("fromGrid") is True:
@@ -815,10 +854,15 @@ def normalize_session(raw: dict) -> dict:
         cp_q = quantize_note_list(
             cp_norm, grid=grid, strength=strength, swing=swing,
             snap_ends=snap_ends, legato_monophonic=(cp_role == "melody" and legato_lead), humanize=humanize,
+            min_duration_q=min_duration_q,
         )
-        if cp_q and cp_active:
+        if cp_q and (cp_active or practice):
+            # Solo or mute must not shorten the score when the project is reopened.
             max_end_q = max(max_end_q, max(x["onset_q"] + x["dur_q"] for x in cp_q))
+        if cp_q and cp_active:
             role_bucket = "lead" if cp_role == "melody" else cp_role
+            if practice and cp_patch == "studio_perc":
+                role_bucket = "perc"
             notes_by_track[role_bucket] = sorted(notes_by_track[role_bucket] + cp_q, key=lambda x: (x["onset_q"], -x["midi"]))
         ch_num = DRUM_CHANNEL if cp_patch == "studio_perc" else base_extra[idx_cp % len(base_extra)]
         custom_parts_out.append({
@@ -835,9 +879,12 @@ def normalize_session(raw: dict) -> dict:
             "active": cp_active,
             "notes": cp_q,
             "synth": _normalize_synth_params(cp.get("synth")),
+            **_practice_track_metadata(cp),
         })
 
     explicit_bars = _safe_int(raw.get("bars"), 0)
+    if practice and (explicit_bars > 512 or max_end_q > q_per_bar * 512 + 0.000002):
+        raise MidiStudioError("Practice supports up to 512 bars. Export a shorter section.")
     computed_bars = max(1, int(math.ceil(max_end_q / q_per_bar - 1e-6))) if max_end_q > 0 else 4
     n_bars = max(computed_bars, min(512, explicit_bars)) if explicit_bars > 0 else computed_bars
 
@@ -892,9 +939,9 @@ def normalize_session(raw: dict) -> dict:
         lbl = SECTION_SYNONYMS.get(lbl_raw, lbl_raw if lbl_raw in VALID_SECTIONS else "")
         if lbl:
             sec_map[b] = lbl
-    if 0 not in sec_map:
+    if not practice and 0 not in sec_map:
         sec_map[0] = "intro" if n_bars >= 8 else "verse"
-    if len(sec_map) == 1 and n_bars >= 8:
+    if not practice and len(sec_map) == 1 and n_bars >= 8:
         # Sensible musical form defaults when user did not stamp bars manually
         sec_map.setdefault(min(4, n_bars - 1), "verse")
         if n_bars >= 12:
@@ -956,6 +1003,10 @@ def normalize_session(raw: dict) -> dict:
         "title": title,
         "composer": composer,
         "tempo_marking": tempo_marking,
+        **({
+            "practice": True,
+            "practice_ppq": max(1, min(32767, _safe_int(raw.get("practice_ppq"), PPQ_DEFAULT))),
+        } if practice else {}),
         "bpm": bpm,
         "meter": meter,
         "key": resolved_key,
@@ -1724,18 +1775,21 @@ def _vlq_encode(val: int) -> bytes:
     return bytes(out)
 
 
-def _vlq_decode(data: bytes, pos: int) -> tuple[int, int]:
+def _vlq_decode(data: bytes, pos: int, end: int) -> tuple[int, int]:
     val = 0
-    while pos < len(data):
+    # SMF variable-length quantities use at most four bytes within a single track.
+    for _ in range(4):
+        if pos >= end:
+            raise MidiStudioError("Incomplete MIDI event length or tick value.")
         b = data[pos]
         pos += 1
         val = (val << 7) | (b & 0x7F)
         if not (b & 0x80):
             return val, pos
-    return val, pos
+    raise MidiStudioError("Invalid MIDI event length or tick value.")
 
 
-def _encode_track(events: list[tuple[int, int, bytes]]) -> bytes:
+def _encode_track(events: list[tuple[int, int, bytes]], *, end_tick: int = 0) -> bytes:
     """`events`: `[(tick, sort_order, raw_bytes), ...]`."""
     ordered = sorted(events, key=lambda x: (max(0, x[0]), x[1]))
     body = bytearray()
@@ -1745,7 +1799,9 @@ def _encode_track(events: list[tuple[int, int, bytes]]) -> bytes:
         body.extend(_vlq_encode(t - last_tick))
         body.extend(payload)
         last_tick = t
-    body.extend(b"\x00\xff\x2f\x00")
+    # Preserve final rests when the last phrase belongs to a muted part.
+    body.extend(_vlq_encode(max(0, end_tick - last_tick)))
+    body.extend(b"\xff\x2f\x00")
     return b"MTrk" + struct.pack(">I", len(body)) + bytes(body)
 
 
@@ -1779,7 +1835,8 @@ def export_session_to_midi_bytes(
     s = session_in if session_in.get("schema") == SCHEMA and "quarters_per_bar" in session_in else normalize_session(session_in)
     if route_a_safe and expand_short_loop:
         s = expand_short_loop_session(s)
-    ppq = PPQ_DEFAULT
+    ppq = s.get("practice_ppq", PPQ_DEFAULT) if s.get("practice") else PPQ_DEFAULT
+    min_ticks = 1 if s.get("practice") else 15
     n_num, n_den = meter_num_den(s["meter"])
     bpm = int(s["bpm"])
     is_compound_8 = route_a_safe and n_den == 8 and n_num in (6, 9, 12)
@@ -1837,12 +1894,17 @@ def export_session_to_midi_bytes(
         tick = int(round(int(sec["bar"]) * q_bar * q_scale * ppq))
         t0.append((tick, 5, _meta_text(0x06, sec["label"])))
 
-    chord_events, _ = extract_session_harmony(s)
+    if s.get("practice") and not route_a_safe:
+        # Practice exports only written/edited markers, never inferred harmony.
+        chord_events = [(row["bar"] * q_bar + row["beat_q"], row["symbol"]) for row in s["chord_overrides"]]
+    else:
+        chord_events, _ = extract_session_harmony(s)
     for when_q, sym in chord_events:
         tick = int(round(float(when_q) * q_scale * ppq))
         t0.append((tick, 6, _meta_text(0x01, STUDIO_CHORD_PREFIX + sym)))
 
-    tracks_bin = [_encode_track(t0)]
+    end_tick = int(s["bars"] * q_bar * ppq) if s.get("practice") and not route_a_safe else 0
+    tracks_bin = [_encode_track(t0, end_tick=end_tick)]
 
     is_backing = backing_only or (route_a_safe and s["handoff"].get("deliverable_mode") == "backing")
 
@@ -1957,7 +2019,7 @@ def export_session_to_midi_bytes(
                 t_ev.append((0, 1, bytes([0xC0 | ch, tr["gm_program"] & 0x7F])))
             for n in tr["notes"]:
                 st = int(round(n["onset_q"] * ppq))
-                en = max(st + 15, int(round((n["onset_q"] + n["dur_q"]) * ppq)))
+                en = max(st + min_ticks, int(round((n["onset_q"] + n["dur_q"]) * ppq)))
                 t_ev.append((st, 3, bytes([0x90 | ch, n["midi"] & 0x7F, n["velocity"] & 0x7F])))
                 t_ev.append((en, 2, bytes([0x80 | ch, n["midi"] & 0x7F, 0])))
             tracks_bin.append(_encode_track(t_ev))
@@ -1979,7 +2041,7 @@ def export_session_to_midi_bytes(
             ]
             for n in cp["notes"]:
                 st = int(round(n["onset_q"] * ppq))
-                en = max(st + 15, int(round((n["onset_q"] + n["dur_q"]) * ppq)))
+                en = max(st + min_ticks, int(round((n["onset_q"] + n["dur_q"]) * ppq)))
                 t_cp.append((st, 3, bytes([0x90 | ch, n["midi"] & 0x7F, n["velocity"] & 0x7F])))
                 t_cp.append((en, 2, bytes([0x80 | ch, n["midi"] & 0x7F, 0])))
             tracks_bin.append(_encode_track(t_cp))
@@ -2006,8 +2068,96 @@ def chord_symbol_to_midi_voicing(symbol: str, *, octave: int = 4) -> list[int]:
     return [max(24, min(96, p)) for p in pitches]
 
 
-def import_midi_to_session(data: bytes, *, fallback_title: str = "Imported MIDI") -> dict:
-    """Parse any Format-0 or Format-1 `.mid` file into a 5-track `elemusic-midi-studio/1` session."""
+def _midi_practice_session(
+    *,
+    streams: dict[tuple[int, int], list[tuple[int, int, int, int]]],
+    track_names: dict[int, str],
+    programs: dict[tuple[int, int], int],
+    ppq: int,
+    end_tick: int,
+    tempos: dict[int, int],
+    meters: dict[int, str],
+    key: str,
+    fallback_title: str,
+    warnings: set[str],
+) -> dict:
+    """Keep explicit (track, channel) pairs, even across unisons and voice crossings."""
+    if not streams:
+        raise MidiStudioError("This MIDI file has no playable notes. Choose a file with pitched parts or drums.")
+
+    # Studio has a single bar grid. A changing meter would place the loop boundaries on wrong beats.
+    meter = meters.get(0, "4/4")
+    if any(value != meter for value in meters.values()):
+        raise MidiStudioError("This piece changes time signature. Export a section in one meter for practice.")
+    if meter == "2/2":
+        meter = "4/4"
+        warnings.add("Cut time is shown as 4/4 with the same bar lengths.")
+    if meter not in SUPPORTED_METERS:
+        raise MidiStudioError(f"Practice cannot display {meter}. Export a section in a supported meter.")
+    us = tempos.get(0, 500000)
+    exact_bpm = 60_000_000 / us
+    bpm = max(36, min(260, round(exact_bpm)))
+    if any(value != us for value in tempos.values()):
+        warnings.add(f"This piece changes tempo. Practice uses a steady {bpm} BPM.")
+    elif abs(bpm - exact_bpm) > 0.01:
+        warnings.add(f"Studio uses whole tempos from 36 to 260 BPM. Practice starts at {bpm} BPM.")
+
+    # Labels are editable. Keep a separate source description so repeated names and
+    # anonymous channels can always be identified after renaming or grouping.
+    counts = Counter(track for track, _ in streams)
+    names = Counter(track_names.get(track, "")[:64].casefold() for track in counts)
+    parts = []
+    for (track, channel), spans in sorted(streams.items()):
+        name = track_names.get(track, "")
+        location = f"Track {track + 1}, channel {channel + 1}"
+        drum = channel == DRUM_CHANNEL
+        if not name:
+            label = f"Drums · {location}" if drum else location
+        else:
+            suffix = ""
+            if names[name[:64].casefold()] > 1:
+                suffix += f" · Track {track + 1}"
+            if counts[track] > 1:
+                suffix += f" · Ch {channel + 1}"
+            label = name[:64 - len(suffix)] + suffix
+        program = programs.get((track, channel))
+        source = location + (f" · GM {program + 1}" if program is not None and not drum else "")
+        if name:
+            source += f" · {name}"
+        parts.append({
+            "id": f"part_{len(parts) + 1}",
+            "name": label,
+            "source_label": source,
+            "role": "counter",
+            "patch": "studio_perc" if drum else "piano",
+            "volume": 0.9,
+            "pan": 0.0,
+            "notes": [
+                {"midi": pitch, "raw_onset_q": start / ppq,
+                 "raw_dur_q": (stop - start) / ppq, "raw_velocity": velocity}
+                for start, stop, pitch, velocity in spans
+            ],
+        })
+    if len(parts) == 1:
+        warnings.add("This file has one MIDI part. Its notes stay together.")
+    elif any(count > 1 for count in counts.values()) or any(count > 1 for count in names.values()) or "" in names:
+        warnings.add("Listen to the numbered tracks or channels and name them before practicing.")
+    title = track_names.get(0, "") if 0 not in counts else ""
+    if not title or title.casefold() in {"tempo", "conductor", "tempo track", "conductor track"}:
+        title = fallback_title
+    session = normalize_session({
+        "practice": True, "practice_ppq": ppq,
+        "title": title,
+        "bpm": bpm, "meter": meter, "key": key,
+        "bars": math.ceil(Fraction(end_tick, ppq) / meter_quarters_per_bar(meter)),
+        "custom_parts": parts,
+    })
+    session["practice_warnings"] = sorted(warnings)
+    return session
+
+
+def import_midi_to_session(data: bytes, *, fallback_title: str = "Imported MIDI", practice: bool = False) -> dict:
+    """Import SMF 0 or 1. Practice preserves source lines before arrangement-role assignment."""
     if len(data) < 14 or data[:4] != b"MThd":
         raise MidiStudioError("Not a valid Standard MIDI File (missing MThd header).")
     hdr_len = struct.unpack(">I", data[4:8])[0]
@@ -2016,6 +2166,16 @@ def import_midi_to_session(data: bytes, *, fallback_title: str = "Imported MIDI"
         raise MidiStudioError("SMPTE timecode MIDI files are not supported; export with PPQ musical ticks.")
     ppq = division
     pos = 8 + hdr_len
+    if practice and (_fmt not in (0, 1) or n_trks == 0 or (_fmt == 0 and n_trks != 1)):
+        raise MidiStudioError("Practice needs a single piece. Export it as MIDI type 0 or 1.")
+    if practice and (hdr_len < 6 or pos > len(data)):
+        raise MidiStudioError("The MIDI header is incomplete.")
+    practice_warnings: set[str] = set()
+    tempos: dict[int, int] = {}
+    meters: dict[int, str] = {}
+    end_tick = 0
+    note_counts: Counter[tuple[int, int]] = Counter()
+    event_count = 0
 
     bpm = 120
     meter = "4/4"
@@ -2032,29 +2192,64 @@ def import_midi_to_session(data: bytes, *, fallback_title: str = "Imported MIDI"
 
     for t_idx in range(n_trks):
         if pos + 8 > len(data) or data[pos:pos + 4] != b"MTrk":
+            if practice:
+                raise MidiStudioError("A MIDI track is missing or damaged. Export the piece again.")
             break
         t_len = struct.unpack(">I", data[pos + 4:pos + 8])[0]
+        if practice and pos + 8 + t_len > len(data):
+            raise MidiStudioError("This MIDI track is incomplete. Export the piece again.")
         t_end = min(len(data), pos + 8 + t_len)
         cur = pos + 8
         tick = 0
         running_status = 0
-        open_notes: dict[tuple[int, int], list[tuple[int, int]]] = defaultdict(list)
+        open_notes: dict[tuple[int, int], deque[tuple[int, int]]] = defaultdict(deque)
 
         while cur < t_end:
-            dt, cur = _vlq_decode(data, cur)
+            dt, cur = _vlq_decode(data, cur, t_end)
             tick += dt
+            if practice:
+                event_count += 1
+                if event_count > 500_000:
+                    raise MidiStudioError("This MIDI file contains too many events. Export a shorter section.")
             if cur >= t_end:
+                if practice:
+                    raise MidiStudioError("A MIDI event is incomplete.")
                 break
             b0 = data[cur]
             if b0 == 0xFF:
                 cur += 1
                 if cur >= t_end:
+                    if practice:
+                        raise MidiStudioError("A MIDI metadata event is incomplete.")
                     break
                 m_type = data[cur]
                 cur += 1
-                m_len, cur = _vlq_decode(data, cur)
+                m_len, cur = _vlq_decode(data, cur, t_end)
+                if practice and cur + m_len > t_end:
+                    raise MidiStudioError("MIDI metadata exceeds its track length.")
                 m_bytes = data[cur:cur + m_len]
                 cur += m_len
+                if practice:
+                    if m_type == 0x51:
+                        if m_len != 3 or not int.from_bytes(m_bytes, "big"):
+                            raise MidiStudioError("Invalid MIDI tempo.")
+                        tempos[tick] = int.from_bytes(m_bytes, "big")
+                    elif m_type == 0x58:
+                        if m_len < 2 or m_bytes[0] == 0 or m_bytes[1] > 7:
+                            raise MidiStudioError("Invalid MIDI time signature.")
+                        meters[tick] = f"{m_bytes[0]}/{1 << m_bytes[1]}"
+                    elif m_type == 0x03 and t_idx not in track_names:
+                        try:
+                            decoded = m_bytes[:1024].decode("utf-8")
+                        except UnicodeDecodeError:
+                            decoded = m_bytes[:1024].decode("cp1252", errors="replace")
+                        name = _practice_label(decoded, 96)
+                        if name:
+                            track_names[t_idx] = name
+                    # Ignore embedded Studio metadata, lyrics and markers. They must
+                    # never reroute, retime or rename the actual MIDI streams.
+                    if m_type != 0x59:
+                        continue
                 if m_type == 0x51 and len(m_bytes) == 3 and bpm == 120:
                     us = int.from_bytes(m_bytes, "big")
                     if us > 0:
@@ -2098,8 +2293,10 @@ def import_midi_to_session(data: bytes, *, fallback_title: str = "Imported MIDI"
                         sections_raw.append((tick, txt.lower()))
             elif b0 in (0xF0, 0xF7):
                 cur += 1
-                s_len, cur = _vlq_decode(data, cur)
+                s_len, cur = _vlq_decode(data, cur, t_end)
                 cur += s_len
+                if practice and cur > t_end:
+                    raise MidiStudioError("A MIDI system event exceeds its track length.")
             else:
                 if b0 & 0x80:
                     running_status = b0
@@ -2107,6 +2304,10 @@ def import_midi_to_session(data: bytes, *, fallback_title: str = "Imported MIDI"
                 status = running_status
                 cmd = status & 0xF0
                 ch = status & 0x0F
+                if practice:
+                    length = 1 if cmd in (0xC0, 0xD0) else 2
+                    if not 0x80 <= status <= 0xEF or cur + length > t_end or max(data[cur:cur + length]) > 127:
+                        raise MidiStudioError("Invalid or incomplete MIDI channel event.")
                 if cmd in (0xC0, 0xD0):
                     val = data[cur] if cur < t_end else 0
                     cur += 1
@@ -2116,21 +2317,45 @@ def import_midi_to_session(data: bytes, *, fallback_title: str = "Imported MIDI"
                     d1 = data[cur] if cur < t_end else 0
                     d2 = data[cur + 1] if cur + 1 < t_end else 0
                     cur += 2
+                    if practice and (cmd == 0xE0 or (cmd == 0xB0 and d1 == 64)):
+                        practice_warnings.add("The guide plays written notes without pitch bends or sustain pedal.")
                     if cmd == 0x90 and d2 > 0:
+                        if practice:
+                            note_counts[(t_idx, ch)] += 1
+                            if len(note_counts) > 12:
+                                raise MidiStudioError("Practice supports 12 parts. Choose up to 12 tracks or channels and export again.")
+                            if note_counts[(t_idx, ch)] > 8000:
+                                raise MidiStudioError("One practice part exceeds 8,000 notes. Export a shorter section.")
+                            if open_notes[(ch, d1)]:
+                                practice_warnings.add("Some notes overlap at the same pitch. Check their lengths by ear.")
                         open_notes[(ch, d1)].append((tick, d2))
                     elif cmd == 0x80 or (cmd == 0x90 and d2 == 0):
                         stack = open_notes.get((ch, d1))
                         if stack:
-                            on_t, vel = stack.pop(0)
+                            on_t, vel = stack.popleft()
+                            if practice and tick <= on_t:
+                                raise MidiStudioError("A note has no duration. Correct it in the MIDI file and try again.")
                             if tick > on_t:
                                 chan_notes[(t_idx, ch)].append((on_t, tick, d1, vel))
                 else:
                     break
 
+        end_tick = max(end_tick, tick)
         for (ch, pitch), leftovers in open_notes.items():
+            if practice and leftovers:
+                raise MidiStudioError("A MIDI note has no ending. Export the complete piece again.")
             for on_t, vel in leftovers:
                 chan_notes[(t_idx, ch)].append((on_t, on_t + ppq // 2, pitch, vel))
         pos = t_end
+
+    if practice:
+        if pos != len(data):
+            raise MidiStudioError("MIDI track count does not match the file. Export the piece again.")
+        return _midi_practice_session(
+            streams=chan_notes, track_names=track_names, programs=chan_prog, ppq=ppq,
+            end_tick=end_tick, tempos=tempos, meters=meters, key=key,
+            fallback_title=fallback_title, warnings=practice_warnings,
+        )
 
     # Route parsed `(t_idx, ch)` streams into the 6 core Studio tracks + `custom_parts`
     bucket: dict[str, list[dict]] = {tid: [] for tid in TRACK_IDS}
@@ -3534,9 +3759,10 @@ def sheet_abc_to_midi_studio_session(
 
 
 def export_session_to_format0_midi_bytes(session_in: dict, *, backing_only: bool = False) -> bytes:
-    """Encode a MidiStudioSession into a single-track Format-0 Standard MIDI File (480 PPQ)."""
+    """Encode Format 0 with the practice project resolution or 480 PPQ by default."""
     s = session_in if session_in.get("schema") == SCHEMA and "quarters_per_bar" in session_in else normalize_session(session_in)
-    ppq = PPQ_DEFAULT
+    ppq = s.get("practice_ppq", PPQ_DEFAULT) if s.get("practice") else PPQ_DEFAULT
+    min_ticks = 1 if s.get("practice") else 15
     n_num, n_den = meter_num_den(s["meter"])
     bpm = int(s["bpm"])
     mpqn = max(1, int(round(60_000_000.0 / float(bpm))))
@@ -3562,7 +3788,7 @@ def export_session_to_format0_midi_bytes(session_in: dict, *, backing_only: bool
             events.append((0, 4, bytes([0xC0 | ch, tr["gm_program"] & 0x7F])))
         for n in tr["notes"]:
             st = int(round(n["onset_q"] * ppq))
-            en = max(st + 15, int(round((n["onset_q"] + n["dur_q"]) * ppq)))
+            en = max(st + min_ticks, int(round((n["onset_q"] + n["dur_q"]) * ppq)))
             events.append((st, 6, bytes([0x90 | ch, n["midi"] & 0x7F, n["velocity"] & 0x7F])))
             events.append((en, 5, bytes([0x80 | ch, n["midi"] & 0x7F, 0])))
     for cp in s.get("custom_parts") or []:
@@ -3574,11 +3800,12 @@ def export_session_to_format0_midi_bytes(session_in: dict, *, backing_only: bool
         events.append((0, 4, bytes([0xC0 | ch, int(cp.get("gm_program", 48)) & 0x7F])))
         for n in cp["notes"]:
             st = int(round(n["onset_q"] * ppq))
-            en = max(st + 15, int(round((n["onset_q"] + n["dur_q"]) * ppq)))
+            en = max(st + min_ticks, int(round((n["onset_q"] + n["dur_q"]) * ppq)))
             events.append((st, 6, bytes([0x90 | ch, n["midi"] & 0x7F, n["velocity"] & 0x7F])))
             events.append((en, 5, bytes([0x80 | ch, n["midi"] & 0x7F, 0])))
 
-    trk = _encode_track(events)
+    end_tick = int(s["bars"] * s["quarters_per_bar"] * ppq) if s.get("practice") else 0
+    trk = _encode_track(events, end_tick=end_tick)
     header = b"MThd" + struct.pack(">IHHH", 6, 0, 1, ppq)
     return header + trk
 

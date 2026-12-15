@@ -13,6 +13,15 @@
 
 ---
 
+## Practice my part
+
+Open [free MIDI rehearsal](https://elemusic.studio/?practice=1) or choose **Practice my part** in Studio. Select **Try four voices** for an eight-bar example. Play Alto at bar 5 to hear it cross Soprano, then meet on the same G. Use **My part only**, **My part louder**, **All parts** or **Without me** without changing the editor's original track mutes.
+
+- Choose **Import parts** for MIDI, MusicXML, compressed MXL or a Studio project. The selected file and filename go to the Studio conversion endpoint. Listen, name the parts and optionally group related lines. Cancel to keep the current arrangement. The ordinary **Import Sheet / MIDI** workflow remains available for arranging, PDFs and photos.
+- Rehearsal preserves written voices and distinct MIDI tracks or channels. Chords in one anonymous stream stay together. A singer's identity cannot be recovered from pitch order alone. Instrumental guides follow a steady tempo. For a changing meter or complex jumps, use a section in a single meter with repeats written out. Import up to 12 additional parts.
+- Select a part, tap a bar number to jump there or loop a range. **Download MIDI** and **Guide WAV** follow the practice mix and tempo. When looping, both download the chosen bars. For WAV guides over 15 minutes, use a range or export the whole MIDI. **Save project** keeps all tracks and labels, including parts temporarily inaudible in the practice mix.
+- The practice workflow needs no account, generation credits or external model. The optional Create invitation is disabled by default. Set `ELEMUSIC_CREATE_PUBLIC=1` only after the public Create MIDI workflow is available. The link does not transfer the score.
+
 ## Supported Import & Export Formats
 
 | Direction | Supported Formats | Technical Details |
@@ -65,7 +74,9 @@ docker run --rm -p 7860:7860 elemusic-free-midi-studio
 ### Run Automated Tests
 
 ```bash
-pytest -q tests/test_backend_api.py
+pytest -q tests/test_backend_api.py tests/test_practice_midi.py tests/test_practice_xml.py
+# With Playwright plus Chromium and WebKit installed
+pytest -q tests/test_practice_ui.py
 ```
 
 ---

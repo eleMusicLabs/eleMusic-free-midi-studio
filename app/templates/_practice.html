@@ -1,0 +1,81 @@
+<section id="ms-practice-panel" class="practice" aria-labelledby="ms-practice-heading" hidden>
+  <div class="pr-line pr-top">
+    <div>
+      <p class="pr-tag">MIDI rehearsal</p>
+      <h2 id="ms-practice-heading">Practice my part</h2>
+    </div>
+    <div class="pr-line pr-open">
+      <button type="button" id="ms-practice-import" class="button small-btn">Import parts</button>
+      <input id="ms-practice-file" type="file" hidden accept=".mid,.midi,.musicxml,.xml,.mxl,.json,.elemusic-midi" aria-describedby="ms-practice-privacy">
+      <button type="button" id="ms-practice-demo" class="button small-btn quiet">Try four voices</button>
+      <button type="button" id="ms-practice-close" class="pr-quiet" aria-label="Close practice">Close</button>
+    </div>
+  </div>
+  <p class="pr-sub" id="ms-practice-privacy">Import MIDI, MusicXML, MXL or a Studio project to keep the individual lines. Studio receives the file and filename for conversion. <a href="/privacy">File privacy</a></p>
+  <div id="ms-practice-message" role="status" aria-live="polite"></div>
+  <p class="pr-sub" id="ms-practice-empty">Import a piece or try four voices to get started.</p>
+  <div id="ms-practice-work">
+    <div class="pr-line pr-track">
+      <label>Your part <select id="ms-practice-part"></select></label>
+      <button class="pr-quiet" type="button" id="ms-practice-edit">Edit parts</button>
+      <span id="ms-practice-title" class="pr-sub"></span>
+    </div>
+    <div class="pr-modes" role="group" aria-label="Practice mix">
+      <button type="button" data-practice-mix="solo">My part only</button>
+      <button type="button" data-practice-mix="focus">My part louder</button>
+      <button type="button" data-practice-mix="all">All parts</button>
+      <button type="button" data-practice-mix="minus">Without me</button>
+    </div>
+    <div class="pr-score">
+      <table class="pr-ruler" aria-label="Jump to bar"><tbody><tr id="ms-practice-ruler"></tr></tbody></table>
+      <div class="pr-timeline">
+        <div id="ms-practice-lines" aria-label="Select a part by its notes"></div>
+        <svg class="pr-progress" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+          <rect id="ms-practice-region" x="0" width="0" height="100" fill="var(--gold)" opacity=".11"/>
+          <line id="ms-practice-cursor" x1="0" x2="0" y1="0" y2="100" stroke="white" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+        </svg>
+      </div>
+      <input type="range" id="ms-practice-seek" min="0" max="32" step="0.01" value="0" aria-label="Practice position">
+    </div>
+    <div class="pr-line pr-transport">
+      <button type="button" class="button small-btn" id="ms-practice-play">Play</button>
+      <button type="button" class="pr-quiet" id="ms-practice-rewind">Restart</button>
+      <span id="ms-practice-bar"></span>
+      <div class="pr-line pr-speed">
+        <label>BPM <input id="ms-practice-bpm" type="number" min="36" max="260" step="1" inputmode="numeric"></label>
+        <button type="button" class="pr-quiet" id="ms-practice-slower">75%</button>
+        <button type="button" class="pr-quiet" id="ms-practice-normal">Original</button>
+      </div>
+      <div class="pr-line pr-repeat">
+        <label><input type="checkbox" id="ms-practice-loop"> Loop bars</label>
+        <input id="ms-practice-from" type="number" min="1" value="1" inputmode="numeric" aria-label="First bar">
+        <span>to</span>
+        <input id="ms-practice-to" type="number" min="1" value="8" inputmode="numeric" aria-label="Last bar">
+      </div>
+    </div>
+    <div class="pr-line pr-bottom">
+      <div><strong id="ms-practice-mix-label" aria-live="polite"></strong><p class="pr-sub" id="ms-practice-span"></p></div>
+      <div class="pr-line">
+        <button type="button" class="button small-btn" id="ms-practice-midi">Download MIDI</button>
+        <button type="button" class="button small-btn quiet" id="ms-practice-wav">Guide WAV</button>
+        <button type="button" class="pr-quiet" id="ms-practice-save" title="Save every track with its labels as a Studio JSON project">Save project</button>
+      </div>
+    </div>
+    {% if create_public %}
+    <p class="pr-sub">Ready to explore a new arrangement? Download your MIDI, then <a id="ms-practice-create" target="_blank" rel="noopener noreferrer" href="https://create.elemusiclabs.com/daw?utm_source=free_midi_studio&amp;utm_content=practice_parts#guide-file">play with it in eleMusic Create &#8599;</a>.</p>
+    {% endif %}
+  </div>
+</section>
+<dialog id="ms-practice-review" class="practice pr-dialog" aria-labelledby="ms-practice-review-heading">
+  <form id="ms-practice-form">
+    <p class="pr-tag" id="ms-practice-source"></p>
+    <h2 id="ms-practice-review-heading">Check your parts</h2>
+    <p class="pr-sub">Listen to each line and edit its name. To practice several lines together, give them the same group name.</p>
+    <div id="ms-practice-warning" role="status"></div>
+    <div id="ms-practice-rows"></div>
+    <div class="pr-line pr-actions">
+      <button id="ms-practice-confirm" type="submit" class="button small-btn">Start practicing</button>
+      <button id="ms-practice-cancel" type="button" class="pr-quiet">Cancel</button>
+    </div>
+  </form>
+</dialog>

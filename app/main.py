@@ -5,6 +5,7 @@ import asyncio
 import json
 import math
 import mimetypes
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -24,6 +25,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import __version__
 from . import audio_dsp as ADSP
 from . import midi_engine as ME
+from . import practice
 from . import ringtone_rip as RR
 from . import score_cleaner as SC
 from . import security
@@ -108,6 +110,7 @@ def _page_context(request: Request, *, path: str = "/", shared_slug: str = "") -
         "company_email": SEO.COMPANY_EMAIL,
         "github_repo_url": SEO.GITHUB_REPO_URL,
         "paid_services": SEO.PAID_SERVICES,
+        "create_public": os.environ.get("ELEMUSIC_CREATE_PUBLIC") == "1",
         "faq_items": SEO.FAQ_ITEMS,
         "all_workflows": WF.list_workflow_pages(),
         "starter_templates": TCAT.list_templates(),
@@ -354,19 +357,25 @@ async def api_template_detail(template_id: str) -> JSONResponse:
 
 @app.post("/api/import")
 async def api_import_file(request: Request) -> JSONResponse:
-    raw = await request.body()
+    try:
+        raw = await _read_bounded_body(request, MAX_IMPORT_BYTES)
+    except _PayloadTooLargeError:
+        return JSONResponse({"ok": False, "error": "file_too_large", "message": "Choose a score or audio file up to 25 MB."}, status_code=413)
+    except ValueError:
+        return JSONResponse({"ok": False, "error": "invalid_request", "message": "Invalid file length."}, status_code=400)
     if not raw:
         return JSONResponse({"ok": False, "error": "empty_file", "message": "Uploaded file is empty."}, status_code=400)
-    if len(raw) > MAX_IMPORT_BYTES:
-        return JSONResponse({"ok": False, "error": "file_too_large", "message": "Choose a score or audio file up to 25 MB."}, status_code=413)
 
+    practice_parts = request.headers.get("x-practice-parts") == "1"
     raw_name = unquote(request.headers.get("x-file-name", "imported.mid")).strip()
     base_name = Path(raw_name).name or "imported.mid"
     stem = Path(base_name).stem[:80] or "Imported Score"
     ext = Path(base_name).suffix.lower()
 
     def _do_import() -> dict:
-        if raw[:4] == b"MThd" or ext in (".mid", ".midi"):
+        if practice_parts:
+            session, summary = practice.import_parts(raw, ext=ext, fallback_title=stem)
+        elif raw[:4] == b"MThd" or ext in (".mid", ".midi"):
             session = ME.import_midi_to_session(raw, fallback_title=stem)
             summary = {
                 "kind": "midi",
@@ -401,7 +410,8 @@ async def api_import_file(request: Request) -> JSONResponse:
                 "bars": session["bars"],
                 "total_notes": session["stats"]["total_notes"],
             }
-        chords_ev, _ = ME.extract_session_harmony(session)
+        # Rehearsal follows the score exactly and needs no inferred accompaniment.
+        chords_ev = [] if practice_parts else ME.extract_session_harmony(session)[0]
         return {
             "ok": True,
             "session": session,

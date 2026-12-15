@@ -126,6 +126,8 @@ class SecurityMiddleware(BaseHTTPMiddleware):
             preflight.headers["Access-Control-Allow-Origin"] = f"https://{origin_host}"
             preflight.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
             preflight.headers["Access-Control-Allow-Headers"] = "Content-Type, X-File-Name, X-Start-Sec, X-Duration-Sec, X-Auto-Hook"
+            if request.url.path == "/api/import":
+                preflight.headers["Access-Control-Allow-Headers"] += ", X-Practice-Parts"
             preflight.headers["Access-Control-Max-Age"] = "86400"
             preflight.headers["Vary"] = "Origin"
             return preflight

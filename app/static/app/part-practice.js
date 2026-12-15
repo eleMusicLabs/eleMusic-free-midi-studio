@@ -1,0 +1,543 @@
+/* A reversible mix on top of Studio's tracks. Keep the original notes, mutes,
+   velocities and identities intact when a singer changes what they hear. */
+window.ElePartPractice = function (host) {
+  "use strict";
+  const { dom, state, tracks, bars, bpm, qpb, stop, play, seek, clean, snapshot, download, slug } = host;
+  const el = key => dom.byId("ms-practice-" + key);
+  const panel = el("panel"), review = el("review"), select = el("part");
+  const modes = Array.from(panel.querySelectorAll("[data-practice-mix]"));
+  const outputs = new Map();
+  let mix = "all", originalBpm = 0, groups = [], lastBar = 0, pending = null;
+  let request = null, auditions = [], previewTimer = 0, paintFrame = 0;
+  let visible = false, total = 1, perBar = 4, lineSignature = "";
+  const running = () => visible && groups.length > 0 && !host.lesson();
+  const hasChoice = id => groups.some(group => group.id === id);
+  const selected = tid => groups.some(g => g.id === select.value && g.ids.includes(tid));
+  const level = tid => {
+    if (!visible || mix === "all") return 1;
+    if (mix === "minus") return selected(tid) ? 0 : 1;
+    return selected(tid) ? 1 : (mix === "focus" ? 0.22 : 0);
+  };
+  const tell = message => { el("message").textContent = message || ""; };
+  const bound = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(v) || lo)));
+  const nameOf = tr => tr.displayName || tr.name || tr.id;
+  const loop = () => running() && el("loop").checked;
+  function range() {
+    const a = bound(el("from").value, 1, total);
+    const b = bound(el("to").value, a, total);
+    return loop() ? [(a-1) * perBar, b * perBar] : [0, total * perBar];
+  }
+
+  // One post-synth gain per line lets held notes follow changes with no reattack.
+  function output(ctx, tid, destination) {
+    if (!running()) return destination;
+    let bus = outputs.get(tid);
+    if (!bus || bus.context !== ctx) {
+      bus = ctx.createGain();
+      bus.gain.value = level(tid);
+      bus.connect(destination);
+      outputs.set(tid, bus);
+    }
+    return bus;
+  }
+  function clearBuses() {
+    for (const bus of outputs.values()) bus.disconnect();
+    outputs.clear();
+  }
+  function silent(tid) {
+    const t = state.tracks[tid];
+    return t.mute || t.volume === 0 || (!t.solo && tracks().some(id => state.tracks[id].solo));
+  }
+  function updateMix() {
+    const group = groups.find(g => g.id === select.value);
+    if (!group) return;
+    if (groups.length === 1 && ["minus","focus"].includes(mix)) mix = "all";
+    for (const button of modes) {
+      button.setAttribute("aria-pressed", String(button.dataset.practiceMix === mix));
+      button.disabled = groups.length === 1 && button.dataset.practiceMix !== "all" && button.dataset.practiceMix !== "solo";
+    }
+    for (const [id, bus] of outputs) {
+      bus.gain.setTargetAtTime(level(id), bus.context.currentTime, 0.012);
+    }
+    for (const row of el("lines").children) {
+      row.setAttribute("aria-pressed", String(row.dataset.track === select.value));
+      row.dataset.level = String(level(row.dataset.track));
+    }
+    const label = {all:"All parts", solo:group.name + " only", focus:group.name + " louder", minus:"Without " + group.name};
+    el("mix-label").textContent = label[mix];
+    const [a,b] = range();
+    const band = el("region");
+    band.setAttribute("x",String(1000*a/(total*perBar)));
+    band.setAttribute("width",loop() ? String(1000*(b-a)/(total*perBar)) : "0");
+    const muted = groups.some(g => g.ids.some(id => level(id) > 0 && silent(id)));
+    el("span").textContent = (loop() ? "Bars " + (1+a/perBar) + " to " + b/perBar : "Whole piece") +
+      " · " + bpm() + " BPM" + (muted ? " · Check muted or solo tracks in the mixer" : "");
+    el("bpm").value = bpm();
+    el("normal").textContent = "Original " + originalBpm;
+    el("slower").title = "Set tempo to " + bound(originalBpm * .75,36,260) + " BPM";
+    el("seek").max = total * perBar;
+    tick(state.playheadQ || 0);
+  }
+  function tick(q) {
+    if (!visible) return;
+    const bar = Math.min(total, Math.floor(q/perBar) + 1);
+    if (lastBar !== bar) {
+      el("bar").textContent = "Bar " + bar + " of " + total;
+      el("seek").setAttribute("aria-valuetext", el("bar").textContent);
+      lastBar = bar;
+    }
+    el("seek").value = q;
+    const cursor = el("cursor");
+    const pos = String(Math.max(0,Math.min(1000,1000*q/(total*perBar))));
+    cursor.setAttribute("x1",pos);
+    cursor.setAttribute("x2",pos);
+    const action = state.playingBack ? "Pause" : "Play";
+    if (el("play").textContent !== action) el("play").textContent = action;
+  }
+  function draw() {
+    cancelAnimationFrame(paintFrame);
+    paintFrame = requestAnimationFrame(() => {
+      if (!visible) return;
+      const ratio = Math.min(2,window.devicePixelRatio || 1);
+      for (const [i, group] of groups.entries()) {
+        const canvas = el("lines").children[i].querySelector("canvas");
+        const w = canvas.width = Math.round(canvas.clientWidth * ratio);
+        const h = canvas.height = Math.round(canvas.clientHeight * ratio);
+        const ctx = canvas.getContext("2d");
+        if (!ctx || !w) continue;
+        const notes = group.ids.flatMap(id => state.tracks[id].notes);
+        const low = notes.reduce((m,n) => Math.min(m,n.midi),127);
+        const high = notes.reduce((m,n) => Math.max(m,n.midi),0);
+        const scale = w / (total * perBar);
+        ctx.fillStyle = "#344047";
+        const stride = Math.max(1, Math.ceil(total / 64));
+        for (let j = 0; j < total; j+=stride) ctx.fillRect(j*w/total,0,1,h);
+        ctx.fillStyle = ["#aee0d4","#f4d582","#a6cafa","#e9b7bd"][i%4];
+        for (const n of notes) {
+          const y = high === low ? .5 : (high-n.midi)/(high-low);
+          ctx.fillRect(n.onset_q*scale, .12*h + y*.65*h, Math.max(1, n.dur_q*scale-1.5*ratio), Math.max(2,h*.13));
+        }
+      }
+    });
+  }
+  function choose(id) {
+    if (!hasChoice(id)) return;
+    select.value = id;
+    updateMix();
+    host.targetChanged();
+  }
+  function refresh(force) {
+    if (!visible) return;
+    if (!groups.length) originalBpm = bpm();
+    const old = select.value, oldTotal = total;
+    perBar = qpb();
+    total = bars();
+    el("title").textContent = dom.byId("ms-title").value;
+    el("from").max = el("to").max = total;
+    if (!el("loop").checked && oldTotal !== total) el("to").value = total;
+    el("from").value = bound(el("from").value,1,total);
+    el("to").value = bound(el("to").value,Number(el("from").value),total);
+    const map = new Map();
+    for (const id of tracks()) {
+      const tr = state.tracks[id];
+      if (!tr || !tr.notes.length) continue;
+      const groupName = tr.practice_group;
+      const key = groupName ? "g:" + groupName : id;
+      if (!map.has(key)) map.set(key, {id, name:groupName || nameOf(tr), ids:[]});
+      map.get(key).ids.push(id);
+    }
+    groups = Array.from(map.values());
+    el("work").hidden = !groups.length;
+    el("empty").hidden = Boolean(groups.length);
+    const counts = new Map();
+    for (const g of groups) {
+      const index = (counts.get(g.name) || 0) + 1;
+      counts.set(g.name,index);
+      if (index > 1) g.name += " ("+index+")";
+    }
+    const sig = JSON.stringify([total,perBar,groups]);
+    if (force || lineSignature !== sig) {
+      lineSignature = sig;
+      dom.clear(el("ruler"));
+      const every = Math.max(1,Math.ceil(total/8));
+      for (let bar=1;bar<=total;bar+=every) {
+        const mark = dom.make("button","",String(bar));
+        mark.type = "button";
+        mark.title = "Start at bar " + bar;
+        mark.setAttribute("aria-label",mark.title);
+        mark.onclick = () => {
+          const q = (bar-1)*perBar;
+          if (q < range()[0] || q >= range()[1]) {
+            el("loop").checked = false;
+            updateMix();
+          }
+          seek(q);
+        };
+        const cell = document.createElement("td");
+        cell.setAttribute("width",String(Math.min(every,total-bar+1)*100/total)+"%");
+        cell.appendChild(mark);
+        el("ruler").appendChild(cell);
+      }
+      dom.clear(select);
+      dom.clear(el("lines"));
+      for (const g of groups) {
+        select.add(new Option(g.name,g.id));
+        const row = dom.make("button","pr-lane");
+        row.type = "button";
+        row.dataset.track = g.id;
+        row.title = g.name;
+        row.append(dom.make("span","",g.name),dom.make("canvas"));
+        row.addEventListener("click", () => choose(g.id));
+        el("lines").appendChild(row);
+      }
+      select.value = hasChoice(old) ? old : (groups[0]?.id || "");
+    }
+    updateMix();
+    draw();
+  }
+  function open(scroll) {
+    if (scroll && !visible) host.endLesson();
+    if (!visible) {
+      if (state.playingBack) stop();
+      visible = true;
+      panel.hidden = false;
+      el("open").setAttribute("aria-expanded","true");
+      originalBpm = bpm();
+      lastBar = 0;
+      mix = "all";
+      el("loop").checked = false;
+      el("from").value = 1;
+      el("to").value = bars();
+      tell("");
+    }
+    refresh(true);
+    if (scroll) panel.scrollIntoView({block:"start"});
+  }
+  function close() {
+    if (!visible) return;
+    if (request) request.abort();
+    stopPreview();
+    if (review.open) review.close();
+    if (state.playingBack) stop();
+    clearBuses();
+    visible = false;
+    groups = [];
+    mix = "all";
+    panel.hidden = true;
+    el("open").setAttribute("aria-expanded","false");
+  }
+
+  function stopPreview() {
+    clearTimeout(previewTimer);
+    for (const v of auditions) {
+      for (const osc of [v.osc1,v.osc2,v.lfo]) { if (osc) try { osc.stop(); } catch (_) {} }
+    }
+    auditions = [];
+    review.querySelectorAll("[data-listen]").forEach(b => { b.textContent = "Listen"; });
+  }
+  function preview(button, tr, tempo) {
+    const again = button.textContent === "Stop";
+    stopPreview();
+    if (again) return;
+    const ctx = host.audio();
+    if (!ctx) return;
+    const origin = tr.notes.reduce((a,n) => Math.min(a,n.onset_q),Infinity);
+    const sec = 60/tempo;
+    const at = ctx.currentTime + .04;
+    let length = 0;
+    for (const note of tr.notes) {
+      const s = (note.onset_q-origin)*sec;
+      if (s >= 5 || auditions.length >= 80) continue;
+      const d = Math.min(5-s,note.dur_q*sec);
+      const v = host.voice(note.midi,note.velocity || 88,at+s,d,tr.patch,.83);
+      if (v) auditions.push(v);
+      length = Math.max(length,s+d);
+    }
+    button.textContent = "Stop";
+    previewTimer = setTimeout(stopPreview,(length+.45)*1000);
+  }
+  function reviewLines(session, warnings) {
+    if (state.recording || state.vocalRecording) return tell("Stop recording before reviewing parts.");
+    const list = session ? Object.entries(session.tracks).map(([id,t]) => ({...t,id,name:t.display_name || state.tracks[id]?.short || id}))
+      .concat(session.custom_parts) : tracks().map(id => state.tracks[id]);
+    const parts = list.filter(t => t.notes?.length);
+    if (!parts.length) throw new Error("No playable parts found.");
+    if (state.playingBack) stop();
+    const notes = Array.from(new Set(warnings || []));
+    if (parts.length === 1 && !notes.length) notes.push("One line is available. Chords stay together. For separate parts, use individual tracks or written voices.");
+    el("warning").textContent = notes.join(" ");
+    el("source").textContent = (session?.title || dom.byId("ms-title").value) + " · " + parts.length + (parts.length === 1 ? " line" : " lines");
+    dom.clear(el("rows"));
+    const rows = parts.map((tr,i) => {
+      const row = dom.make("div","pr-map");
+      const label = tr.source_label || ("Track " + (i+1));
+      row.appendChild(dom.make("small","",label + " · " + tr.notes.length + " notes"));
+      const field = (text,value) => {
+        const lab = dom.make("label","",text);
+        const input = dom.make("input");
+        input.type = "text";
+        input.maxLength = 64;
+        input.autocomplete = "off";
+        input.value = value || "";
+        input.setAttribute("aria-label", text + " for " + label);
+        lab.appendChild(input);
+        row.appendChild(lab);
+        return input;
+      };
+      const fieldName = field("Part name",nameOf(tr));
+      fieldName.dataset.practiceName = tr.id;
+      fieldName.required = true;
+      const group = field("Group (optional)",tr.practice_group);
+      group.dataset.practiceGroup = tr.id;
+      const listen = dom.make("button","pr-quiet","Listen");
+      listen.type = "button";
+      listen.dataset.listen = tr.id;
+      listen.setAttribute("aria-label","Listen to " + label);
+      listen.onclick = () => preview(listen,tr,session?.bpm || bpm());
+      row.appendChild(listen);
+      el("rows").appendChild(row);
+      return {tr,fieldName,group};
+    });
+    pending = {session,rows};
+    el("confirm").textContent = session ? "Start practicing" : "Apply changes";
+    review.showModal();
+    review.scrollTop = 0;
+  }
+  function confirm(event) {
+    event.preventDefault();
+    if (!pending) return;
+    if (state.recording || state.vocalRecording) {
+      review.close();
+      return tell("Stop recording before changing parts. Your current project is unchanged.");
+    }
+    const {session,rows} = pending;
+    if (rows.some(r => !clean(r.fieldName.value))) {
+      el("warning").textContent = "Enter a name for each part.";
+      rows.find(r => !clean(r.fieldName.value)).fieldName.focus();
+      return;
+    }
+    if (!session) host.undo();
+    for (const {tr,fieldName,group} of rows) {
+      const entry = session ? session.tracks[tr.id] || tr : tr;
+      const name = clean(fieldName.value);
+      if (session ? session.tracks[tr.id] : !tr.custom) entry.display_name = entry.displayName = name;
+      entry.name = entry.short = name;
+      entry.practice_group = clean(group.value);
+    }
+    stopPreview();
+    review.close();
+    if (session) {
+      host.commit(session);
+      open(true);
+      if (groups.length === 1) tell("This project contains one playable group. Use Edit parts to review its lines.");
+    } else {
+      host.changed();
+      refresh(true);
+    }
+    pending = null;
+  }
+  async function read(file) {
+    if (!file) return;
+    if (state.recording || state.vocalRecording) return tell("Stop recording before you import parts.");
+    if (file.size > 25*1024*1024 || !file.size) return tell("Choose a nonempty file up to 25 MB.");
+    if (!/\.(midi?|mxl|musicxml|xml|json|elemusic-midi)$/i.test(file.name)) return tell("Choose MIDI, MusicXML, MXL or a Studio project. Use Import Sheet / MIDI to review printed scores.");
+    if (request) request.abort();
+    const controller = request = new AbortController();
+    tell("Reading the parts…");
+    try {
+      const response = await fetch(host.url("/api/import"),{
+        method:"POST", signal:controller.signal, body:file,
+        headers:{"Content-Type":"application/octet-stream","X-File-Name":encodeURIComponent(file.name),"X-Practice-Parts":"1"}
+      });
+      const data = await response.json();
+      if (request !== controller || controller.signal.aborted) return;
+      if (!response.ok || !data.ok) throw new Error(data.message || "Could not read this score. Your project is unchanged.");
+      if (!data.session?.practice) throw new Error("Preserving parts is unavailable. Your project is unchanged. Try again after refreshing Studio.");
+      tell("");
+      reviewLines(data.session,data.summary?.warnings);
+    } catch (e) {
+      if (!controller.signal.aborted) tell(e.message || "Could not read these parts.");
+    } finally {
+      if (request === controller) request = null;
+    }
+  }
+
+  // Create a separate export view. A practice mix never writes to a project track.
+  function arrangement() {
+    const song = snapshot();
+    const [a,b] = range();
+    song.bars = Math.round((b-a)/perBar);
+    const start = a/perBar;
+    for (const key of ["sections","chord_overrides"]) {
+      song[key] = song[key].filter(s => s.bar >= start && s.bar < start + song.bars)
+        .map(s => ({...s,bar:s.bar-start}));
+    }
+    const lines = [...Object.entries(song.tracks), ...song.custom_parts.map(t => [t.id,t])];
+    let count = 0;
+    for (const [id,t] of lines) {
+      const gain = level(id);
+      t.active = t.active && gain > 0;
+      t.notes = t.active ? t.notes.filter(n => n.onset_q < b && n.onset_q + n.dur_q > a).map(n => {
+        const x = Math.max(a,n.onset_q);
+        const y = Math.min(b,n.onset_q+n.dur_q);
+        const v = Math.max(1,Math.round(n.velocity * gain));
+        return {...n,start_q:x-a,onset_q:x-a,dur_q:y-x,vel:v,velocity:v};
+      }) : [];
+      count += t.notes.length;
+    }
+    if (!count) throw new Error("There are no audible notes in this mix. Check the part, loop and mixer.");
+    song.practice = true;
+    return song;
+  }
+  async function exportFile(format) {
+    const button = el(format);
+    button.disabled = true;
+    try {
+      const title = slug(dom.byId("ms-title").value);
+      if (format === "save") {
+        const saved = snapshot();
+        saved.practice = true;
+        download(new Blob([JSON.stringify(saved)],{type:"application/json"}),title+"-practice.json");
+        tell("Saved all tracks and labels. Open the project with Import parts.");
+        return;
+      }
+      const song = arrangement();
+      const name = title + "-" + slug(el("mix-label").textContent) + (loop() ? "-bars-"+el("from").value+"-"+el("to").value : "") + "-" + song.bpm + "bpm";
+      if (format === "midi") {
+        download(host.midi(song,false),name+".mid");
+        tell("Downloaded your practice mix as multitrack MIDI.");
+      } else {
+        const blob = await renderGuide(song,perBar,tell);
+        download(blob,name+".wav");
+        tell("Downloaded an instrumental guide for the selected mix.");
+      }
+    } catch (error) {
+      tell(error.message || "Could not prepare this mix. Try a shorter range.");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  // Synthesize in bounded blocks instead of cutting a long rehearsal at 180 s.
+  // Continuous phase across block edges, a short attack and a release on every note.
+  async function renderGuide(song,quarters,progress) {
+    const sr = 44100, seconds = 60/song.bpm;
+    const duration = song.bars * quarters * seconds;
+    if (duration > 900) throw new Error("For guides longer than 15 minutes, loop a shorter section or download the complete MIDI.");
+    const frames = Math.ceil((duration + .25)*sr);
+    const header = new ArrayBuffer(44);
+    const view = new DataView(header);
+    const put = (i,v) => view.setUint32(i,v,true);
+    const short = (i,v) => view.setUint16(i,v,true);
+    const tag = (i,s) => Array.from(s).forEach((c,k) => view.setUint8(i+k,c.charCodeAt(0)));
+    tag(0,"RIFF"); put(4,36+frames*4); tag(8,"WAVE"); tag(12,"fmt "); put(16,16);
+    short(20,1); short(22,2); put(24,sr); put(28,sr*4); short(32,4); short(34,16);
+    tag(36,"data"); put(40,frames*4);
+    const chunks = [header], events = [];
+    for (const t of [...Object.values(song.tracks),...song.custom_parts]) {
+      if (!t.active) continue;
+      const pan = (Math.max(-1,Math.min(1,t.pan || 0))+1)*Math.PI/4;
+      const drum = ["studio_perc","drum_kit"].includes(t.patch);
+      for (const note of t.notes) {
+        const start = Math.round(note.onset_q*seconds*sr);
+        const length = Math.max(1,Math.round(note.dur_q*seconds*sr));
+        const amp = .24 * (note.velocity/127) * t.volume;
+        const freq = drum ? (note.midi < 38 ? 78 : 330) : 440*Math.pow(2,(note.midi-69)/12);
+        events.push({start, length, end:start+length+Math.ceil(.08*sr), drum,
+          phase:2*Math.PI*freq/sr, l:amp*Math.cos(pan), r:amp*Math.sin(pan)});
+      }
+    }
+    events.sort((x,y) => x.start-y.start);
+    let cursor = 0, active = [];
+    for (let a=0; a<frames; a+=sr*3) {
+      const b = Math.min(frames,a+sr*3);
+      while (cursor < events.length && events[cursor].start < b) active.push(events[cursor++]);
+      const buffer = new Float32Array((b-a)*2);
+      for (const e of active) {
+        const end = Math.min(e.end,b);
+        for (let k=Math.max(a,e.start); k<end; k++) {
+          const j = k-e.start, t = j/sr, ph = j*e.phase;
+          const attack = Math.min(1,j/Math.min(e.length*.4,sr*.009));
+          const release = Math.max(0,1-Math.max(0,j-e.length)/(sr*.08));
+          const wave = e.drum ? Math.sin(ph+3*Math.sin(.21*ph))*Math.exp(-19*t)
+            : (Math.sin(ph)+.22*Math.sin(2*ph)+.075*Math.sin(3*ph))*(.46+.54*Math.exp(-3*t));
+          const sample = wave*attack*release*release;
+          buffer[(k-a)*2] += sample*e.l;
+          buffer[(k-a)*2+1] += sample*e.r;
+        }
+      }
+      active = active.filter(e => e.end > b);
+      const pcm = new Int16Array(buffer.length);
+      for (let k=0;k<buffer.length;k++) pcm[k] = Math.round(32767*Math.tanh(buffer[k]));
+      chunks.push(new Blob([pcm]));
+      if (a % (sr*12) === 0) {
+        progress("Preparing guide WAV · " + Math.round(b*100/frames) + "%");
+        await new Promise(resolve => setTimeout(resolve,0));
+      }
+    }
+    return new Blob(chunks,{type:"audio/wav"});
+  }
+
+  function tempo(value) {
+    const tempo = bound(value,36,260);
+    const input = dom.byId("web-midi-bpm");
+    input.value = tempo;
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+    updateMix();
+  }
+  function loopChanged() {
+    el("from").value = bound(el("from").value,1,total);
+    el("to").value = bound(el("to").value,Number(el("from").value),total);
+    if (loop()) seek(range()[0]);
+    else if (state.playingBack) seek(state.playheadQ);
+    updateMix();
+  }
+  el("open").addEventListener("click", () => open(true));
+  el("close").onclick = () => { close(); el("open").focus(); };
+  el("import").onclick = () => { el("file").value = ""; el("file").click(); };
+  el("file").onchange = () => read(el("file").files[0]);
+  el("demo").onclick = () => {
+    if (state.recording || state.vocalRecording) return tell("Stop recording before opening the example.");
+    if (request) request.abort();
+    const parts = Object.entries({"Soprano":[[0,1,76],[1,1,74],[2,1,72],[3,1,67],[4,2,69],[6,1,72],[7,1,74],[8,1,76],[9,1,77],[10,1,76],[11,1,74],[12,2,72],[14,2,71],[16,1,67],[17,1,69],[18,1,67],[19,1,64],[20,1,65],[21,1,67],[22,1,69],[23,1,67],[24,2,72],[26,2,71],[28,4,72]],"Alto":[[0,1,67],[1,1,67],[2,1,64],[3,1,64],[4,2,65],[6,1,69],[7,1,71],[8,1,72],[9,1,72],[10,1,72],[11,1,69],[12,2,69],[14,2,67],[16,1,69],[17,1,67],[18,1,67],[19,1,60],[20,1,62],[21,1,64],[22,1,65],[23,1,64],[24,2,65],[26,2,67],[28,4,64]],"Tenor":[[0,1,60],[1,1,59],[2,1,55],[3,1,60],[4,2,60],[6,1,60],[7,1,65],[8,1,67],[9,1,69],[10,1,67],[11,1,65],[12,2,65],[14,2,62],[16,1,64],[17,1,64],[18,1,64],[19,1,55],[20,1,57],[21,1,60],[22,1,60],[23,1,60],[24,2,57],[26,2,62],[28,4,55]],"Bass":[[0,1,48],[1,1,43],[2,1,45],[3,1,48],[4,2,41],[6,1,41],[7,1,43],[8,1,48],[9,1,41],[10,1,45],[11,1,50],[12,2,41],[14,2,43],[16,1,45],[17,1,48],[18,1,48],[19,1,48],[20,1,50],[21,1,48],[22,1,41],[23,1,48],[24,2,50],[26,2,43],[28,4,48]]});
+    reviewLines({
+      title:"Eight bars for four voices", bpm:88, meter:"4/4", bars:8, key:"C",
+      practice:true, tracks:{}, quantize:{grid:"0",strength:0,swing:50,legato_lead:false,humanize:false},
+      custom_parts:parts.map(([name,events],i) => ({
+        id:"part_"+(i+1),name,patch:"piano",volume:.92,role:"counter",
+        notes:events.map(([onset_q,dur_q,midi]) => ({onset_q,dur_q,midi,velocity:88}))
+      }))
+    },["Try Alto at bar 5. It crosses above Soprano, then both meet on G."]);
+  };
+  el("edit").onclick = () => { if (request) request.abort(); reviewLines(null); };
+  el("cancel").onclick = () => review.close();
+  review.addEventListener("close", () => { stopPreview(); pending = null; });
+  el("form").onsubmit = confirm;
+  select.onchange = () => choose(select.value);
+  for (const btn of modes) btn.onclick = () => { mix = btn.dataset.practiceMix; tell(""); updateMix(); };
+  el("play").onclick = () => {
+    if (state.recording || state.vocalRecording) return tell("Stop recording before playing a practice mix.");
+    host.endLesson();
+    if (state.playingBack) stop(); else play();
+    tick(state.playheadQ);
+  };
+  el("rewind").onclick = () => { seek(range()[0]); tick(state.playheadQ); };
+  el("seek").oninput = () => {
+    const q = Number(el("seek").value);
+    if (loop() && (q < range()[0] || q >= range()[1])) {
+      el("loop").checked = false;
+      updateMix();
+    }
+    seek(q);
+    tick(state.playheadQ);
+  };
+  el("bpm").onchange = () => tempo(el("bpm").value || bpm());
+  el("slower").onclick = () => tempo(originalBpm*.75);
+  el("normal").onclick = () => tempo(originalBpm);
+  for (const key of ["from","to","loop"]) el(key).onchange = loopChanged;
+  for (const key of ["midi","wav","save"]) el(key).onclick = () => exportFile(key);
+  if (window.ResizeObserver) new ResizeObserver(draw).observe(el("lines"));
+  return {open,close,refresh,output,clearBuses,tick,running,loop,range,selected,
+    hasTarget:() => visible && groups.length > 0,
+    editing:() => review.open};
+};

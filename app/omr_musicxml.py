@@ -203,18 +203,30 @@ def _strip_ns(root):
 
 def load_bytes(path: Path) -> bytes:
     """The score's XML bytes; `.mxl` through META-INF/container.xml (first rootfile), size-capped."""
-    import zlib
     path = Path(path)
     raw = path.read_bytes()
     if raw[:2] != b"PK":
         return raw
+    return unpack_mxl(raw, name=path.name)
+
+
+def unpack_mxl(raw: bytes, *, name: str = "score.mxl", limit: int = MAX_MXL_MEMBER_BYTES) -> bytes:
+    """Read the advertised XML member without writing untrusted archive paths to disk."""
+    import zlib
+
     try:
         zf = zipfile.ZipFile(io.BytesIO(raw))
         names = zf.namelist()
         target = None
         if "META-INF/container.xml" in names:
             try:
-                container = _strip_ns(ET.fromstring(zf.read("META-INF/container.xml")))
+                manifest = zf.getinfo("META-INF/container.xml")
+                if manifest.file_size > 1024 * 1024:
+                    raise ReadError("Oversized MusicXML container manifest.")
+                xml = zf.read(manifest)
+                if b"<!ENTITY" in xml.replace(b"\x00", b""):
+                    raise ReadError("Custom XML entities are not supported.")
+                container = _strip_ns(ET.fromstring(xml))
                 rootfile = container.find(".//rootfile")
                 if rootfile is not None and rootfile.get("full-path") in names:
                     target = rootfile.get("full-path")
@@ -223,16 +235,16 @@ def load_bytes(path: Path) -> bytes:
         if target is None:
             candidates = [n for n in names if not n.startswith("META-INF/") and n.lower().endswith((".xml", ".musicxml"))]
             if not candidates:
-                raise ReadError(f"{path.name}: the .mxl holds no MusicXML file")
+                raise ReadError(f"{name}: the .mxl holds no MusicXML file")
             target = sorted(candidates)[0]
         info = zf.getinfo(target)
-        if info.file_size > MAX_MXL_MEMBER_BYTES:
-            raise ReadError(f"{path.name}: {target} is {info.file_size} bytes uncompressed (cap {MAX_MXL_MEMBER_BYTES})")
+        if info.file_size > limit:
+            raise ReadError(f"{name}: score exceeds the uncompressed size limit ({limit} bytes)")
         return zf.read(target)
     except ReadError:
         raise
     except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, NotImplementedError, KeyError) as exc:
-        raise ReadError(f"{path.name}: not a readable .mxl archive ({exc})") from exc
+        raise ReadError(f"{name}: not a readable .mxl archive ({exc})") from exc
 
 
 def parse(path, *, sha256: str = "") -> Score:
@@ -247,6 +259,11 @@ def parse_bytes(data: bytes, *, path: str = "", sha256: str = "") -> Score:
         root = _strip_ns(ET.fromstring(data))
     except ET.ParseError as exc:
         raise ReadError(f"{Path(path).name or 'score'}: not well-formed XML ({exc})") from exc
+    return parse_root(root, path=path, sha256=sha256)
+
+
+def parse_root(root, *, path: str = "", sha256: str = "") -> Score:
+    """Read a namespace-stripped element tree after any caller-specific validation."""
     if root.tag == "score-timewise":
         raise ReadError("score-timewise MusicXML is not supported (export partwise)")
     if root.tag != "score-partwise":
