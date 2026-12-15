@@ -271,6 +271,83 @@ WORKFLOW_PAGES: dict[str, dict] = {
             },
         ],
     },
+    "choir-practice-tracks": {
+        "slug": "choir-practice-tracks",
+        "path": "/choir-practice-tracks",
+        "nav_label": "Choir Practice Tracks",
+        "kicker": "Practice my part · Free MIDI rehearsal",
+        "h1": "Free choir practice tracks from MIDI and MusicXML",
+        "page_title": "Free Choir Practice Tracks from MIDI and MusicXML | eleMusic",
+        "page_description": (
+            "Solo soprano, alto, tenor or bass, hear your part louder or sing with it muted. "
+            "Loop tricky bars and download MIDI or WAV practice tracks free. No login."
+        ),
+        "lead": (
+            "Hear soprano, alto, tenor or bass alone, louder or muted. "
+            "Practice my part is a free MIDI part isolator for scores with separate lines."
+        ),
+        "drop_title": "Choose or drop a score",
+        "drop_hint": "MIDI, MusicXML, MXL or Studio projects up to 25 MB. Studio receives your file and filename for conversion.",
+        "accept": ".mid,.midi,.musicxml,.xml,.mxl,.json,.elemusic-midi",
+        "button_label": "Choose a file",
+        "launch_href": "/?practice=1",
+        "launch_label": "Open Practice my part",
+        "handoff_view": "roll",
+        "handoff_practice": True,
+        "specs_heading": "What works with the part isolator?",
+        "specs": [
+            ("MIDI", "Separate tracks or channels identify the parts. Notes in a single unnamed channel on one track stay together."),
+            ("MusicXML and MXL", "Separate parts and written voices can share a staff. A chord in a single voice stays together."),
+            ("Tempo and score length", "Rehearse at a steady tempo in one meter. Import up to 12 additional parts and 512 bars. For meter changes, export one section at a time."),
+            ("Practice files", "Download the mix as MIDI or an instrumental stereo WAV. For a WAV longer than 15 minutes, export shorter loops or use MIDI."),
+            ("Studio project", "Save project keeps every track and its labels, including parts you muted for practice. Reopen the JSON file with Import parts."),
+        ],
+        "steps_heading": "How to make a choir practice track",
+        "steps": [
+            {
+                "name": "Check the parts",
+                "text": "Choose your file above. Press Listen beside each line, name it and select Start practicing. To rehearse two lines together, give them the same group name.",
+            },
+            {
+                "name": "Find your entrance",
+                "text": "Select your line under Your part. Press My part only, then Play. Tap a bar number to jump there. Set Loop bars and try 75% speed to work on a difficult phrase.",
+            },
+            {
+                "name": "Sing with the ensemble",
+                "text": "Choose My part louder to hear the harmony behind you. Try All parts at the original balance, then switch to Without me and sing the missing line.",
+            },
+            {
+                "name": "Take your mix with you",
+                "text": "Choose Download MIDI or Guide WAV. The download uses the selected tempo and mix. Leave Loop bars on for just that passage or turn it off for the whole piece.",
+            },
+        ],
+        "faqs": [
+            {
+                "q": "How can I hear just the alto part for free?",
+                "a": "Open Practice my part, choose Import parts and review the lines in your MIDI or MusicXML file. Select Alto, My part only and Play. You can practice and download the guide without an account or credits.",
+            },
+            {
+                "q": "Can I make a minus-one rehearsal track?",
+                "a": "Yes. Select the part you sing or play, then choose Without me. The other parts keep playing. Download the mix as MIDI or WAV to rehearse away from Studio.",
+            },
+            {
+                "q": "Can I practice an instrument instead of a choir part?",
+                "a": "Yes. The same controls work for a band or orchestra. For example, choose second violin and loop the bars around your entrance. Listen once with My part louder, then play along with Without me.",
+            },
+            {
+                "q": "Can I separate two singers on the same staff?",
+                "a": "Yes, if the MusicXML score encodes them as separate voices. In a four-part SATB score on two staves, listen for four distinct lines. If both singers are written as a single chord, ask for a score with separate voices or a MIDI file with separate tracks.",
+            },
+            {
+                "q": "Can I start from a hymnal photo or a PDF?",
+                "a": "Use Import Sheet / MIDI in the main Studio to read the page on your device. Check the notes and track assignments first. Practice my part can use the resulting tracks, but a scan can combine voices or shift their timing.",
+            },
+            {
+                "q": "Can I isolate a voice in an MP3 of my choir?",
+                "a": "Practice my part plays instrumental guides from written notes or MIDI. It cannot extract a singer from a mixed recording or sing the lyrics.",
+            },
+        ],
+    },
     "free-ringtone-maker": {
         "slug": "free-ringtone-maker",
         "path": "/free-ringtone-maker",
@@ -372,6 +449,8 @@ def build_workflow_jsonld(wf: dict) -> str:
             "@type": ["WebApplication", "SoftwareApplication"],
             "@id": f"{full_url}#tool",
             "name": f"{wf['nav_label']} | {SEO.SITE_NAME}",
+            "description": wf["page_description"],
+            **({"alternateName": ["Practice my part", "Part Isolator"]} if wf.get("handoff_practice") else {}),
             "url": full_url,
             "applicationCategory": "MultimediaApplication",
             "operatingSystem": "Any (Web Browser: macOS, Windows, Linux, iOS, iPadOS, Android, ChromeOS)",
@@ -385,7 +464,8 @@ def build_workflow_jsonld(wf: dict) -> str:
                 "priceCurrency": "USD",
                 "availability": "https://schema.org/InStock",
             },
-            "image": f"{SEO.SITE_ORIGIN}/og-image.png",
+            "image": (f"{SEO.SITE_ORIGIN}/static/brand/choir-practice.png" if wf.get("handoff_practice")
+                      else f"{SEO.SITE_ORIGIN}/og-image.png"),
         },
         {
             "@type": "HowTo",

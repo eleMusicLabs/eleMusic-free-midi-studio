@@ -8,6 +8,9 @@ window.ElePartPractice = function (host) {
   const modes = Array.from(panel.querySelectorAll("[data-practice-mix]"));
   const outputs = new Map();
   let mix = "all", originalBpm = 0, groups = [], lastBar = 0, pending = null;
+  // Rehearsal speed never changes the score, local draft or saved project.
+  let rehearsalBpm = null;
+  const tempoBpm = () => originalBpm === bpm() && rehearsalBpm !== null ? rehearsalBpm : bpm();
   let request = null, auditions = [], previewTimer = 0, paintFrame = 0;
   let visible = false, total = 1, perBar = 4, lineSignature = "";
   const running = () => visible && groups.length > 0 && !host.lesson();
@@ -71,8 +74,8 @@ window.ElePartPractice = function (host) {
     band.setAttribute("width",loop() ? String(1000*(b-a)/(total*perBar)) : "0");
     const muted = groups.some(g => g.ids.some(id => level(id) > 0 && silent(id)));
     el("span").textContent = (loop() ? "Bars " + (1+a/perBar) + " to " + b/perBar : "Whole piece") +
-      " · " + bpm() + " BPM" + (muted ? " · Check muted or solo tracks in the mixer" : "");
-    el("bpm").value = bpm();
+      " · " + tempoBpm() + " BPM" + (muted ? " · Check muted or solo tracks in the mixer" : "");
+    el("bpm").value = tempoBpm();
     el("normal").textContent = "Original " + originalBpm;
     el("slower").title = "Set tempo to " + bound(originalBpm * .75,36,260) + " BPM";
     el("seek").max = total * perBar;
@@ -128,7 +131,10 @@ window.ElePartPractice = function (host) {
   }
   function refresh(force) {
     if (!visible) return;
-    if (!groups.length) originalBpm = bpm();
+    if (!groups.length || originalBpm !== bpm()) {
+      originalBpm = bpm();
+      rehearsalBpm = null;
+    }
     const old = select.value, oldTotal = total;
     perBar = qpb();
     total = bars();
@@ -221,6 +227,7 @@ window.ElePartPractice = function (host) {
     if (state.playingBack) stop();
     clearBuses();
     visible = false;
+    rehearsalBpm = null;
     groups = [];
     mix = "all";
     panel.hidden = true;
@@ -293,7 +300,7 @@ window.ElePartPractice = function (host) {
       listen.type = "button";
       listen.dataset.listen = tr.id;
       listen.setAttribute("aria-label","Listen to " + label);
-      listen.onclick = () => preview(listen,tr,session?.bpm || bpm());
+      listen.onclick = () => preview(listen,tr,session?.bpm || tempoBpm());
       row.appendChild(listen);
       el("rows").appendChild(row);
       return {tr,fieldName,group};
@@ -365,6 +372,7 @@ window.ElePartPractice = function (host) {
   // Create a separate export view. A practice mix never writes to a project track.
   function arrangement() {
     const song = snapshot();
+    song.bpm = tempoBpm();
     const [a,b] = range();
     song.bars = Math.round((b-a)/perBar);
     const start = a/perBar;
@@ -479,10 +487,11 @@ window.ElePartPractice = function (host) {
   }
 
   function tempo(value) {
-    const tempo = bound(value,36,260);
-    const input = dom.byId("web-midi-bpm");
-    input.value = tempo;
-    input.dispatchEvent(new Event("input",{bubbles:true}));
+    const next = bound(value,36,260);
+    if (next !== tempoBpm()) {
+      rehearsalBpm = next === originalBpm ? null : next;
+      host.tempoChanged(tempoBpm());
+    }
     updateMix();
   }
   function loopChanged() {
@@ -531,13 +540,13 @@ window.ElePartPractice = function (host) {
     seek(q);
     tick(state.playheadQ);
   };
-  el("bpm").onchange = () => tempo(el("bpm").value || bpm());
+  el("bpm").onchange = () => tempo(el("bpm").value || tempoBpm());
   el("slower").onclick = () => tempo(originalBpm*.75);
   el("normal").onclick = () => tempo(originalBpm);
   for (const key of ["from","to","loop"]) el(key).onchange = loopChanged;
   for (const key of ["midi","wav","save"]) el(key).onclick = () => exportFile(key);
   if (window.ResizeObserver) new ResizeObserver(draw).observe(el("lines"));
-  return {open,close,refresh,output,clearBuses,tick,running,loop,range,selected,
+  return {open,close,read,tell,refresh,output,clearBuses,tick,running,loop,range,selected,tempoBpm,
     hasTarget:() => visible && groups.length > 0,
     editing:() => review.open};
 };

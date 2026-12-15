@@ -45,7 +45,8 @@ def test_studio_desktop_and_mobile_e2e(live_server_url: str, tmp_path: Path) -> 
     page_errors: list[str] = []
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=True)
+        # Keep the headless Web Audio clock in sync on loaded macOS runners.
+        browser = pw.chromium.launch(headless=True, args=["--audio-buffer-size=2048"])
         context = browser.new_context(viewport={"width": 1440, "height": 900}, accept_downloads=True)
         page = context.new_page()
 
@@ -1100,6 +1101,7 @@ def test_song_deep_link_opens_the_linked_song(live_server_url: str) -> None:
     "/online-midi-editor",
     "/musicxml-viewer",
     "/free-ringtone-maker",
+    "/choir-practice-tracks",
 ])
 def test_info_and_tool_pages_fit_a_390px_phone(live_server_url: str, path: str) -> None:
     with sync_playwright() as pw, pw.chromium.launch(headless=True) as browser:

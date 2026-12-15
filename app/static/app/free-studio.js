@@ -843,7 +843,7 @@
       composer: (dom.byId("ms-composer") && dom.byId("ms-composer").value) || "",
       tempoMarking: (dom.byId("ms-tempo-marking") && dom.byId("ms-tempo-marking").value) || "auto",
       lyrics: (dom.byId("ms-vocal-lyrics") && dom.byId("ms-vocal-lyrics").value) || "",
-      bpm: getMsBpm(),
+      bpm: (practice && practice.running() ? getScoreBpm() : getMsBpm()),
       meter: getMsMeter(),
       key: (dom.byId("web-midi-key") && dom.byId("web-midi-key").value) || "auto",
       bars: getMsBars(),
@@ -5217,7 +5217,8 @@
     stopWebMidiPlaybackOnly();
 
     var speedMult = (learnState.active && (learnState.mode === "watch" || learnState.mode === "flow")) ? (learnState.speed || 1.0) : 1.0;
-    var bpm = Math.max(24, Math.min(320, Math.round(getScoreBpm() * speedMult * 10) / 10));
+    var scoreTempo = practice && practice.running() ? practice.tempoBpm() : getScoreBpm();
+    var bpm = Math.max(24, Math.min(320, Math.round(scoreTempo * speedMult * 10) / 10));
     webMidi.transportBpm = bpm;
     var secPerQ = 60 / bpm;
     var qpb = quartersPerBar(getMsMeter());
@@ -6657,7 +6658,7 @@
 
   function serializeWebMidiSession() {
     recomputeAllQuantizedNotes();
-    var bpm = getMsBpm();
+    var bpm = (practice && practice.running() ? getScoreBpm() : getMsBpm());
     var meter = getMsMeter();
     var bars = getMsBars();
     var rawKeyVal = (dom.byId("web-midi-key") && dom.byId("web-midi-key").value) || "auto";
@@ -6956,7 +6957,7 @@
   function renderArrangementStereoAudioBuffer() {
     recomputeAllQuantizedNotes();
     var sr = 44100;
-    var bpm = getMsBpm();
+    var bpm = (practice && practice.running() ? getScoreBpm() : getMsBpm());
     var secPerQ = 60 / bpm;
     var totalQ = getMsBars() * quartersPerBar(getMsMeter());
     var durSec = Math.min(180, Math.max(2, totalQ * secPerQ + 0.8));
@@ -7491,7 +7492,7 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         title: (dom.byId("ms-title") && dom.byId("ms-title").value.trim()) || "Studio Arrangement",
-        bpm: getMsBpm(),
+        bpm: (practice && practice.running() ? getScoreBpm() : getMsBpm()),
         meter: getMsMeter(),
         bars: getMsBars(),
         key: (dom.byId("web-midi-key") && dom.byId("web-midi-key").value) || "auto",
@@ -7558,7 +7559,7 @@
         }
       }
 
-      if (data.bpm && dom.byId("web-midi-bpm") && Number(data.bpm) !== getMsBpm()) {
+      if (data.bpm && dom.byId("web-midi-bpm") && Number(data.bpm) !== (practice && practice.running() ? getScoreBpm() : getMsBpm())) {
         dom.byId("web-midi-bpm").value = String(Math.round(Number(data.bpm)));
       }
       if (data.bars && Number(data.bars) > getMsBars()) { setMsBarsValue(data.bars); }
@@ -8521,7 +8522,7 @@
           if (id === "web-midi-bpm") {
             var v = Number(f.value);
             if (v >= 36 && v <= 260) {
-              reanchorLiveTransportBpm(v);
+              reanchorLiveTransportBpm(practice && practice.running() ? practice.tempoBpm() : v);
               if (practice && practice.running() && webMidi.playingBack) { setWebPlayheadQ(webMidi.playheadQ); }
             }
           }
@@ -8949,6 +8950,48 @@
     });
   }
 
+  // A file chosen on the practice guide belongs only to this launch. Never
+  // consume the conventional import slot or replace a draft before confirmation.
+  function openPracticeHandoff(id) {
+    if (!practice) { return; }
+    practice.open(true);
+    function retry() {
+      practice.tell("Choose Import parts to reopen the file. Your current score is unchanged.");
+    }
+    if (!/^[a-f0-9]{32}$/.test(id)) { retry(); return; }
+    var request;
+    try {
+      request = window.indexedDB.open("elemusic_workflow_handoff_v1", 1);
+    } catch (_) {
+      retry();
+      return;
+    }
+    request.onupgradeneeded = function () { request.transaction.abort(); };
+    request.onerror = request.onblocked = retry;
+    request.onsuccess = function () {
+      var db = request.result;
+      if (!db.objectStoreNames.contains("pending_imports")) { db.close(); retry(); return; }
+      var tx = db.transaction("pending_imports", "readwrite");
+      var store = tx.objectStore("pending_imports");
+      var key = "practice:" + id;
+      var read = store.get(key);
+      store.delete(key);
+      tx.onabort = function () { db.close(); retry(); };
+      tx.oncomplete = function () {
+        db.close();
+        var entry = read.result;
+        if (dom.byId("ms-practice-panel").hidden || practice.editing()) { return; }
+        if (!entry || entry.practice !== true || !Number.isFinite(entry.ts) ||
+            entry.ts > Date.now() || Date.now() - entry.ts > 600000 || !(entry.bytes instanceof ArrayBuffer) ||
+            entry.bytes.byteLength > 25 * 1024 * 1024 || typeof entry.name !== "string") {
+          retry();
+          return;
+        }
+        practice.read(new File([entry.bytes], entry.name, {type: typeof entry.type === "string" ? entry.type : ""}));
+      };
+    };
+  }
+
   function consumeWorkflowLaunchParams() {
     var params;
     try {
@@ -8963,8 +9006,13 @@
     var linkedSong = (launch === "" || launch === "ringtone") ? loadLinkedSong(song) : false;
     if (!launch && !view && !wantRingtone) { return linkedSong; }
 
+    var practiceTransfer = launch === "handoff" && params.get("practice") === "1";
     if (window.history && window.history.replaceState) {
-      window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+      window.history.replaceState(null, "", window.location.pathname + (practiceTransfer ? "?practice=1" : "") + window.location.hash);
+    }
+    if (practiceTransfer) {
+      openPracticeHandoff(params.get("handoffId") || "");
+      return true;
     }
 
     if (view === "sheet" || view === "split" || view === "roll") {
@@ -9072,6 +9120,12 @@
         play: playWebMidiRec, seek: setWebPlayheadQ, clean: cleanTrackName, slug: safeSlug,
         download: triggerBlobDownload, snapshot: serializeWebMidiSession, midi: serializeSessionToFormat1MidiBlob,
         undo: pushUndoSnapshot, lesson: function () { return learnState.active; }, endLesson: exitLearnMode,
+        tempoChanged: function (value) {
+          if (webMidi.playingBack && practice.running()) {
+            reanchorLiveTransportBpm(value);
+            setWebPlayheadQ(webMidi.playheadQ);
+          }
+        },
         targetChanged: function () {
           if (learnState.active && learnState.hand === "melody") { restartLearnPass(); }
         },
@@ -9098,7 +9152,8 @@
       new ResizeObserver(function () { drawWebPianoRoll(); }).observe(dom.byId("web-midi-canvas"));
     }
 
-    if (practice && new URLSearchParams(window.location.search).get("practice") === "1") { practice.open(true); }
+    if (practice && dom.byId("ms-practice-panel").hidden &&
+        new URLSearchParams(window.location.search).get("practice") === "1") { practice.open(true); }
     var mainEl = dom.byId("main-content");
     var sharedSlug = (mainEl && mainEl.getAttribute("data-shared-slug")) || "";
     openLocalDraftDb().then(function (savedSnap) {

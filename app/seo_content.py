@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 
+from . import __version__
+
 SITE_ORIGIN = "https://elemusic.studio"
 SITE_NAME = "eleMusic Free MIDI Studio"
 COMPANY_LEGAL = "eleMusic Inc."
@@ -48,6 +50,23 @@ PAID_SERVICES = (
 )
 
 FAQ_ITEMS = (
+    {
+        "q": "How can I hear just my alto part in a choir score?",
+        "a": (
+            "Open Practice my part in Free MIDI Studio. Import a MIDI or MusicXML score with separate parts, "
+            "listen to each line, then select Start practicing. Choose Alto and My part only. "
+            "The free part isolator plays instrumental guides for singers and instrumentalists. "
+            "It needs distinct tracks, channels or written voices and cannot split a recording or guess voices in a chord."
+        ),
+    },
+    {
+        "q": "Can I make a free practice track without my part?",
+        "a": (
+            "Yes. Select your line and choose Without me to hear the other parts. Loop difficult bars, "
+            "slow down and download the mix as MIDI or Guide WAV. Choose My part louder to bring your line "
+            "back over the others. No account or credits are required."
+        ),
+    },
     {
         "q": "Is eleMusic Free MIDI Studio completely free and without AI?",
         "a": (
@@ -201,7 +220,10 @@ def build_home_jsonld() -> str:
                 "priceCurrency": "USD",
                 "availability": "https://schema.org/InStock",
             },
+            "softwareVersion": __version__,
+            "subjectOf": {"@id": f"{SITE_ORIGIN}/choir-practice-tracks#page"},
             "featureList": [
+                "Practice my part: free MIDI and MusicXML part isolator for choir and ensemble rehearsal, bar loops and MIDI or WAV practice tracks",
                 "Free export to Format-1 480 PPQ .midi and .mid files (Full Arrangement, Backing Harmony, and Format-0)",
                 "Free export to Multi-Page Vector PDF Sheet Music, MusicXML 4.0 (.musicxml & .mxl), Vector SVG, Concert PNG, ABC, and Stereo WAV",
                 "Import SVG scores, photos of printed scores and PDF sheet music (on-device optical music recognition), MusicXML (.musicxml, .mxl, .xml), MIDI (.mid, .midi), and ABC",
@@ -213,6 +235,15 @@ def build_home_jsonld() -> str:
                 "100% deterministic music-theory score rhythm & barline cleaner with zero AI and no account required",
             ],
             "image": f"{SITE_ORIGIN}/og-image.png",
+        },
+        {
+            "@type": "SoftwareSourceCode",
+            "@id": f"{SITE_ORIGIN}/#source",
+            "name": SITE_NAME,
+            "codeRepository": GITHUB_REPO_URL,
+            "license": "https://opensource.org/licenses/MIT",
+            "targetProduct": {"@id": f"{SITE_ORIGIN}/#app"},
+            "description": "Open-source browser MIDI editor including Practice my part for choir and ensemble rehearsal.",
         },
         {
             "@type": "SoftwareSourceCode",
@@ -329,13 +360,19 @@ SITEMAP_XML = """<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://elemusic.studio/</loc>
-    <lastmod>2026-12-10</lastmod>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
+    <loc>https://elemusic.studio/choir-practice-tracks</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://elemusic.studio/about</loc>
-    <lastmod>2026-12-10</lastmod>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -410,6 +447,12 @@ Official Crunchbase: https://www.crunchbase.com/organization/elemusic
 Official MCP Registry & npm: com.elemusiclabs/mcp | https://www.npmjs.com/package/@elemusic/mcp | https://glama.ai/mcp/connectors/com.elemusiclabs/mcp
 Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816, USA | hello@elemusiclabs.com)
 
+## How do I make a free choir practice track?
+
+[Practice my part](https://elemusic.studio/?practice=1) is a free, open-source MIDI part isolator for choirs and instrumental ensembles. No login or AI credits are required. Select Try four voices, Start practicing, then Alto. Listen at bar 5. Switch between My part only, My part louder, All parts and Without me. Slow down, loop bars and download the practice mix as MIDI or an instrumental WAV.
+
+[Choir practice tracks from MIDI and MusicXML](https://elemusic.studio/choir-practice-tracks) explains how to import separate MIDI tracks or channels, MusicXML voices, compressed MXL or a Studio project. Import sends the selected file and filename to Studio for conversion. A recording or a single chord stream cannot be separated into singers. Guide playback uses a steady tempo.
+
 ## What eleMusic Free MIDI Studio Does (100% Free, Zero Login, Zero AI)
 - **Export .MIDI, .MID & Sheet Music Free**: Export multi-track Format-1 480 PPQ `.midi` and `.mid` files (full arrangement, harmony/backing only, or Format-0 single-track) plus print-ready Multi-Page Vector PDF scores, MusicXML 4.0 (`.musicxml` and compressed `.mxl`), Vector SVG, Concert PNG, ABC notation (`.abc`), and stereo 16-bit WAV audio (`.wav`).
 - **Import Sheet Music & MIDI**: Import a self-contained SVG, a photo of a printed score, or vector-engraved and scanned PDF sheet music (on-device optical music recognition), uncompressed and compressed MusicXML (`.musicxml`, `.mxl`, `.xml`), Standard MIDI Files (`.mid`, `.midi`), ABC notation (`.abc`), and PCM `.wav` melodies. The editor reads PDFs, SVG scores and score photos on-device. For MIDI, MusicXML (including MXL), ABC, WAV and Studio JSON, it sends the file and its name to elemusic.studio for conversion.
@@ -441,6 +484,10 @@ Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816,
 """
 
 LLMS_FULL_TXT = LLMS_TXT + """
+## Importing parts for rehearsal
+
+POST the raw file (up to 25 MB) to https://elemusic.studio/api/import with X-Practice-Parts: 1 and a URL-encoded X-File-Name including the extension. Review summary.warnings and session.custom_parts before accepting the score. Up to 12 custom parts are available. Use a single meter with repeats written out. For a WAV longer than 15 minutes, select a shorter loop or export MIDI. Save project retains the complete arrangement and part labels.
+
 ## REST API Reference (Public JSON & Binary Endpoints on https://elemusic.studio)
 - `GET /healthz` -> `{"ok": true, "service": "elemusic-free-midi-studio", "ai": false}`
 - `GET /api/info` -> Supported import/export formats, 19 instrument patches, 15 percussion voices, meters, and starter template metadata

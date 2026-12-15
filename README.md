@@ -1,6 +1,6 @@
 # eleMusic Free MIDI Studio (`elemusic.studio`)
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25079230.svg)](https://doi.org/10.5281/zenodo.25079230)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25079229.svg)](https://doi.org/10.5281/zenodo.25079229)
 
 [![CI](https://github.com/eleMusicLabs/eleMusic-free-midi-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/eleMusicLabs/eleMusic-free-midi-studio/actions/workflows/ci.yml)
 [![Live Web App](https://img.shields.io/badge/Live_App-elemusic.studio-2563eb?style=flat-square)](https://elemusic.studio)
@@ -14,6 +14,8 @@
 ---
 
 ## Practice my part
+
+[Make choir practice tracks from MIDI and MusicXML](https://elemusic.studio/choir-practice-tracks) with the open-source part isolator in v1.2.0. The same controls work for instrumental ensembles.
 
 Open [free MIDI rehearsal](https://elemusic.studio/?practice=1) or choose **Practice my part** in Studio. Select **Try four voices** for an eight-bar example. Play Alto at bar 5 to hear it cross Soprano, then meet on the same G. Use **My part only**, **My part louder**, **All parts** or **Without me** without changing the editor's original track mutes.
 
@@ -86,6 +88,10 @@ pytest -q tests/test_practice_ui.py
 Includes a turnkey [`render.yaml`](render.yaml) blueprint for deploying as a standalone Python 3.12 FastAPI service (`healthCheckPath: /healthz`, zero external database or API keys required).
 
 ---
+
+## Rebuild the static Hugging Face Space
+
+Run `python -m tools.export_space ../studio-space` from this repository with the requirements installed. Choose a separate directory or a checkout of the [static Space](https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio). The exporter writes the page, browser assets and song templates. It does not publish anything. The static edition uses elemusic.studio for imports and some exports. Run the full server locally to use your own conversion endpoint.
 
 ## Related Open-Source Music & MIR Tools (`eleMusicLabs`)
 

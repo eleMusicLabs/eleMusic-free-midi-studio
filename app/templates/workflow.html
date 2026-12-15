@@ -15,23 +15,27 @@
     <section
       id="wf-dropzone"
       class="wf-dropzone"
+      data-handoff-practice="{{ '1' if workflow.handoff_practice else '0' }}"
       data-handoff-view="{{ workflow.handoff_view }}"
       data-handoff-ringtone="{{ '1' if workflow.handoff_ringtone else '0' }}"
       aria-label="{{ workflow.drop_title }}"
     >
       <div class="wf-dropzone-inner">
         <strong class="wf-drop-title">{{ workflow.drop_title }}</strong>
-        <p class="wf-drop-hint">{{ workflow.drop_hint }}</p>
+        <p class="wf-drop-hint" id="wf-drop-hint">{{ workflow.drop_hint }}{% if workflow.handoff_practice %} <a href="/privacy">File privacy</a>{% endif %}</p>
         <div class="wf-cta-row">
           {% if workflow.handoff_ringtone %}
           <a class="button gold-btn" href="{{ workflow.launch_href }}">{{ workflow.launch_label }}</a>
           <button id="wf-pick-file-btn" type="button" class="button quiet">{{ workflow.button_label }}</button>
           {% else %}
-          <button id="wf-pick-file-btn" type="button" class="button gold-btn">{{ workflow.button_label }}</button>
+          <button id="wf-pick-file-btn"{% if workflow.handoff_practice %} aria-describedby="wf-drop-hint"{% endif %} type="button" class="button gold-btn">{{ workflow.button_label }}</button>
           <a class="button quiet" href="{{ workflow.launch_href }}">{{ workflow.launch_label }}</a>
           {% endif %}
           <input id="wf-file-input" type="file" accept="{{ workflow.accept }}" hidden>
         </div>
+        {% if workflow.handoff_practice %}
+        <p class="wf-drop-hint">No score handy? Open Practice my part and choose <strong>Try four voices</strong>. Select Alto and jump to bar 5 to hear it cross above Soprano.</p>
+        {% endif %}
         <p id="wf-status-msg" class="wf-status-msg" role="status" aria-live="polite" hidden></p>
       </div>
     </section>
@@ -40,7 +44,7 @@
     <ol class="wf-steps-list">
       {% for step in workflow.steps %}
       <li>
-        <strong>{{ step.name }}:</strong> {{ step.text }}
+        <strong>{{ step.name }}{% if workflow.handoff_practice %}.{% else %}:{% endif %}</strong> {{ step.text }}
       </li>
       {% endfor %}
     </ol>
@@ -87,6 +91,7 @@
       {% endfor %}
     </div>
 
+    {% if not workflow.handoff_practice %}
     <h2>Produce Full Studio Songs &amp; Albums or Stream 24/7 Originals</h2>
     <p>
       <a href="{{ paid_services[0].waitlist_url }}&amp;utm_content=workflow_{{ workflow.slug|replace('-', '_') }}_create#waitlist" target="_blank" rel="noopener"><strong>eleMusic Create</strong></a>,
@@ -95,6 +100,7 @@
       Or stream original songs and 8 continuous 24/7 genre radio stations free on
       <a href="{{ paid_services[1].url }}" target="_blank" rel="noopener"><strong>eleMusic.fm</strong></a>.
     </p>
+    {% endif %}
   </article>
 </main>
 {% endblock %}

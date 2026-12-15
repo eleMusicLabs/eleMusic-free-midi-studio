@@ -19,4 +19,4 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pytest
       - name: Run API & music engine test suite
-        run: pytest -q tests/test_backend_api.py tests/test_practice_midi.py tests/test_practice_xml.py
+        run: pytest -q tests/test_backend_api.py tests/test_practice_midi.py tests/test_practice_xml.py tests/test_practice_discovery.py

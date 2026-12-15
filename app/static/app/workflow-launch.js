@@ -24,35 +24,63 @@
     });
   }
 
-  function stageFileAndLaunch(file, viewKind, openRingtone) {
+  // Give each practice tab its own one-use key so two scores cannot trade places.
+  function practiceId() {
+    var bytes = window.crypto.getRandomValues(new Uint8Array(16));
+    return Array.from(bytes, function (n) { return n.toString(16).padStart(2, "0"); }).join("");
+  }
+
+  function removeAbandonedImports(store) {
+    var range = IDBKeyRange.bound("practice:", "practice:\uffff");
+    var cutoff = Date.now() - 10 * 60 * 1000;
+    var req = store.openCursor(range);
+    req.onsuccess = function () {
+      var cursor = req.result;
+      if (!cursor) { return; }
+      if (cursor.value.ts < cutoff) { cursor.delete(); }
+      cursor.continue();
+    };
+  }
+
+  async function stageFileAndLaunch(file, viewKind, openRingtone, openPractice) {
     var statusEl = document.getElementById("wf-status-msg");
     if (statusEl) {
       statusEl.hidden = false;
       statusEl.textContent = "Opening " + file.name + " in eleMusic Free MIDI Studio...";
     }
     var targetUrl = "/?launch=handoff&view=" + encodeURIComponent(viewKind || "split") + (openRingtone ? "&ringtone=1" : "");
-    openHandoffDb()
-      .then(function (db) {
-        return new Promise(function (resolve, reject) {
-          var tx = db.transaction(STORE_NAME, "readwrite");
-          tx.objectStore(STORE_NAME).put({
-            file: file,
-            name: file.name || "score",
-            type: file.type || "",
-            view: viewKind || "split",
-            ringtone: Boolean(openRingtone),
-            ts: Date.now()
-          }, KEY_NAME);
-          tx.oncomplete = function () { db.close(); resolve(); };
-          tx.onerror = function () { db.close(); reject(tx.error || new Error("Write failed")); };
-        });
-      })
-      .then(function () {
-        window.location.href = targetUrl;
-      })
-      .catch(function () {
-        window.location.href = "/?launch=import-dialog&view=" + encodeURIComponent(viewKind || "split");
+    var db;
+    try {
+      var key = KEY_NAME;
+      var entry = {name: file.name || "score", type: file.type || "", ts: Date.now()};
+      if (openPractice) {
+        var id = practiceId();
+        key = "practice:" + id;
+        targetUrl += "&practice=1&handoffId=" + id;
+        entry.practice = true;
+        // WebKit private sessions can store bytes even when IndexedDB rejects File objects.
+        entry.bytes = await file.arrayBuffer();
+      } else {
+        entry.file = file;
+        entry.view = viewKind || "split";
+        entry.ringtone = Boolean(openRingtone);
+      }
+      db = await openHandoffDb();
+      await new Promise(function (resolve, reject) {
+        var tx = db.transaction(STORE_NAME, "readwrite");
+        var store = tx.objectStore(STORE_NAME);
+        if (openPractice) { removeAbandonedImports(store); }
+        store.put(entry, key);
+        tx.oncomplete = resolve;
+        tx.onabort = tx.onerror = reject;
       });
+    } catch (_) {
+      // No token means Studio explains how to retry through Import parts.
+      targetUrl = openPractice ? "/?launch=handoff&practice=1" : "/?launch=import-dialog&view=" + encodeURIComponent(viewKind || "split");
+    } finally {
+      if (db) { db.close(); }
+    }
+    window.location.href = targetUrl;
   }
 
   function initWorkflowDropzone() {
@@ -64,6 +92,30 @@
     var viewKind = zone.getAttribute("data-handoff-view") || "split";
     var openRingtone = zone.getAttribute("data-handoff-ringtone") === "1";
 
+    var openPractice = zone.getAttribute("data-handoff-practice") === "1";
+
+    function stage(file) {
+      if (!file || pickBtn.disabled) { return; }
+      if (openPractice) {
+        var extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
+        if (file.size < 1 || file.size > 25 * 1024 * 1024 || !inputEl.accept.split(",").includes(extension)) {
+          var statusEl = document.getElementById("wf-status-msg");
+          statusEl.hidden = false;
+          statusEl.textContent = "Choose a nonempty MIDI, MusicXML, MXL or Studio project file up to 25 MB.";
+          return;
+        }
+        pickBtn.disabled = true;
+      }
+      stageFileAndLaunch(file, viewKind, openRingtone, openPractice);
+    }
+    if (openPractice) {
+      window.addEventListener("pageshow", function () {
+        pickBtn.disabled = false;
+        document.getElementById("wf-status-msg").hidden = true;
+        inputEl.value = "";
+      });
+    }
+
     pickBtn.addEventListener("click", function () {
       inputEl.value = "";
       inputEl.click();
@@ -71,7 +123,7 @@
 
     inputEl.addEventListener("change", function () {
       var f = inputEl.files && inputEl.files[0];
-      if (f) { stageFileAndLaunch(f, viewKind, openRingtone); }
+      stage(f);
     });
 
     ["dragenter", "dragover"].forEach(function (evtName) {
@@ -93,7 +145,7 @@
     zone.addEventListener("drop", function (ev) {
       var dt = ev.dataTransfer;
       var f = dt && dt.files && dt.files[0];
-      if (f) { stageFileAndLaunch(f, viewKind, openRingtone); }
+      stage(f);
     });
   }
 

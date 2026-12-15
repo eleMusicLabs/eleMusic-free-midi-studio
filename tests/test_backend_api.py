@@ -112,6 +112,7 @@ def test_dedicated_workflow_pages_and_sitemap() -> None:
         "/online-midi-editor",
         "/musicxml-viewer",
         "/free-ringtone-maker",
+        "/choir-practice-tracks",
     ]
     sitemap = client.get("/sitemap.xml").text
     for path in workflow_paths:
@@ -761,4 +762,5 @@ def test_share_card_is_the_refreshed_1200x630_image_with_matching_alt_text() -> 
     alt = "Free MIDI Studio: play piano on your keyboard, turn sheet music into MIDI, make ringtones. Free, no login, open source. elemusic.studio by eleMusic Inc."
     assert f'<meta property="og:image:alt" content="{alt}">' in home
     assert f'<meta name="twitter:image:alt" content="{alt}">' in home
-    assert "/og-image.png?v=1.1.6" in home
+    from app import __version__
+    assert f"/og-image.png?v={__version__}" in home
