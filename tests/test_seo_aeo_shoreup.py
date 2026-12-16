@@ -43,18 +43,37 @@ def test_new_practice_and_piano_learning_workflows_indexed_and_clean() -> None:
     tree = ET.fromstring(sitemap)
     ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
     locs = {el.text for el in tree.findall("sm:url/sm:loc", ns)}
-    assert len(locs) >= 38
+    assert len(locs) >= 43
 
+    for core_path in ("/", "/about"):
+        core_html = client.get(core_path).text
+        assert "\u2014" not in core_html and "\u2013" not in core_html, core_path
+        assert "style=" not in core_html, core_path
+
+    seen_titles: set[str] = set()
+    seen_descs: set[str] = set()
     for path, expected_flag in [
         ("/choir-practice-tracks", 'data-handoff-practice="1"'),
         ("/practice-my-part", 'data-handoff-practice="1"'),
+        ("/minus-one-practice-track-maker", 'data-handoff-practice="1"'),
+        ("/satb-vocal-part-isolator", 'data-handoff-practice="1"'),
+        ("/pdf-choir-and-ensemble-rehearsal", 'data-handoff-practice="1"'),
+        ("/sheet-music-tempo-changer-and-looper", 'data-handoff-practice="1"'),
         ("/learn-piano-online", 'data-handoff-learn="1"'),
+        ("/piano-hand-separation-and-wait-for-note", 'data-handoff-learn="1"'),
     ]:
         assert f"https://elemusic.studio{path}" in locs
         res = client.get(path)
         assert res.status_code == 200
         assert client.head(path).status_code == 200
         html = res.text
+        title_m = re.search(r"<title>(.*?)</title>", html)
+        desc_m = re.search(r'<meta name="description" content="([^"]+)"', html)
+        assert title_m and desc_m, path
+        assert title_m.group(1) not in seen_titles, (path, title_m.group(1))
+        assert desc_m.group(1) not in seen_descs, (path, desc_m.group(1))
+        seen_titles.add(title_m.group(1))
+        seen_descs.add(desc_m.group(1))
         assert expected_flag in html
         assert f'rel="canonical" href="https://elemusic.studio{path}"' in html
         assert "\u2014" not in html and "\u2013" not in html
@@ -112,7 +131,12 @@ def test_llms_txt_covers_part_practice_piano_learning_and_songbook() -> None:
     for expected in (
         "https://elemusic.studio/choir-practice-tracks",
         "https://elemusic.studio/practice-my-part",
+        "https://elemusic.studio/minus-one-practice-track-maker",
+        "https://elemusic.studio/satb-vocal-part-isolator",
+        "https://elemusic.studio/pdf-choir-and-ensemble-rehearsal",
+        "https://elemusic.studio/sheet-music-tempo-changer-and-looper",
         "https://elemusic.studio/learn-piano-online",
+        "https://elemusic.studio/piano-hand-separation-and-wait-for-note",
         "https://elemusic.studio/songbook",
         "## Direct Answers for Search & Assistants",
     ):

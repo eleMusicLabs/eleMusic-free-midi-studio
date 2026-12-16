@@ -547,6 +547,336 @@ WORKFLOW_PAGES: dict[str, dict] = {
             },
         ],
     },
+    "minus-one-practice-track-maker": {
+        "slug": "minus-one-practice-track-maker",
+        "path": "/minus-one-practice-track-maker",
+        "nav_label": "Minus-One Practice Track Maker",
+        "kicker": "100% Free · Without-Me Accompaniment · Band, Orchestra & Choir · Zero AI",
+        "h1": "Free Minus-One Practice Track Maker for Band, Orchestra, Quartet & Choir",
+        "page_title": "Free Minus-One Practice Track Maker from PDF, MIDI & MusicXML | eleMusic Free MIDI Studio",
+        "page_description": (
+            "Mute your instrument or vocal line in any PDF, MIDI, or MusicXML score to rehearse over a custom minus-one accompaniment. "
+            "Loop bars, slow BPM, and export WAV or MIDI free."
+        ),
+        "lead": (
+            "Create custom minus-one rehearsal mixes in seconds from multi-track MIDI, MusicXML / MXL, or printed PDF scores. "
+            "Hear your Violin, Clarinet, Trumpet, Guitar, Piano, or Vocal part solo first, blend it at My part louder, then "
+            "switch to Without me so you carry your own entrance in real ensemble time."
+        ),
+        "drop_title": "Choose or drop a PDF, MIDI or MusicXML ensemble score",
+        "drop_hint": "Up to 25 MB. PDFs stay on this device. Studio receives MIDI, MusicXML, MXL and project files with their filenames for conversion.",
+        "accept": ".mid,.midi,.musicxml,.mxl,.xml,.json,.elemusic-midi,.pdf,application/pdf",
+        "button_label": "Choose ensemble score",
+        "launch_href": "/?practice=1",
+        "launch_label": "Open Minus-One Mixer",
+        "handoff_view": "split",
+        "handoff_practice": True,
+        "specs_heading": "Minus-One Accompaniment & Ensemble Rehearsal Specifications",
+        "specs": [
+            ("Supported Ensemble Formats", "Format-1 multi-track MIDI, Type-0 multi-channel MIDI, uncompressed .musicxml, compressed .mxl, and on-device printed/scanned PDF scores"),
+            ("Four Instant Mixes", "My part only (100% solo), My part louder (full line over 22% ensemble), All parts (reference balance), and Without me (true minus-one)"),
+            ("Unison & Section Integrity", "Muting Flute 1 or Soprano 1 preserves unison notes played simultaneously by Flute 2 or Alto on separate MIDI channels or MusicXML voices"),
+            ("Section Pairing", "Assign matching group names (such as Violins, Horns, or Tenor + Bass) to solo or mute an entire section together"),
+            ("Offline Rehearsal Exports", "Download your exact minus-one mix (full piece or selected measure loop, at your chosen tempo) as stereo 16-bit Guide .wav or Format-1 .midi"),
+        ],
+        "steps_heading": "How to make a free minus-one practice track",
+        "steps": [
+            {
+                "name": "Import your ensemble score",
+                "text": "Drop a MusicXML, MXL, MIDI, or PDF score above. Preview each detected line with Listen so you know which part is yours before starting.",
+            },
+            {
+                "name": "Rehearse from solo to Without me",
+                "text": "Select your instrument or voice under Your part. Learn tough intervals on My part only, check intonation against My part louder, then click Without me to play solo over the accompaniment.",
+            },
+            {
+                "name": "Loop bars and download Guide WAV or MIDI",
+                "text": "Set Loop bars around tricky transitions, dial speed to 75% if needed, and download Guide WAV or MIDI for offline rehearsal on any phone or tablet.",
+            },
+        ],
+        "faqs": [
+            {
+                "q": "What is a minus-one practice track?",
+                "a": "A minus-one track plays the entire ensemble arrangement except for the single instrument or vocal line you perform. Practicing over Without me verifies that you can count rests, hear harmonic cues, and hold your line without leaning on a guide melody.",
+            },
+            {
+                "q": "Which ensembles work best with the minus-one maker?",
+                "a": "Concert bands, chamber orchestras, string quartets, brass and woodwind quintets, jazz combos, worship teams, piano-accompanied soloists, and SATB or divisi choirs whose scores contain separate tracks, channels, staves, or written voices.",
+            },
+            {
+                "q": "Can I remove a lead instrument or singer from an MP3 audio recording?",
+                "a": "No. Practice my part builds clean minus-one mixes deterministically from symbolic scores (PDF staves/stems, MusicXML voices, and MIDI tracks). It does not perform neural stem separation on mixed MP3 or WAV recordings.",
+            },
+            {
+                "q": "Does the downloaded minus-one WAV keep my slower practice tempo?",
+                "a": "Yes. Both Download MIDI and Guide WAV render the exact mix mode (such as Without me), BPM tempo, and active bar-loop range you selected in the rehearsal bar.",
+            },
+        ],
+    },
+    "satb-vocal-part-isolator": {
+        "slug": "satb-vocal-part-isolator",
+        "path": "/satb-vocal-part-isolator",
+        "nav_label": "SATB Vocal Part Isolator",
+        "kicker": "100% Free · Soprano, Alto, Tenor & Bass · Voice-Crossing Safe · Zero AI",
+        "h1": "Free SATB, SSA, TTBB & Barbershop Vocal Part Isolator from Sheet Music & MIDI",
+        "page_title": "Free SATB Vocal Part Isolator (Soprano, Alto, Tenor, Bass) | eleMusic Free MIDI Studio",
+        "page_description": (
+            "Isolate Soprano, Alto, Tenor, Bass, SSA, TTBB, or divisi harmony lines from MusicXML, MXL, MIDI, and PDF scores. "
+            "Preserves shared-staff voice crossings with free MIDI and WAV exports."
+        ),
+        "lead": (
+            "Built for choral singers, section leaders, barbershop quartets, and choir directors who need accurate harmony "
+            "learning tracks without spending hours bouncing separate mixes by hand. Open a choral MusicXML, MXL, MIDI, or PDF "
+            "score and switch effortlessly between Soprano, Alto, Tenor, and Bass."
+        ),
+        "drop_title": "Choose or drop a choral PDF, MusicXML, MXL or MIDI score",
+        "drop_hint": "Up to 25 MB. PDFs stay on this device. Studio receives MIDI, MusicXML, MXL and project files with their filenames for conversion.",
+        "accept": ".mid,.midi,.musicxml,.mxl,.xml,.json,.elemusic-midi,.pdf,application/pdf",
+        "button_label": "Choose choral score",
+        "launch_href": "/?practice=1",
+        "launch_label": "Open SATB Part Isolator",
+        "handoff_view": "roll",
+        "handoff_practice": True,
+        "specs_heading": "Choral Voicing, Shared-Staff & Harmony Learning Capabilities",
+        "specs": [
+            ("Supported Voicings", "SATB, SAB, SSA, SSAA, TTBB, barbershop quartet (Tenor, Lead, Baritone, Bass), 2-part treble, and up to 12-part divisi"),
+            ("Shared-Staff Voice Crossings", "Preserves explicit MusicXML voice tags and multi-track MIDI channels when Alto crosses above Soprano or Tenor crosses below Bass"),
+            ("Closed-Score Hymnals & PDFs", "On-device PDF reader separates treble and bass staves and inspects up-stems versus down-stems for 4-part hymn and octavo layouts"),
+            ("Contour Strip Visualizer", "Horizontal per-voice pitch contour strips show your interval jumps and rhythmic entrances visually as the score plays"),
+            ("Zero Per-Singer Fees", "100% free and MIT open source with no choir-member seat limits, no accounts, and unlimited MIDI and Guide WAV downloads"),
+        ],
+        "steps_heading": "How to isolate Soprano, Alto, Tenor, or Bass from a score",
+        "steps": [
+            {
+                "name": "Load your choral score or try the four-voice demo",
+                "text": "Drop a MuseScore / Finale / Dorico .mxl or .musicxml file, multi-track .mid, or choral PDF above, or click Open SATB Part Isolator and select Try four voices.",
+            },
+            {
+                "name": "Confirm SATB labels and voice crossings",
+                "text": "Press Listen on each line, verify Soprano, Alto, Tenor, and Bass names (or Soprano 1 / Soprano 2 divisi), and press Start practicing.",
+            },
+            {
+                "name": "Learn notes solo, lock harmony, and export",
+                "text": "Drill intervals on My part only, practice tuning thirds and fifths on My part louder, test memory on Without me, and save Guide WAVs for your section.",
+            },
+        ],
+        "faqs": [
+            {
+                "q": "Why do ordinary MIDI editors scramble Alto and Soprano on shared staves?",
+                "a": "Many basic importers flatten a two-voice treble staff by taking the highest pitch as Soprano on every beat. When Alto crosses above Soprano, the singer hears the wrong melody. Practice my part retains explicit MusicXML voice IDs and separate MIDI channels so each vocal line stays true through crossings.",
+            },
+            {
+                "q": "Which file format gives the cleanest SATB separation?",
+                "a": "MusicXML (.musicxml or compressed .mxl exported from MuseScore, Dorico, Sibelius, or Finale) and multi-track Format-1 MIDI give exact note-for-note voice separation, including piano accompaniment tracks. Printed PDFs are also supported locally via stave and stem direction analysis.",
+            },
+            {
+                "q": "Can choir directors export all four SATB learning mixes for their singers?",
+                "a": "Yes. Select Soprano and download My part louder or My part only as Guide WAV, then switch the dropdown to Alto, Tenor, Bass, and Without me to download clean rehearsal files for the whole choir at zero cost.",
+            },
+            {
+                "q": "Does the SATB isolator synthesize sung words or instrumental guide tones?",
+                "a": "It plays clear, pitch-accurate instrumental guide tones from Web Audio so singers hear exact pitches, rhythms, and chord tuning without artificial vocal formant distortion.",
+            },
+        ],
+    },
+    "pdf-choir-and-ensemble-rehearsal": {
+        "slug": "pdf-choir-and-ensemble-rehearsal",
+        "path": "/pdf-choir-and-ensemble-rehearsal",
+        "nav_label": "PDF Score Part Rehearsal",
+        "kicker": "Studio 1.3 · On-Device PDF Reader · Staves & Opposing Stems · Private in Browser",
+        "h1": "Practice Choir & Ensemble Parts Directly from a Printed or Scanned PDF Score",
+        "page_title": "Practice Choir & Ensemble Parts from PDF Sheet Music Free | eleMusic Free MIDI Studio",
+        "page_description": (
+            "Open a printed or scanned PDF score in your browser to preview and rehearse individual staves and opposing-stem voices "
+            "locally on your device. Free, no login, zero AI."
+        ),
+        "lead": (
+            "Only have a PDF packet or scanned octavo from rehearsal? Drop your PDF below. Studio 1.3 reads vector and scanned "
+            "scores directly inside your browser, separates staves and opposing note stems into suggested parts, flags uncertain "
+            "measures for quick inspection, and opens Practice my part without uploading your PDF to a server."
+        ),
+        "drop_title": "Choose or drop a printed or scanned PDF score",
+        "drop_hint": "Up to 25 MB. PDFs are analyzed 100% locally in your browser and never leave your device.",
+        "accept": ".pdf,application/pdf,.musicxml,.mxl,.xml,.mid,.midi,.json,.elemusic-midi",
+        "button_label": "Choose a PDF score",
+        "launch_href": "/?practice=1",
+        "launch_label": "Open PDF Part Rehearsal",
+        "handoff_view": "split",
+        "handoff_practice": True,
+        "specs_heading": "On-Device PDF Part Extraction & Review Specifications",
+        "specs": [
+            ("100% Local Browser Privacy", "PDF pages render and transcribe inside your browser tab via PDF.js and deterministic staff/stem geometry; raw PDFs never upload"),
+            ("Open-Score & Closed-Score Staves", "Follows separate staves per system (open choral or chamber score) as well as up-stem versus down-stem voices on shared staves"),
+            ("Pre-Practice Audition & Warnings", "Preview each inferred line for 5 seconds, inspect flagged uncertain measures, rename parts, or group accompaniment staves before rehearsal"),
+            ("Note-Level Correction", "Open any imported score on the VexFlow Grand Staff and Piano Roll to fix a misread scan accidental or tie, then reopen Practice my part"),
+            ("Export to MusicXML & MIDI", "Save your reviewed PDF rehearsal parts as reusable Studio JSON, multi-track .midi, MusicXML 4.0 (.musicxml / .mxl), or Guide .wav"),
+        ],
+        "steps_heading": "How to rehearse your part from a PDF score",
+        "steps": [
+            {
+                "name": "Select your PDF score",
+                "text": "Choose a digital or scanned PDF above (or open Practice my part and click Import parts). Your browser reads the staves and opposing stems locally.",
+            },
+            {
+                "name": "Audition suggested lines and check warnings",
+                "text": "Press Listen next to each suggested line and compare tricky bars against your printed page, especially on low-contrast scans or whole notes without stems.",
+            },
+            {
+                "name": "Rehearse, fix any note, and export",
+                "text": "Practice with My part only, My part louder, and Without me, loop tough measures at 75% tempo, and export your rehearsal MIDI or Guide WAV.",
+            },
+        ],
+        "faqs": [
+            {
+                "q": "Is my choir or band PDF uploaded to a cloud server?",
+                "a": "No. PDF rehearsal runs completely inside your browser on your computer, tablet, or phone. Your PDF file stays on your device.",
+            },
+            {
+                "q": "How does Studio separate two voices printed on the same staff in a PDF?",
+                "a": "When two voices share one staff (such as Soprano and Alto in a hymn), Studio inspects opposing stem directions (stems up versus stems down) and vertical voice continuity across each system. Always audition both lines first, since whole notes lack stems and a single notehead can represent a unison.",
+            },
+            {
+                "q": "What if a scanned PDF misses a note or merges a measure?",
+                "a": "Clean vector PDFs exported from notation software read sharpest, while tilted or blurry photocopies can drop accidentals or beams. Review flagged bars, edit any note directly on the Piano Roll or Grand Staff, and save the cleaned Studio JSON or MusicXML so you never have to re-scan.",
+            },
+            {
+                "q": "Can I also take a smartphone photo of paper sheet music?",
+                "a": "Yes. For JPEG, PNG, or WebP photos of a printed page, use Sheet Music Photo to MusicXML (/sheet-music-photo-to-musicxml) or Import Sheet / MIDI in the main studio to deskew and transcribe on-device.",
+            },
+        ],
+    },
+    "sheet-music-tempo-changer-and-looper": {
+        "slug": "sheet-music-tempo-changer-and-looper",
+        "path": "/sheet-music-tempo-changer-and-looper",
+        "nav_label": "Sheet Music Tempo & Bar Looper",
+        "kicker": "100% Free · 36-260 BPM Pitch-True Clock · Exact Measure A/B Loops · Zero AI",
+        "h1": "Free Sheet Music & MIDI Tempo Changer and Measure Looper (Zero Pitch Shift)",
+        "page_title": "Free Sheet Music & MIDI Tempo Slowdown + Measure Looper | eleMusic Free MIDI Studio",
+        "page_description": (
+            "Slow down difficult measures in PDF sheet music, MusicXML, or MIDI from 36 to 260 BPM without changing pitch. "
+            "Loop exact bar ranges and download slow-practice WAV or MIDI guides free."
+        ),
+        "lead": (
+            "Stop scrubbing back and forth in audio players that warble when slowed down. Open any PDF score, MusicXML / MXL, "
+            "or MIDI file, lock an exact measure loop around the hardest 2 to 8 bars, drop tempo to 50% or 75% at crystal-clear "
+            "concert pitch, and build speed progressively."
+        ),
+        "drop_title": "Choose or drop a PDF, MusicXML or MIDI score to loop and slow down",
+        "drop_hint": "Up to 25 MB. PDFs stay on this device. Studio receives MIDI, MusicXML, MXL and project files with their filenames for conversion.",
+        "accept": ".mid,.midi,.musicxml,.mxl,.xml,.json,.elemusic-midi,.pdf,application/pdf",
+        "button_label": "Choose a score to loop",
+        "launch_href": "/?practice=1",
+        "launch_label": "Open Tempo & Bar Looper",
+        "handoff_view": "split",
+        "handoff_practice": True,
+        "specs_heading": "Tempo Scaling, Measure Looping & Practice Export Details",
+        "specs": [
+            ("Artifact-Free Tempo Range", "36 to 260 BPM symbolic clock scaling plus instant 75% Slower and 100% Normal speed toggles with zero time-stretch warble or pitch shift"),
+            ("Measure-Exact Loop Bounds", "Set exact Start Bar and End Bar numbers (or tap any bar on the timeline ruler) for seamless, beat-accurate A/B phrase repetition"),
+            ("Combined Part Isolation", "Pair bar looping with My part only, My part louder, Without me, or 61-key LED Wait-for-Note piano step lessons"),
+            ("Metronome & Count-In", "Toggleable Web Audio click track (hotkey M) synchronized to the active meter and slowed practice BPM"),
+            ("Slow-Tempo File Exports", "Download your looped passage or full score at the slowed practice BPM as a stereo Guide .wav or 480 PPQ .midi file"),
+        ],
+        "steps_heading": "How to loop and slow down difficult bars in a score",
+        "steps": [
+            {
+                "name": "Load your PDF, MusicXML, or MIDI file",
+                "text": "Drop your score above and confirm the detected parts (or open any built-in piece from the 24-song Songbook).",
+            },
+            {
+                "name": "Set your Start Bar, End Bar, and slow BPM",
+                "text": "Enable Loop bars over the phrase you are drilling, click 75% speed (or type any custom BPM down to 36 BPM), and press Play.",
+            },
+            {
+                "name": "Step tempo up or export a slow rehearsal WAV",
+                "text": "Once the passage feels effortless solo, raise BPM in 5 to 10 BPM increments, switch to Without me, or download a slow Guide WAV.",
+            },
+        ],
+        "faqs": [
+            {
+                "q": "Why does slowing down MIDI or sheet music sound cleaner than slowing down an MP3?",
+                "a": "Slowing an MP3 stretches recorded audio waveforms, creating phase smear and metallic transients below 80% speed. Because elemusic.studio reschedules symbolic note events on the Web Audio clock before synthesis, 50% speed sounds just as crisp and pitch-accurate as 100% speed.",
+            },
+            {
+                "q": "Can I export just a 4-bar loop as a WAV or MIDI file?",
+                "a": "Yes. While Loop bars is active in Practice my part, clicking Download MIDI or Guide WAV exports that exact looped measure range at your chosen mix and tempo. Turn Loop bars off to export the full piece.",
+            },
+            {
+                "q": "Can I also loop 2-bar and 4-bar phrases in piano Wait-for-Note mode?",
+                "a": "Yes. Switch to Learn to Play at the top of the studio and choose Loop 2 Bars or Loop 4 Bars in the lesson bar to drill phrases step-by-step on lit piano keys.",
+            },
+            {
+                "q": "Does changing tempo alter the key signature or concert pitch?",
+                "a": "Never. Tempo and transposition are completely independent controls in elemusic.studio.",
+            },
+        ],
+    },
+    "piano-hand-separation-and-wait-for-note": {
+        "slug": "piano-hand-separation-and-wait-for-note",
+        "path": "/piano-hand-separation-and-wait-for-note",
+        "nav_label": "Piano Hand Separation & Wait-for-Note",
+        "kicker": "100% Free · Right-Hand Ruby & Left-Hand Cyan LEDs · Web MIDI Tutor · Zero AI",
+        "h1": "Practice Right-Hand & Left-Hand Piano Parts Separately with Wait-for-Note Key Lighting",
+        "page_title": "Piano Hand Separation & Wait-for-Note Browser MIDI Tutor | eleMusic Free MIDI Studio",
+        "page_description": (
+            "Isolate Right-Hand (Ruby LED) and Left-Hand (Cyan LED) piano lines from any MIDI, MusicXML, or PDF score. "
+            "Practice step-by-step with Wait-for-Note and USB/Bluetooth Web MIDI free."
+        ),
+        "lead": (
+            "Master two-hand coordination the way conservatory teachers teach it: drill the Right-Hand melody (Ruby LEDs) "
+            "and Left-Hand accompaniment or bass (Cyan LEDs) independently in Wait-for-Note step mode, loop 2-bar or 4-bar "
+            "phrases, and combine Both Hands Together in real time using any USB/Bluetooth MIDI piano or laptop keyboard."
+        ),
+        "drop_title": "Start Hands-Separate Piano Practice or Drop Any .MID, .PDF, or .MusicXML Score",
+        "drop_hint": "PDFs and score photos run on-device. MIDI and MusicXML files send the file and its name to elemusic.studio for conversion.",
+        "accept": ".mid,.midi,.pdf,.musicxml,.mxl,.xml,.svg,.jpg,.jpeg,.png",
+        "button_label": "Import Piano Score (.MID / .PDF / .MusicXML)",
+        "launch_href": "/?launch=learn&view=split",
+        "launch_label": "Open Hands-Separate Piano Tutor",
+        "handoff_view": "split",
+        "handoff_learn": True,
+        "specs_heading": "Right/Left Hand Separation & Wait-for-Note Lesson Features",
+        "specs": [
+            ("Independent Hand Modes", "Switch live between Right Hand Only (Ruby key LEDs), Left Hand Only (Cyan key LEDs), and Both Hands Together"),
+            ("Wait-for-Note Step Clock", "Playback pauses patiently at every chord or note on the Grand Staff and 61-key LED stage until you strike the exact keys"),
+            ("Phrase Looping & Speed", "2-bar and 4-bar phrase steppers with < / > navigation, slow practice BPM, and +25% Speed Up progression after completion"),
+            ("Plug-and-Play Hardware MIDI", "Connect Yamaha, Roland, Casio, Kawai, Nord, Arturia, Akai, or Novation keyboards over USB or Bluetooth Web MIDI with sustain CC64"),
+            ("On-Staff Reading Helpers", "Toggleable note names (C4, F#4) and laptop keycaps rendered directly on VexFlow Grand Staff noteheads and piano keys"),
+        ],
+        "steps_heading": "How to Practice Piano Hands Separately in Your Browser",
+        "steps": [
+            {
+                "name": "Load a Built-In Songbook Classic or Import Your Piano PDF / MIDI",
+                "text": "Click Open Hands-Separate Piano Tutor (or pick any piece in /songbook, or drop a .pdf, .musicxml, or .mid file above) to display treble and bass staves above the 61-key LED keyboard.",
+            },
+            {
+                "name": "Drill Right Hand, Then Left Hand in Wait-for-Note Mode",
+                "text": "Select Right Hand in the Learn bar and step through the melody in Wait-for-Note mode, then switch to Left Hand to lock in bass and chord voicings over 2-bar or 4-bar loops.",
+            },
+            {
+                "name": "Combine Both Hands and Test Timing in Arcade Flow",
+                "text": "Select Both Hands at 75% tempo, watch Ruby and Cyan LEDs guide finger placement together, and switch to Arcade Flow for in-tempo accuracy and streak scoring.",
+            },
+        ],
+        "faqs": [
+            {
+                "q": "How does the tutor separate Right Hand and Left Hand in imported MIDI or PDF files?",
+                "a": "MusicXML treble and bass staves, multi-track Lead versus Chords/Bass tracks, and split-point piano voicings map automatically onto Right-Hand (Ruby LED) treble targets and Left-Hand (Cyan LED) bass/harmony targets.",
+            },
+            {
+                "q": "Will the accompaniment hand play automatically while I practice only one hand?",
+                "a": "In Left Hand or Right Hand focus, Wait-for-Note grades only the hand you selected so you can concentrate 100% on one stave at a time before combining both hands.",
+            },
+            {
+                "q": "Which digital pianos and MIDI controllers are compatible?",
+                "a": "Any class-compliant USB-MIDI or Bluetooth LE MIDI keyboard works out of the box in Web MIDI browsers (Chrome, Edge, Opera) on macOS, Windows, Linux, ChromeOS, and Android, with computer-keyboard and touch fallback everywhere.",
+            },
+            {
+                "q": "Is hands-separate piano practice really 100% free with unlimited custom uploads?",
+                "a": "Yes. Unlike subscription piano apps that lock hand separation or custom MIDI/PDF imports behind monthly paywalls, elemusic.studio is 100% free, zero-login, and MIT open source.",
+            },
+        ],
+    },
 }
 
 

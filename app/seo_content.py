@@ -88,10 +88,33 @@ FAQ_ITEMS = (
     {
         "q": "How can I isolate my choir or ensemble part (Soprano, Alto, Tenor, Bass, or instrument) for free?",
         "a": (
-            "Open Practice my part (elemusic.studio/choir-practice-tracks or elemusic.studio/practice-my-part) and import "
-            "a MusicXML (.musicxml / .mxl) or structured MIDI (.mid / .midi) score with separate voices or tracks. "
+            "Open Practice my part (elemusic.studio/choir-practice-tracks, elemusic.studio/practice-my-part, or elemusic.studio/satb-vocal-part-isolator) and import "
+            "a PDF, MusicXML (.musicxml / .mxl), or structured MIDI (.mid / .midi) score with separate voices, staves, or tracks. "
             "Choose your line to switch live between My part only, My part louder (22% accompaniment), All parts, and "
             "Without me (minus-one), loop difficult bar ranges, slow down tempo without pitch shift, and export solo or minus-one .midi and Guide .wav files."
+        ),
+    },
+    {
+        "q": "Can I practice a choir or ensemble part directly from a printed or scanned PDF score?",
+        "a": (
+            "Yes. Open Practice my part (elemusic.studio/pdf-choir-and-ensemble-rehearsal) and select your PDF. "
+            "Studio 1.3 analyzes separate staves and opposing stem directions 100% locally inside your browser without uploading the PDF, "
+            "lets you audition each suggested line and inspect flagged measures, and generates solo or minus-one practice mixes."
+        ),
+    },
+    {
+        "q": "How do I practice right-hand and left-hand piano parts separately with Wait-for-Note?",
+        "a": (
+            "Open Learn to Play (elemusic.studio/learn-piano-online or elemusic.studio/piano-hand-separation-and-wait-for-note) "
+            "with any of the 24 built-in Songbook pieces or your own imported MIDI, PDF, or MusicXML score. "
+            "Choose Right Hand (Ruby LEDs), Left Hand (Cyan LEDs), or Both Hands in Wait-for-Note mode so playback waits until you play each lit chord on your USB/Bluetooth MIDI piano or laptop keyboard."
+        ),
+    },
+    {
+        "q": "Can I loop specific measures and slow down sheet music without changing the pitch?",
+        "a": (
+            "Yes. In Practice my part (elemusic.studio/sheet-music-tempo-changer-and-looper), enable Loop bars across any measure range "
+            "and scale tempo from 36 to 260 BPM (or click 75% Slower) on the symbolic Web Audio clock with zero pitch shift or time-stretch warble."
         ),
     },
     {
@@ -381,7 +404,12 @@ def _build_sitemap_xml() -> str:
         ("/", "2026-12-15", "weekly", "1.0"),
         ("/choir-practice-tracks", "2026-12-15", "monthly", "0.9"),
         ("/practice-my-part", "2026-12-15", "weekly", "0.9"),
+        ("/minus-one-practice-track-maker", "2026-12-15", "weekly", "0.9"),
+        ("/satb-vocal-part-isolator", "2026-12-15", "weekly", "0.9"),
+        ("/pdf-choir-and-ensemble-rehearsal", "2026-12-15", "weekly", "0.9"),
+        ("/sheet-music-tempo-changer-and-looper", "2026-12-15", "weekly", "0.9"),
         ("/learn-piano-online", "2026-12-15", "weekly", "0.9"),
+        ("/piano-hand-separation-and-wait-for-note", "2026-12-15", "weekly", "0.9"),
         ("/songbook", "2026-12-15", "weekly", "0.9"),
         ("/about", "2026-12-15", "monthly", "0.8"),
         ("/pdf-sheet-music-to-midi", "2026-12-10", "weekly", "0.9"),
@@ -458,9 +486,14 @@ Yes. In [Practice my part](https://elemusic.studio/?practice=1) choose Import pa
 - **19 Instruments, Chord Pads, Arpeggiator & Drum Sequencer**: Includes 5-knob filter/envelope/chorus synth strip, 12 diatonic + borrowed chord pads with 1-click 4-bar progression stamping, beat-locked arpeggiator with latch, 16-step percussion sequencer with 7 studio grooves, and a 100% deterministic Lerdahl-Jackendoff + Viterbi music-theory rhythm cleaner (zero AI).
 
 ## Direct Answers for Search & Assistants
-- [Free SATB Choir Part Isolator & Rehearsal Track Maker](https://elemusic.studio/choir-practice-tracks): Isolate Alto, Soprano, Tenor, Bass, SSA, TTBB, or divisi lines from MusicXML, MXL, or multi-track MIDI with shared-staff voice-crossing preservation and free minus-one MIDI/WAV exports.
+- [Free SATB Choir Part Isolator & Rehearsal Track Maker](https://elemusic.studio/choir-practice-tracks): Isolate Alto, Soprano, Tenor, Bass, SSA, TTBB, or divisi lines from PDF, MusicXML, MXL, or multi-track MIDI with shared-staff voice-crossing preservation and free minus-one MIDI/WAV exports.
+- [Free SATB, SSA, TTBB & Barbershop Vocal Harmony Isolator](https://elemusic.studio/satb-vocal-part-isolator): Hear Soprano, Alto, Tenor, or Bass solo, boosted over 22% ensemble, or muted (Without me) with zero per-singer fees.
 - [Free Ensemble & Multi-Track MIDI Part Breakdown Mixer](https://elemusic.studio/practice-my-part): Solo your instrument, boost it over 22% backing, or mute it (Without me) with measure loops and slow BPM.
+- [Free Minus-One Practice Track Maker for Band, Orchestra & Choir](https://elemusic.studio/minus-one-practice-track-maker): Mute your instrument or vocal line in any PDF, MusicXML, or Format-1 MIDI score and download custom minus-one WAV or MIDI accompaniments.
+- [Practice Choir & Ensemble Parts Directly from a PDF Score](https://elemusic.studio/pdf-choir-and-ensemble-rehearsal): On-device browser PDF part reader separating staves and opposing note stems locally without uploading your PDF.
+- [Free Sheet Music & MIDI Tempo Changer + Measure Looper](https://elemusic.studio/sheet-music-tempo-changer-and-looper): Slow down difficult bars from 36 to 260 BPM with zero pitch shift and export looped practice WAV or MIDI files.
 - [Free Browser Piano Learning App (61-Key LED & Wait-for-Note)](https://elemusic.studio/learn-piano-online): Connect a USB or Bluetooth Web MIDI keyboard or use laptop keys to practice with zero account and zero time limits.
+- [Piano Right-Hand & Left-Hand Separation + Wait-for-Note Tutor](https://elemusic.studio/piano-hand-separation-and-wait-for-note): Drill Right-Hand (Ruby LED) and Left-Hand (Cyan LED) staves separately from any MIDI, PDF, or MusicXML score.
 - [Free 24-Piece Interactive Piano & MIDI Songbook](https://elemusic.studio/songbook): Learn classical, folk, and original studio pieces with Wait-for-Note key lighting, part isolation, and free .midi and Vector PDF downloads.
 - [Free On-Device PDF Sheet Music to MIDI & MusicXML Converter](https://elemusic.studio/pdf-sheet-music-to-midi): Client-side browser OMR where raw PDFs stay on your device.
 - [Free On-Device Smartphone Photo to Sheet Music Converter](https://elemusic.studio/sheet-music-photo-to-musicxml): Deskew and transcribe score photos into editable Grand Staff notation and MIDI.
@@ -478,8 +511,13 @@ Yes. In [Practice my part](https://elemusic.studio/?practice=1) choose Import pa
 ## Key Pages & Machine-Readable Endpoints
 - [Free MIDI Studio Workstation](https://elemusic.studio/): Instant browser DAW, sheet music importer/exporter, and keyboard/MIDI controller
 - [Free SATB Choir Practice Track Maker](https://elemusic.studio/choir-practice-tracks): Isolate Soprano, Alto, Tenor, and Bass from PDF, MusicXML, MXL, and MIDI with solo, focus, and minus-one exports
-- [Practice My Part: MIDI & MusicXML Part Breakdown](https://elemusic.studio/practice-my-part): Multi-track ensemble part isolator, bar-range looper, tempo control, and Guide WAV / MIDI exporter
+- [Practice My Part: PDF, MIDI & MusicXML Part Breakdown](https://elemusic.studio/practice-my-part): Multi-track ensemble part isolator, bar-range looper, tempo control, and Guide WAV / MIDI exporter
+- [Free Minus-One Practice Track Maker](https://elemusic.studio/minus-one-practice-track-maker): Mute your instrument or vocal line for band, orchestra, quartet, or choir minus-one rehearsal
+- [Free SATB Vocal Part Isolator](https://elemusic.studio/satb-vocal-part-isolator): Soprano, Alto, Tenor, Bass, SSA, TTBB, and barbershop harmony learning tracks with voice-crossing fidelity
+- [Practice Choir & Ensemble Parts from PDF Sheet Music](https://elemusic.studio/pdf-choir-and-ensemble-rehearsal): Local browser PDF reader extracting staves and opposing stems on-device
+- [Sheet Music & MIDI Tempo Changer + Measure Looper](https://elemusic.studio/sheet-music-tempo-changer-and-looper): Pitch-true 36 to 260 BPM slowdown and measure-exact A/B loop practice
 - [Learn Piano Online Free (61-Key LED & Wait-for-Note)](https://elemusic.studio/learn-piano-online): Browser Web MIDI and laptop-keyboard piano tutor with Casio-style key lighting and Arcade Flow grading
+- [Piano Right-Hand & Left-Hand Separation Tutor](https://elemusic.studio/piano-hand-separation-and-wait-for-note): Hands-separate Ruby/Cyan LED Wait-for-Note practice from MIDI, PDF, and MusicXML scores
 - [Free Interactive 24-Piece Piano & MIDI Songbook](https://elemusic.studio/songbook): Playable classical, folk, and studio scores with Wait-for-Note lessons, part isolation, and free .midi / PDF downloads
 - [PDF Sheet Music to MIDI & MusicXML Converter](https://elemusic.studio/pdf-sheet-music-to-midi): Client-side vector and scanned PDF optical music recognition to 480 PPQ .midi and MusicXML 4.0
 - [Photo of Sheet Music to MusicXML & MIDI](https://elemusic.studio/sheet-music-photo-to-musicxml): On-device smartphone score photo deskewing and Grand Staff transcription
