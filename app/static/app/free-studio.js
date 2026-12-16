@@ -7344,7 +7344,12 @@
 
     var headBytes = new Uint8Array(await file.slice(0, 16384).arrayBuffer());
     var magic = String.fromCharCode.apply(null, Array.from(headBytes));
-    var isPdf = ext === "pdf" || magic.trimStart().indexOf("%PDF-") === 0;
+    var isPdf = ext === "pdf" || /^application\/(?:x-)?pdf\b/i.test(file.type) || magic.indexOf("%PDF-") !== -1;
+    signal.throwIfAborted();
+    if (isPdf && practice && !dom.byId("ms-practice-panel").hidden) {
+      await practice.read(file);
+      return;
+    }
     var photo = await import("/static/app/local-photo.mjs");
     signal.throwIfAborted();
     var isPhoto = photo.isScorePhoto(file, headBytes);

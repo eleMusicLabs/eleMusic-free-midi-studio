@@ -142,13 +142,13 @@ async def home_page(request: Request) -> Response:
     ctx["jsonld"] = SEO.build_home_jsonld()
     ctx["page_title"] = "eleMusic Free MIDI Studio: Free Browser MIDI Editor, Sheet Music & .MIDI Export"
     ctx["page_description"] = (
-        "Edit MIDI and sheet music, turn PDFs into notes and make choir practice tracks from MIDI or MusicXML. "
+        "Edit MIDI and sheet music. Make choir practice tracks from PDF, MIDI or MusicXML. "
         "Play and export free in your browser. No login or AI."
     )
     if request.query_params.get("practice") == "1" and not request.query_params.get("song"):
         guide = WF.WORKFLOW_PAGES["choir-practice-tracks"]
         ctx["practice_preview"] = True
-        ctx["page_title"] = "Practice my part | Free MIDI and MusicXML Part Isolator"
+        ctx["page_title"] = "Practice my part | Free PDF, MIDI and MusicXML Part Isolator"
         ctx["page_description"] = guide["page_description"]
         ctx["og_url"] = f"{SEO.SITE_ORIGIN}/?practice=1"
     song_id = str(request.query_params.get("song") or "").strip().lower()

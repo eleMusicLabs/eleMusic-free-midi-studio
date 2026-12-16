@@ -54,7 +54,7 @@ def test_workflows_are_discoverable_once():
     assert "Sitemap: " + SITE_ORIGIN + "/sitemap.xml" in client.get("/robots.txt").text
     for filename in ("/llms.txt", "/llms-full.txt"):
         text = client.get(filename).text
-        for term in (SITE_ORIGIN + GUIDE, SITE_ORIGIN + PLAYER, "Without me", "MusicXML", "separate MIDI"):
+        for term in (SITE_ORIGIN + GUIDE, SITE_ORIGIN + PLAYER, "Without me", "MusicXML", "separate MIDI", "PDF"):
             assert term in text
     assert "X-Practice-Parts: 1" in client.get("/llms-full.txt").text
 
@@ -80,6 +80,9 @@ def test_open_source_space_includes_free_rehearsal(tmp_path, monkeypatch):
     assert 'id="ms-practice-open"' in page and 'id="ms-practice-create"' not in page
     for path in re.findall(r'(?:href|src)="(/static/[^"?]+)', page):
         assert (tmp_path / path[1:]).read_bytes() == (ROOT / "app" / path[1:]).read_bytes()
+    for name in ("practice-pdf", "local-pdf", "local-pdf-vector", "local-pdf-notation", "local-pdf-omr"):
+        module = Path("static/app") / (name + ".mjs")
+        assert (tmp_path / module).read_bytes() == (ROOT / "app" / module).read_bytes()
     song = tmp_path / "static/templates/amazing-grace.json"
     assert json.loads(song.read_text())["session"]
 

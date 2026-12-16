@@ -588,7 +588,9 @@ function readClef(page, list, at, stave, rows, expected) {
       if (fit < floor || (best && fit <= best.fit)) continue;
       const refY = box.top - glyphs[name].top * g;
       const line = Math.round((stave.bottom - refY) / g);
-      if (line < 0 || line > 4 || Math.abs(refY - (stave.bottom - line * g)) > 0.42 * g) continue;
+      // A rasterized treble curl may extend one extra pixel above the grid.
+      const tolerance = page.practice && name === 'treble' && line === 1 && fit >= .57 ? .475 : .42;
+      if (line < 0 || line > 4 || Math.abs(refY - (stave.bottom - line * g)) > tolerance * g) continue;
       const bottom = refDiatonic - 2 * line;
       if (expected && bottom !== expected.bottom) continue;
       best = { name, bottom, fit, size, cropRight };
@@ -671,7 +673,10 @@ function barline(page, box, stave, rows) {
     let n = 0;
     for (const y of inside) n += page.ink[y * page.width + x];
     if (n >= 0.85 * inside.length) solid = true;
-    else if (n && x > box.left && x < box.right) return false;
+    // A narrow, antialiased barline can have a faint interior column
+    // after deskewing. Still require a solid column across the whole staff.
+    else if (n && x > box.left && x < box.right &&
+             !(page.practice && box.right - box.left <= .42 * stave.gap)) return false;
   }
   return solid;
 }
@@ -802,7 +807,7 @@ function hasLedgerLines(page, box, stave, step, centerX, requireCenteredLast = f
 }
 
 // Vertical strokes long enough to be stems. Group adjacent columns of the same stem.
-function stemsIn(page, box, gap, adjacentColumn) {
+function stemsIn(page, box, gap, adjacentColumn, minLength = 2.55) {
   const stems = [];
   for (let x = box.left; x <= box.right; ++x) {
     let start = box.top,
@@ -821,7 +826,7 @@ function stemsIn(page, box, gap, adjacentColumn) {
       }
       last = y;
     }
-    if (longest < 2.55 * gap) continue;
+    if (longest < minLength * gap) continue;
     const prev = stems.at(-1);
     if (prev && x === prev.right + 1 && Math.abs(prev.top - top) + Math.abs(prev.bottom - bottom) < 1.3 * gap) {
       prev.right = x;
@@ -866,25 +871,28 @@ function openHead(page, rows, cx, cy, gap) {
   return area >= 4 && white > area * 0.48;
 }
 
-function readStem(page, box, stave, rows, stem) {
+function readStem(page, box, stave, rows, stem, extended = false) {
   const g = stave.gap;
   let best;
   for (const up of [true, false]) {
     const cx = stem.x + (up ? -0.56 : 0.56) * g;
     if (cx < box.left || cx > box.right) continue;
     const candidates = [];
-    for (let step = -6; step <= 14; ++step) {
+    for (let step = extended ? -8 : -6; step <= (extended ? 16 : 14); ++step) {
       const cy = stave.bottom - step * 0.5 * g;
       if (
         cy < box.top ||
         cy > box.bottom ||
-        (up ? cy - stem.top : stem.bottom - cy) < 2.35 * g ||
+        (up ? cy - stem.top : stem.bottom - cy) < (extended ? 2.2 : 2.35) * g ||
         (up ? cy - stem.bottom : stem.top - cy) > 0.55 * g
       )
         continue;
       const offsets = [-0.1, 0, 0.1];
       const black = Math.max(...offsets.map((dx) => headFit(page, stave, rows, cx + dx * g, step, 'black')));
-      const half = Math.max(...offsets.map((dx) => headFit(page, stave, rows, cx + dx * g, step, 'half')));
+      let half = Math.max(...offsets.map((dx) => headFit(page, stave, rows, cx + dx * g, step, 'half')));
+      // Ink between two neighboring half notes can resemble one filled
+      // note. Require an actual opening in each independently fitted head.
+      if (extended && half >= .71 && openHead(page, rows, cx, cy, g)) half += .085;
       const fit = Math.max(black, half);
       if (fit >= 0.77 && hasLedgerLines(page, box, stave, step, cx)) {
         candidates.push({
@@ -1108,7 +1116,7 @@ function readNoteEvents(page, box, stave, rows, adjacentColumn) {
       beamed != null
         ? Math.min(beams[i] ?? 1, beams[i - 1] ?? 1)
         : flagDuration(page, box, stave, note);
-    return { steps: note.heads.map((h) => h.step), duration, x: note.stem.x, headX: note.stem.x + (note.up ? -.56 : .56)*g };
+    return { steps: note.heads.map((h) => h.step), duration, stem: note.up ? 1 : -1, x: note.stem.x, headX: note.stem.x + (note.up ? -.56 : .56)*g };
   });
 }
 
@@ -1300,6 +1308,18 @@ function octaveBracketsAbove(page, stave) {
         let depth = 1;
         while (depth < 2 * g && page.ink[(y + depth) * page.width + xx]) ++depth;
         if (depth < 0.40 * g || depth >= 2 * g) continue;
+        // Text above a choir system can look like a series of dashes.
+        // Most of an octave rule's ink should have clear space on both sides.
+        if (page.practice) {
+          const distance = Math.max(1, Math.round(.28 * g));
+          let ink = 0, clear = 0;
+          for (let k = first; k < start; ++k) {
+            if (!page.ink[y * page.width + k]) continue;
+            ++ink;
+            if (!page.ink[(y-distance)*page.width+k] && !page.ink[(y+distance)*page.width+k]) ++clear;
+          }
+          if (clear < .72 * ink) continue;
+        }
         const left = octaveLabelStart(page, first, y, g);
         if (left != null) spans.push({left, right:x + 0.5 * g});
         break;
@@ -1461,12 +1481,93 @@ function openingClef(page, list, stave, rows, expected) {
   return {i,clef};
 }
 
-function readStaff(rawPage, rawStave, prevMeter, prevFifths, barColumns, neighbors) {
+// For rehearsal, look for two written voices sharing a column. The ordinary
+// projection clips away lyrics, but also the tips of stems above ledger lines.
+// Revisit only a narrow musical symbol in the original pixels. Its head must
+// match the staff grid and every intervening ledger line, including unisons.
+function rehearsalColumn(raw, box, stave, rows) {
+  const g = stave.gap;
+  const width = box.right - box.left + 1;
+  if (width < .88*g || width > 3.25*g) return null;
+  // An opposing stem can extend a couple of pixels past the clipped head
+  // below it. Accept shorter strokes only with a second, opposing voice.
+  const extended = {
+    left: Math.max(0, box.left - 2), right: Math.min(raw.width - 1, box.right + 2),
+    top: rows[0], bottom: rows.at(-1),
+  };
+  const stems = stemsIn(raw, extended, g, false, 2.3)
+    .filter(stroke => stroke.bottom >= stave.top - 4.5*g && stroke.top <= stave.bottom + 4.5*g);
+  if (!stems.length && width >= 1.4*g && width <= 2.35*g) {
+    // Whole notes have no stems. Match their fixed size at staff positions
+    // instead of fitting one large glyph to a stack of separate heads.
+    const cx = (box.left + box.right) / 2;
+    const heads = [];
+    for (let step = -8; step <= 16; ++step) {
+      const cy = stave.bottom - step*g/2;
+      if (cy < box.top || cy > box.bottom || !hasLedgerLines(raw, box, stave, step, cx)) continue;
+      const fit = headFit(raw, stave, rows, cx, step, 'whole');
+      if (fit >= .74 && openHead(raw, rows, cx, cy, g)) heads.push(step);
+    }
+    if (heads.length === 2 && heads[1] - heads[0] >= 2)
+      return [{steps: heads, duration:4, stem:0, headX:cx}];
+  }
+  if (stems.length < 2 || stems.length > 8) return null;
+  const found = [];
+  for (const stroke of stems) {
+    let note;
+    try { note = readStem(raw, extended, stave, rows, stroke, true); }
+    catch { continue; }
+    if (note.heads.length > 2) continue;
+    // Ledger ink may be disconnected from the tightly clipped column,
+    // but the full readStem check above requires each printed ledger.
+    note.heads = note.heads.filter(({step}) => {
+      const y = stave.bottom - step*g/2;
+      if (y < (stave.clipTop ?? 0) || y > (stave.clipBottom ?? raw.height)) return false;
+      return step < -1 || step > 9 || (y >= box.top - g && y <= box.bottom + g);
+    });
+    if (!note.heads.length) continue;
+    // Resampling may split a stem into adjacent strokes. Keep its far tip.
+    const prior = found.find(n => n.up === note.up && Math.abs(n.stem.x - stroke.x) < .25*g);
+    if (prior) {
+      if (note.up ? prior.stem.top <= stroke.top : prior.stem.bottom >= stroke.bottom) continue;
+      found.splice(found.indexOf(prior), 1);
+    }
+    found.push({...note, headX:stroke.x + (note.up ? -.56 : .56)*g});
+  }
+  if (found.length !== 2 || found[0].up === found[1].up ||
+      Math.abs(found[0].headX - found[1].headX) > 1.6*g) return null;
+  // Touching heads can match both stems. Honor an unambiguous match first,
+  // even when the voices cross. Use pitch order only if both stems match
+  // both heads. A shared single head with two stems is a written unison.
+  if (new Set(found.flatMap(n => n.heads.map(h => h.step))).size > 2) return null;
+  return found.map((n, i) => {
+    const other = found[1-i];
+    let [head] = n.heads;
+    if (n.heads.length === 2) {
+      head = other.heads.length === 1 ? n.heads.find(h => h.step !== other.heads[0].step)
+        : n.heads.reduce((a, b) => (a.step > b.step) === n.up ? a : b);
+    }
+    // Opposing heads and ledger ink must not be counted as flags.
+    return {steps:[head.step], duration:head.duration, stem:n.up ? 1 : -1, headX:n.headX, x:n.stem.x};
+  });
+}
+
+function readStaff(rawPage, rawStave, prevMeter, prevFifths, barColumns, neighbors, practice) {
   try {
     const reg = staveRegions(rawPage, rawStave);
     const list = splitJoinedBarlines(reg, barColumns);
     const octaveSpans = octaveBracketsAbove(rawPage, rawStave);
     const { offLine: rows, maskedPage: page, effectiveStave: stave } = reg;
+    const rehearsalRows = [];
+    if (practice) {
+      // Stem tips can extend across the midpoint between two close staves.
+      // Head centers must stay on their own side of that boundary.
+      const top = Math.max(0, Math.ceil((stave.clipTop ?? 0) - 1.5*stave.gap), Math.floor(stave.top - 7*stave.gap));
+      const bottom = Math.min(page.height-1, Math.floor((stave.clipBottom ?? page.height-1) + 1.5*stave.gap),
+                              Math.ceil(stave.bottom + 7*stave.gap));
+      for (let y = top; y <= bottom; ++y)
+        if (!stave.lines.some(line => y >= line.top && y <= line.bottom)) rehearsalRows.push(y);
+    }
     let {i,clef} = openingClef(page, list, stave, rows);
     // Only a normal optical read may corroborate the same staff on a neighboring system.
     rawStave.readClef = clef;
@@ -1530,6 +1631,7 @@ function readStaff(rawPage, rawStave, prevMeter, prevFifths, barColumns, neighbo
     pending = [];
   const geometry=new WeakMap();
   let previousBarX;
+  let voices = null;
   function closeBar() {
     if (!time && !notes.length) {
       pending = [];
@@ -1545,6 +1647,8 @@ function readStaff(rawPage, rawStave, prevMeter, prevFifths, barColumns, neighbo
       time = capacity;
       uncertainBar = true;
     }
+    if (voices && Math.abs(voices[1] - voices[-1]) > .01) uncertainBar = true;
+    voices = null;
     bars.push({ notes, duration: time, uncertain: uncertainBar });
     notes = [];
     time = 0;
@@ -1566,9 +1670,12 @@ function readStaff(rawPage, rawStave, prevMeter, prevFifths, barColumns, neighbo
       pending.push(alter);
       continue;
     }
-    const rest = restValue(page, box, stave, rows, capacity);
+    const paired = practice && rehearsalColumn(rawPage, box, stave, rehearsalRows);
+    const rest = paired ? null : restValue(page, box, stave, rows, capacity);
     let events;
-    if (rest) {
+    if (paired) {
+      events = paired;
+    } else if (rest) {
       events = [{ steps: [], duration: rest }];
     } else {
       try {
@@ -1580,14 +1687,30 @@ function readStaff(rawPage, rawStave, prevMeter, prevFifths, barColumns, neighbo
       }
     }
     if (dot(list[i + 1], stave) && list[i + 1].left - box.right < 1.25 * stave.gap) {
-      events.at(-1).duration *= 1.5;
+      if (paired?.length === 2) {
+        uncertainBar = true;
+        for (const event of events) event.duration *= 1.5;
+      } else events.at(-1).duration *= 1.5;
       ++i;
     }
+    if (paired?.length === 2) {
+      if (voices && Math.abs(voices[1] - voices[-1]) > .01) uncertainBar = true;
+      voices = {1:time, '-1':time};
+    }
     for (const ev of events) {
+      if (voices && !ev.stem) {
+        if (Math.abs(voices[1] - voices[-1]) > .01) uncertainBar = true;
+        voices = null;
+      }
+      const attack = voices ? voices[ev.stem] : time;
       if (pending.length && ev.steps.length) {
+        // A mark printed before simultaneous voices can belong to either one.
+        const steps = paired ? paired.flatMap(e => e.steps) : ev.steps;
         for (const p of pending) {
-          const matchStep = ev.steps.find((stStep) => Math.abs(stStep - p.step) <= 1);
+          const matchStep = paired && steps.includes(p.step)
+            ? p.step : steps.find(step => Math.abs(step - p.step) <= 1);
           if (matchStep !== undefined) alters.set(matchStep, p.alter);
+          if (paired && matchStep !== p.step) uncertainBar = true;
         }
         pending = [];
       }
@@ -1598,11 +1721,15 @@ function readStaff(rawPage, rawStave, prevMeter, prevFifths, barColumns, neighbo
         const pc = ((diatonic % 7) + 7) % 7;
         const midi = octaveShift + 12 * (Math.floor(diatonic / 7) + 1) + pitchClasses[pc] + (alters.get(step) ?? scale[pc]);
         if (midi >= 0 && midi <= 127) {
-          const note={midi, onset_q:time, dur_q:ev.duration, velocity:80};
+          const note={midi, onset_q:attack, dur_q:ev.duration, velocity:80};
+          if (practice) note.stem = ev.stem || 0;
           notes.push(note); geometry.set(note,{x:ev.headX ?? eventX,step});
         }
       }
-      time += ev.duration;
+      if (voices) {
+        voices[ev.stem] = attack + ev.duration;
+        time = Math.max(voices[1], voices[-1]);
+      } else time += ev.duration;
     }
   }
   closeBar();
@@ -1712,9 +1839,10 @@ function connected(page, upper, lower) {
   );
 }
 
-export async function recognize(image, { signal, previousMeter, previousFifths, previousBpm, scanQuarterTempo } = {}) {
+export async function recognize(image, { signal, previousMeter, previousFifths, previousBpm, scanQuarterTempo, practice = false } = {}) {
   signal?.throwIfAborted();
   async function transcribeStaves(curPage, curStaves) {
+    if (practice) curPage = {...curPage, practice:true};
     try {
       for (let i = 1; i < curStaves.length; ++i) {
         const middle = (curStaves[i - 1].bottom + curStaves[i].top) / 2;
@@ -1731,6 +1859,7 @@ export async function recognize(image, { signal, previousMeter, previousFifths, 
         if (prev && connected(curPage, prev, stave)) systems.at(-1).push(stave);
         else systems.push([stave]);
       }
+      const practiceSystems = [];
       const tracks = {},
         keyChanges = [],
         rhythmReviewMeasures = [],
@@ -1749,6 +1878,8 @@ export async function recognize(image, { signal, previousMeter, previousFifths, 
         await new Promise((resolve) => setTimeout(resolve, 0));
         signal?.throwIfAborted();
         const parts = [];
+        const staves = practice ? system.map(() => ({label:'', notes:[]})) : null;
+        const startQ = time;
         const barColumns = systemBarColumns(curPage, system);
         for (const [sIdx, stave] of system.entries()) {
           if (sIdx > 0 && sIdx % 4 === 0) {
@@ -1759,7 +1890,7 @@ export async function recognize(image, { signal, previousMeter, previousFifths, 
           try {
             const adjacent = [systems[systemIndex-1], systems[systemIndex+1]];
             const neighbors = adjacent.every(s => s?.length === system.length) ? adjacent.map(s => s[sIdx]) : null;
-            part = readStaff(curPage, stave, meter, fifths, barColumns, neighbors);
+            part = readStaff(curPage, stave, meter, fifths, barColumns, neighbors, practice);
             part.staffIndex = sIdx;
             hasRepeats ||= part.hasRepeats;
           } catch (err) {
@@ -1834,7 +1965,11 @@ export async function recognize(image, { signal, previousMeter, previousFifths, 
               if(prior && Math.abs(prior.onset_q+prior.dur_q-timed.onset_q)<.001) {
                 prior.dur_q=timed.onset_q+timed.dur_q-prior.onset_q;
                 emitted.set(note,prior);
-              } else {track.push(timed);emitted.set(note,timed);}
+              } else {
+                track.push(timed);
+                emitted.set(note,timed);
+                if (practice) staves[part.staffIndex].notes.push(timed);
+              }
             }
           }
           if (parts.length < system.length) missingStaffMeasures.push(bars + 1);
@@ -1843,6 +1978,7 @@ export async function recognize(image, { signal, previousMeter, previousFifths, 
           time += duration;
           ++bars;
         }
+        if (practice) practiceSystems.push({startQ, endQ:time, staves});
       }
       const hasNotes = Object.values(tracks).some((notes) => notes.length);
       const sawClef = curStaves.some((st) => Boolean(st.hasClef));
@@ -1857,6 +1993,7 @@ export async function recognize(image, { signal, previousMeter, previousFifths, 
         bars,
         time,
         firstStaffError,
+        practiceSystems,
         omittedPrintedBars,
         unreadableSystem,
         missingStaffMeasures,
@@ -1932,5 +2069,6 @@ export async function recognize(image, { signal, previousMeter, previousFifths, 
     bars: out.bars,
     lengthQ: out.time,
     tracks: out.tracks,
+    ...(practice ? {practiceSystems:out.practiceSystems} : {}),
   };
 }

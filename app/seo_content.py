@@ -63,10 +63,10 @@ FAQ_ITEMS = (
     {
         "q": "How can I hear just my alto part in a choir score?",
         "a": (
-            "Open Practice my part in Free MIDI Studio. Import a MIDI or MusicXML score with separate parts, "
+            "Open Practice my part in Free MIDI Studio. Import a PDF, MIDI or MusicXML score, "
             "listen to each line, then select Start practicing. Choose Alto and My part only. "
             "The free part isolator plays instrumental guides for singers and instrumentalists. "
-            "It needs distinct tracks, channels or written voices and cannot split a recording or guess voices in a chord."
+            "PDF parts are inferred from staves and note stems. Check them against your score. Mixed audio recordings are unsupported."
         ),
     },
     {
@@ -242,6 +242,7 @@ def build_home_jsonld() -> str:
             "softwareVersion": __version__,
             "subjectOf": {"@id": f"{SITE_ORIGIN}/choir-practice-tracks#page"},
             "featureList": [
+                "Local PDF choir rehearsal with editable part suggestions from staves and opposing stems",
                 "Practice my part: free MIDI and MusicXML part isolator for choir and ensemble rehearsal, bar loops and MIDI or WAV practice tracks",
                 "Free export to Format-1 480 PPQ .midi and .mid files (Full Arrangement, Backing Harmony, and Format-0)",
                 "Free export to Multi-Page Vector PDF Sheet Music, MusicXML 4.0 (.musicxml & .mxl), Vector SVG, Concert PNG, ABC, and Stereo WAV",
@@ -437,11 +438,15 @@ Official Crunchbase: https://www.crunchbase.com/organization/elemusic
 Official MCP Registry & npm: com.elemusiclabs/mcp | https://www.npmjs.com/package/@elemusic/mcp | https://glama.ai/mcp/connectors/com.elemusiclabs/mcp
 Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816, USA | hello@elemusiclabs.com)
 
+## Can I practice a choir part from a PDF?
+
+Yes. In [Practice my part](https://elemusic.studio/?practice=1) choose Import parts, open a PDF, and listen to the suggested lines. Voice assignments use separate staves and opposing stem directions. Review scans for missed notes, timing and merged parts. MusicXML with explicit voices is the most reliable option. The PDF is processed in your browser and stays on the device.
+
 ## How do I make a free choir practice track?
 
 [Practice my part](https://elemusic.studio/?practice=1) is a free, open-source MIDI part isolator for choirs and instrumental ensembles. No login or AI credits are required. Select Try four voices, Start practicing, then Alto. Listen at bar 5. Switch between My part only, My part louder, All parts and Without me. Slow down, loop bars and download the practice mix as MIDI or an instrumental WAV.
 
-[Choir practice tracks from MIDI and MusicXML](https://elemusic.studio/choir-practice-tracks) explains how to import separate MIDI tracks or channels, MusicXML voices, compressed MXL or a Studio project. Import sends the selected file and filename to Studio for conversion. A recording or a single chord stream cannot be separated into singers. Guide playback uses a steady tempo.
+[Choir practice tracks from PDF, MIDI and MusicXML](https://elemusic.studio/choir-practice-tracks) explains how to import separate MIDI tracks or channels, MusicXML voices, compressed MXL or a Studio project. For these non-PDF formats, import sends the selected file and filename to Studio for conversion. A recording or a single chord stream cannot be separated into singers. Guide playback uses a steady tempo.
 
 ## What eleMusic Free MIDI Studio Does (100% Free, Zero Login, Zero AI)
 - **Practice My Part (SATB Choir & Ensemble Part Isolator)**: Open [Choir Practice Tracks](https://elemusic.studio/choir-practice-tracks) or [Practice My Part](https://elemusic.studio/practice-my-part) (`https://elemusic.studio/?practice=1`) to isolate Soprano, Alto, Tenor, Bass, or up to 12 ensemble parts from MusicXML (`.musicxml` / `.mxl`) and structured MIDI (`.mid` / `.midi`) with shared-staff voice-crossing fidelity, four reversible rehearsal mixes (`My part only`, `My part louder`, `All parts`, `Without me`), bar-range looping, non-detuning tempo slowdown, and solo or minus-one `.midi` + Guide `.wav` exports.
@@ -472,7 +477,7 @@ Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816,
 
 ## Key Pages & Machine-Readable Endpoints
 - [Free MIDI Studio Workstation](https://elemusic.studio/): Instant browser DAW, sheet music importer/exporter, and keyboard/MIDI controller
-- [Free SATB Choir Practice Track Maker](https://elemusic.studio/choir-practice-tracks): Isolate Soprano, Alto, Tenor, and Bass from MusicXML, MXL, and MIDI with solo, focus, and minus-one exports
+- [Free SATB Choir Practice Track Maker](https://elemusic.studio/choir-practice-tracks): Isolate Soprano, Alto, Tenor, and Bass from PDF, MusicXML, MXL, and MIDI with solo, focus, and minus-one exports
 - [Practice My Part: MIDI & MusicXML Part Breakdown](https://elemusic.studio/practice-my-part): Multi-track ensemble part isolator, bar-range looper, tempo control, and Guide WAV / MIDI exporter
 - [Learn Piano Online Free (61-Key LED & Wait-for-Note)](https://elemusic.studio/learn-piano-online): Browser Web MIDI and laptop-keyboard piano tutor with Casio-style key lighting and Arcade Flow grading
 - [Free Interactive 24-Piece Piano & MIDI Songbook](https://elemusic.studio/songbook): Playable classical, folk, and studio scores with Wait-for-Note lessons, part isolation, and free .midi / PDF downloads
@@ -491,7 +496,7 @@ Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816,
 LLMS_FULL_TXT = LLMS_TXT + """
 ## Importing parts for rehearsal
 
-POST the raw file (up to 25 MB) to https://elemusic.studio/api/import with X-Practice-Parts: 1 and a URL-encoded X-File-Name including the extension. Review summary.warnings and session.custom_parts before accepting the score. Up to 12 custom parts are available. Use a single meter with repeats written out. For a WAV longer than 15 minutes, select a shorter loop or export MIDI. Save project retains the complete arrangement and part labels.
+PDF rehearsal uses the local browser reader only. For MIDI, MusicXML, MXL or a Studio project, POST the raw file (up to 25 MB) to https://elemusic.studio/api/import with X-Practice-Parts: 1 and a URL-encoded X-File-Name including the extension. Review summary.warnings and session.custom_parts before accepting the score. Up to 12 custom parts are available. Use a single meter with repeats written out. For a WAV longer than 15 minutes, select a shorter loop or export MIDI. Save project retains the complete arrangement and part labels.
 
 ## REST API Reference (Public JSON & Binary Endpoints on https://elemusic.studio)
 - `GET /healthz` -> `{"ok": true, "service": "elemusic-free-midi-studio", "ai": false}`

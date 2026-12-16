@@ -103,10 +103,12 @@
       if (!file || pickBtn.disabled) { return; }
       if (openPractice) {
         var extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
-        if (file.size < 1 || file.size > 25 * 1024 * 1024 || !inputEl.accept.split(",").includes(extension)) {
+        var accepted = inputEl.accept.toLowerCase().split(",");
+        var isPdf = file.type === "application/pdf" && accepted.includes(".pdf");
+        if (file.size < 1 || file.size > 25 * 1024 * 1024 || (!isPdf && !accepted.includes(extension))) {
           var statusEl = document.getElementById("wf-status-msg");
           statusEl.hidden = false;
-          statusEl.textContent = "Choose a nonempty MIDI, MusicXML, MXL or Studio project file up to 25 MB.";
+          statusEl.textContent = "Choose a nonempty MIDI, MusicXML, MXL, PDF or Studio project file up to 25 MB.";
           return;
         }
         pickBtn.disabled = true;

@@ -1,7 +1,7 @@
-import {recognize} from "./local-pdf-omr.mjs";
+import {recognize} from "./local-pdf-omr.mjs?v=1.3.0";
 import {scanQuarterTempo} from "./local-pdf-tempo.mjs";
-import {extractVectorPage} from "./local-pdf-vector.mjs";
-import {formatPdfLyricItems, readNotationPages} from "./local-pdf-notation.mjs";
+import {extractVectorPage} from "./local-pdf-vector.mjs?v=1.3.0";
+import {formatPdfLyricItems, readNotationPages} from "./local-pdf-notation.mjs?v=1.3.0";
 
 // Keep this choice stable: the older build itself polyfills Promise.withResolvers.
 const needsLegacyPdf = typeof Promise.withResolvers !== "function";
@@ -32,7 +32,7 @@ async function readScan(page, options) {
   }
 }
 
-export async function readPdf(file, {signal, onProgress, maxNotes = 12000, forceLegacy = false} = {}) {
+export async function readPdf(file, {signal, onProgress, maxNotes = 12000, forceLegacy = false, practice = false} = {}) {
   if (file.size > 32 * 1024 * 1024) throw Error("Choose a PDF of up to 32 MiB.");
   const bytes = new Uint8Array(await file.arrayBuffer());
   signal?.throwIfAborted();
@@ -50,10 +50,38 @@ export async function readPdf(file, {signal, onProgress, maxNotes = 12000, force
   let pageNumber = 0;
   const review = {rhythmMeasures:[], measureStarts:[], skippedScans:[], signatures:[], repeats:false, lyricItems:[]};
   const result = {title:"Local arrangement", tracks:{}, bars:0, pdfReview:review};
-  const options = {signal, scanQuarterTempo};
+  const options = {signal, scanQuarterTempo, practice};
+  if (practice) {
+    result.practiceSystems = [];
+    review.scanPages = [];
+  }
   let offset = 0, count = 0;
   const vectorPages = [];
-  function append(decoded) {
+  function append(decoded, scanPage = null) {
+    if (practice) {
+      if (scanPage !== null) review.scanPages.push(scanPage);
+      for (const m of decoded.missingStaffMeasures || [])
+        (review.missingStaffMeasures ||= []).push(result.bars + m);
+      if (decoded.meter !== (result.meter || decoded.meter) ||
+          (decoded.finalMeter && decoded.finalMeter !== decoded.meter)) review.mixedMeter = true;
+      // A batch can comprise many engraved pages, or a single raster page.
+      // Keep note time relative to the score and retain stems until the part review.
+      const systems = decoded.practiceSystems;
+      if (!systems?.length) {
+        review.unsplit = true;
+      } else {
+        for (const system of systems) {
+          result.practiceSystems.push({
+            startQ: offset + system.startQ, endQ: offset + system.endQ,
+            uncertain: Boolean(system.uncertain),
+            staves: system.staves.map(staff => ({
+              label: staff.label,
+              notes: staff.notes.map(note => ({...note, onset_q: offset + note.onset_q}))
+            }))
+          });
+        }
+      }
+    }
     if (!result.meter) {
       result.meter = decoded.meter;
       result.bpm = decoded.bpm;
@@ -97,21 +125,29 @@ export async function readPdf(file, {signal, onProgress, maxNotes = 12000, force
   async function finishEngraving(pdf) {
     if (!vectorPages.length) return;
     const batch = vectorPages.splice(0, vectorPages.length);
+    let decoded;
     try {
-      append(readNotationPages(batch, options));
+      decoded = readNotationPages(batch, options);
     } catch (vecError) {
+      // Only recognition may fall back. A size limit or cancellation during
+      // append must never append the same notes a second time.
+      signal?.throwIfAborted();
       if (!pdf) throw vecError;
       for (const geom of batch) {
         const fallbackPage = await pdf.getPage(geom.pageNumber);
         try {
-          append(await readScan(fallbackPage, options));
+          append(await readScan(fallbackPage, options), geom.pageNumber);
         } catch (scanErr) {
-          if (scanErr.code !== "NO_STAFF") throw vecError;
+          signal?.throwIfAborted();
+          if (scanErr.code !== "NO_STAFF") throw (practice ? scanErr : vecError);
+          if (practice) review.skippedScans.push(geom.pageNumber);
         } finally {
           fallbackPage.cleanup();
         }
       }
+      return;
     }
+    append(decoded);
   }
   try {
     const pdf = await task.promise;
@@ -122,7 +158,7 @@ export async function readPdf(file, {signal, onProgress, maxNotes = 12000, force
       signal?.throwIfAborted();
       const page = await pdf.getPage(pageNumber);
       try {
-        const geometry = await extractVectorPage(page, pdfjs, {signal});
+        const geometry = await extractVectorPage(page, pdfjs, {signal, practice});
         if (geometry.emptyOps && !useLegacy) {
           const retryErr = new Error("Bilevel stream requires compatibility PDF decoder.");
           retryErr.retryLegacy = true;
@@ -136,12 +172,12 @@ export async function readPdf(file, {signal, onProgress, maxNotes = 12000, force
         } else {
           await finishEngraving(pdf);
           try {
-            append(await readScan(page, options));
+            append(await readScan(page, options), pageNumber);
           } catch (error) {
             // Clear text front matter may contain a logo. For image-only material, tell
             // the musician which unrecognized pages were left out of the transcription.
             if (error.code !== "NO_STAFF" || geometry.staves.length) throw error;
-            if (geometry.hasLargeImage) review.skippedScans.push(pageNumber);
+            if (practice || geometry.hasLargeImage) review.skippedScans.push(pageNumber);
           }
         }
       } finally {
@@ -151,6 +187,7 @@ export async function readPdf(file, {signal, onProgress, maxNotes = 12000, force
     }
     pageNumber = pages;
     await finishEngraving(pdf);
+    if (practice) result.lengthQ = offset;
     if (!count) {
       if (/\/JPXDecode\b/.test(new TextDecoder("latin1").decode(bytes))) {
         throw Error("This PDF uses JPEG2000 page images that cannot be decoded offline. Re-save or print to standard PDF first.");
@@ -166,7 +203,7 @@ export async function readPdf(file, {signal, onProgress, maxNotes = 12000, force
     if (!useLegacy && (error.retryLegacy || error.name === "Jbig2Error" || /jbig2|ccitt/i.test(error.message || ""))) {
       await task.destroy().catch(() => {});
       signal?.removeEventListener("abort", cancel);
-      return await readPdf(file, {signal, onProgress, maxNotes, forceLegacy: true});
+      return await readPdf(file, {signal, onProgress, maxNotes, practice, forceLegacy: true});
     }
     if (!pageNumber) {
       if (error.message === "Choose a PDF excerpt with up to 64 pages.") throw error;

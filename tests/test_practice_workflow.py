@@ -31,7 +31,7 @@ def test_practice_page_answers_match_visible_copy_and_link_both_ways():
     assert 'href="/?practice=1"' in html
     assert 'data-handoff-practice="1"' in html
     assert 'utm_content=workflow_choir_practice_tracks_create' not in html
-    assert '<h1>Free choir practice tracks from MIDI and MusicXML</h1>' in html
+    assert '<h1>Free choir practice tracks from PDF, MIDI and MusicXML</h1>' in html
     graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)[1])["@graph"]
     nodes = {node["@id"]: node for node in graph if "@id" in node}
     assert nodes[URL + "#page"]["url"] == URL

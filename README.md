@@ -15,10 +15,11 @@
 
 ## Practice my part
 
-[Make choir practice tracks from MIDI and MusicXML](https://elemusic.studio/choir-practice-tracks) with the open-source part isolator in v1.2.0. The same controls work for instrumental ensembles.
+[Make choir practice tracks from PDF, MIDI and MusicXML](https://elemusic.studio/choir-practice-tracks) with the open-source part isolator in v1.3.0. The same controls work for instrumental ensembles.
 
 Open [free MIDI rehearsal](https://elemusic.studio/?practice=1) or choose **Practice my part** in Studio. Select **Try four voices** for an eight-bar example. Play Alto at bar 5 to hear it cross Soprano, then meet on the same G. Use **My part only**, **My part louder**, **All parts** or **Without me** without changing the editor's original track mutes.
 
+- **PDF rehearsal**. In **Practice my part**, choose **Import parts** and open a printed or scanned PDF up to 25 MB. The browser reads the PDF locally. Listen before confirming. Separate staves and opposing stems can identify independent voices. Two paired staves can suggest SATB. A shared stem, a scan or a change in layout can leave lines combined or rhythms uncertain. Use a clear, consistent excerpt and check against the page. For explicit voice identities, prefer MusicXML. The editor's ordinary PDF import remains available for arranging.
 - Choose **Import parts** for MIDI, MusicXML, compressed MXL or a Studio project. The selected file and filename go to the Studio conversion endpoint. Listen, name the parts and optionally group related lines. Cancel to keep the current arrangement. The ordinary **Import Sheet / MIDI** workflow remains available for arranging, PDFs and photos.
 - Rehearsal preserves written voices and distinct MIDI tracks or channels. Chords in one anonymous stream stay together. A singer's identity cannot be recovered from pitch order alone. Instrumental guides follow a steady tempo. For a changing meter or complex jumps, use a section in a single meter with repeats written out. Import up to 12 additional parts.
 - Select a part, tap a bar number to jump there or loop a range. **Download MIDI** and **Guide WAV** follow the practice mix and tempo. When looping, both download the chosen bars. For WAV guides over 15 minutes, use a range or export the whole MIDI. **Save project** keeps all tracks and labels, including parts temporarily inaudible in the practice mix.

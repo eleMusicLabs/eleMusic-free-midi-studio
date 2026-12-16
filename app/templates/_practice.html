@@ -5,14 +5,17 @@
       <h2 id="ms-practice-heading">Practice my part</h2>
     </div>
     <div class="pr-line pr-open">
-      <button type="button" id="ms-practice-import" class="button small-btn">Import parts</button>
-      <input id="ms-practice-file" type="file" hidden accept=".mid,.midi,.musicxml,.xml,.mxl,.json,.elemusic-midi" aria-describedby="ms-practice-privacy">
+      <button type="button" id="ms-practice-import" class="button small-btn" aria-describedby="ms-practice-privacy">Import parts</button>
+      <input id="ms-practice-file" type="file" hidden accept=".pdf,application/pdf,.mid,.midi,.musicxml,.xml,.mxl,.json,.elemusic-midi" aria-describedby="ms-practice-privacy">
       <button type="button" id="ms-practice-demo" class="button small-btn quiet">Try four voices</button>
       <button type="button" id="ms-practice-close" class="pr-quiet" aria-label="Close practice">Close</button>
     </div>
   </div>
-  <p class="pr-sub" id="ms-practice-privacy">Import MIDI, MusicXML, MXL or a Studio project to keep the individual lines. Studio receives the file and filename for conversion. <a href="/privacy">File privacy</a></p>
-  <div id="ms-practice-message" role="status" aria-live="polite"></div>
+  <p class="pr-sub" id="ms-practice-privacy">PDF sheet music stays on this device. For MIDI, MusicXML, MXL and Studio projects, Studio receives the file and filename for conversion. <a href="/privacy">File privacy</a></p>
+  <div class="pr-line">
+    <div id="ms-practice-message" role="status" aria-live="polite"></div>
+    <button type="button" id="ms-practice-cancel-read" class="pr-quiet" hidden>Cancel import</button>
+  </div>
   <p class="pr-sub" id="ms-practice-empty">Import a piece or try four voices to get started.</p>
   <div id="ms-practice-work">
     <div class="pr-line pr-track">
@@ -66,12 +69,16 @@
     {% endif %}
   </div>
 </section>
-<dialog id="ms-practice-review" class="practice pr-dialog" aria-labelledby="ms-practice-review-heading">
+<dialog id="ms-practice-review" class="practice pr-dialog" aria-labelledby="ms-practice-review-heading" aria-describedby="ms-practice-warning">
   <form id="ms-practice-form">
     <p class="pr-tag" id="ms-practice-source"></p>
-    <h2 id="ms-practice-review-heading">Check your parts</h2>
+    <h2 id="ms-practice-review-heading" tabindex="-1" autofocus>Check your parts</h2>
     <p class="pr-sub">Listen to each line and edit its name. To practice several lines together, give them the same group name.</p>
-    <div id="ms-practice-warning" role="status"></div>
+    <ul id="ms-practice-warning"></ul>
+    <div id="ms-practice-satb-options" class="pr-line" hidden>
+      <button type="button" class="pr-quiet" id="ms-practice-satb" aria-describedby="ms-practice-satb-hint">Name as SATB</button>
+      <span id="ms-practice-satb-hint" class="pr-sub" role="status"></span>
+    </div>
     <div id="ms-practice-rows"></div>
     <div class="pr-line pr-actions">
       <button id="ms-practice-confirm" type="submit" class="button small-btn">Start practicing</button>

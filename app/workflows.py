@@ -276,19 +276,19 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "path": "/choir-practice-tracks",
         "nav_label": "Choir Practice Tracks",
         "kicker": "Practice my part · Free MIDI rehearsal",
-        "h1": "Free choir practice tracks from MIDI and MusicXML",
-        "page_title": "Free Choir Practice Tracks from MIDI and MusicXML | eleMusic",
+        "h1": "Free choir practice tracks from PDF, MIDI and MusicXML",
+        "page_title": "Free Choir Practice Tracks from PDF, MIDI and MusicXML | eleMusic",
         "page_description": (
-            "Solo soprano, alto, tenor or bass, hear your part louder or sing with it muted. "
+            "Open a choir PDF, MIDI or MusicXML score. Hear your part alone, louder or muted. "
             "Loop tricky bars and download MIDI or WAV practice tracks free. No login."
         ),
         "lead": (
             "Hear soprano, alto, tenor or bass alone, louder or muted. "
-            "Practice my part is a free MIDI part isolator for scores with separate lines."
+            "Drop a PDF, MIDI or MusicXML score below. Listen to the suggested parts before you start."
         ),
         "drop_title": "Choose or drop a score",
-        "drop_hint": "MIDI, MusicXML, MXL or Studio projects up to 25 MB. Studio receives your file and filename for conversion.",
-        "accept": ".mid,.midi,.musicxml,.xml,.mxl,.json,.elemusic-midi",
+        "drop_hint": "Up to 25 MB. PDFs stay on this device. Studio receives MIDI, MusicXML, MXL and project files with their filenames for conversion.",
+        "accept": ".mid,.midi,.musicxml,.xml,.mxl,.json,.elemusic-midi,.pdf,application/pdf",
         "button_label": "Choose a file",
         "launch_href": "/?practice=1",
         "launch_label": "Open Practice my part",
@@ -296,6 +296,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "handoff_practice": True,
         "specs_heading": "What works with the part isolator?",
         "specs": [
+            ("Sheet music PDF", "Studio reads separate staves and looks for up and down stems on shared staves. Check the suggested parts, especially on scans, at crossings and on long notes without stems."),
             ("MIDI", "Separate tracks or channels identify the parts. Notes in a single unnamed channel on one track stay together."),
             ("MusicXML and MXL", "Separate parts and written voices can share a staff. A chord in a single voice stays together."),
             ("Tempo and score length", "Rehearse at a steady tempo in one meter. Import up to 12 additional parts and 512 bars. For meter changes, export one section at a time."),
@@ -324,7 +325,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "faqs": [
             {
                 "q": "How can I hear just the alto part for free?",
-                "a": "Open Practice my part, choose Import parts and review the lines in your MIDI or MusicXML file. Select Alto, My part only and Play. You can practice and download the guide without an account or credits.",
+                "a": "Open Practice my part, choose Import parts and review the lines in your PDF, MIDI or MusicXML file. Select Alto, My part only and Play. You can practice and download the guide without an account or credits.",
             },
             {
                 "q": "Can I make a minus-one rehearsal track?",
@@ -336,11 +337,11 @@ WORKFLOW_PAGES: dict[str, dict] = {
             },
             {
                 "q": "Can I separate two singers on the same staff?",
-                "a": "Yes, if the MusicXML score encodes them as separate voices. In a four-part SATB score on two staves, listen for four distinct lines. If both singers are written as a single chord, ask for a score with separate voices or a MIDI file with separate tracks.",
+                "a": "Often. On a PDF, look for stems pointing in opposite directions on each staff. Listen to each line before accepting the names. If notes share a single stem, try MusicXML with written voices or MIDI with separate tracks.",
             },
             {
-                "q": "Can I start from a hymnal photo or a PDF?",
-                "a": "Use Import Sheet / MIDI in the main Studio to read the page on your device. Check the notes and track assignments first. Practice my part can use the resulting tracks, but a scan can combine voices or shift their timing.",
+                "q": "Can I make choir practice tracks from a scanned PDF?",
+                "a": "Yes. Choose Import parts and open your PDF. Studio reads it on your device. Preview each part and check the notes and timing against the page. Clear digital scores work best. A scan can miss notes or combine voices. For a photo, use Import Sheet / MIDI in the main editor.",
             },
             {
                 "q": "Can I isolate a voice in an MP3 of my choir?",
@@ -419,21 +420,21 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "path": "/practice-my-part",
         "nav_label": "Part Breakdown & Rehearsal",
         "kicker": "100% Free · Multi-Track Part Isolator · Minus-One MIDI & WAV · Zero AI",
-        "h1": "Practice My Part: Free Online MIDI & MusicXML Part Breakdown & Minus-One Mixer",
-        "page_title": "Practice My Part: Free MIDI & MusicXML Part Isolator & Minus-One Mixer | eleMusic Free MIDI Studio",
+        "h1": "Practice my part from PDF, MIDI or MusicXML",
+        "page_title": "Practice My Part | Free PDF, MIDI & MusicXML Part Isolator",
         "page_description": (
-            "Break down multi-track MIDI and MusicXML arrangements by instrument or vocal part free in your browser. "
+            "Rehearse an instrument or vocal part from PDF, MIDI or MusicXML. "
             "Solo your part, play over a minus-one mix, loop measures, slow BPM, and export practice MIDI or WAV."
         ),
         "lead": (
-            "Break down any ensemble MusicXML (.musicxml / .mxl) or multi-track MIDI (.mid / .midi) arrangement into selectable "
+            "Open a PDF score, MusicXML or multi-track MIDI and review the suggested "
             "instrument and vocal lines (Violin II, Clarinet, Horn, Bass, Lead, Harmony, or SATB). Solo your line, bring the band "
             "in quietly behind you, mute your part for true minus-one rehearsal, loop measures, and download practice files free."
         ),
-        "drop_title": "Drop an Ensemble .MID, .MIDI, .MusicXML, or .MXL File to Break Down Parts",
-        "drop_hint": "Supports up to 12 custom parts plus 5 studio tracks. Sends the file and its name to elemusic.studio for conversion.",
-        "accept": ".mid,.midi,.musicxml,.mxl,.xml,.json",
-        "button_label": "Choose MIDI or MusicXML Score",
+        "drop_title": "Choose or drop a PDF, MIDI or MusicXML score",
+        "drop_hint": "Up to 25 MB. PDFs stay on this device. Studio receives other files and their names for conversion.",
+        "accept": ".mid,.midi,.musicxml,.mxl,.xml,.json,.elemusic-midi,.pdf,application/pdf",
+        "button_label": "Choose a score",
         "launch_href": "/?practice=1",
         "launch_label": "Open Practice My Part Mixer",
         "handoff_view": "split",
@@ -444,13 +445,13 @@ WORKFLOW_PAGES: dict[str, dict] = {
             ("Audition & Section Grouping", "5-second instant line audition before import, editable part names, and optional section grouping (for example pairing Violin I + II or Tenor + Bass)"),
             ("Live Rehearsal Controls", "Click-free real-time gain switching across My part only, My part louder (22% backing), All parts, and Without me (minus-one), plus bar ruler jump"),
             ("Speed & Loop Precision", "One-click 75% Slower and Normal BPM buttons, custom 36 to 260 BPM tempo clock with zero audio detuning, and exact measure-range loop bounds"),
-            ("Clean Practice Exports", "Solo and minus-one Format-1 480 PPQ .midi (preserving unison channel separation) and stereo 16-bit Guide .wav downloads"),
+            ("Clean Practice Exports", "Solo and minus-one Format-1 .midi (preserving unison channel separation) and stereo 16-bit Guide .wav downloads"),
         ],
-        "steps_heading": "How to Break Down and Practice Your Part in Any MIDI or MusicXML Score",
+        "steps_heading": "How to practice one part of a score",
         "steps": [
             {
-                "name": "Upload Your Score in Practice Mode",
-                "text": "Drop a .mid, .midi, .musicxml, or .mxl file above (or open any current studio project and click Practice my part) to inspect every track, channel, and written voice.",
+                "name": "Open your score",
+                "text": "Choose a PDF, MIDI or MusicXML file. PDF parts are estimates. Check each line against your score before you practice.",
             },
             {
                 "name": "Audition, Label, or Group Lines",
@@ -468,7 +469,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             },
             {
                 "q": "What happens when two parts play the exact same unison note?",
-                "a": "Because Practice my part preserves distinct source events and channels per part rather than merging pitches on one piano roll, muting Clarinet 1 leaves Clarinet 2's unison note intact on both live playback and exported minus-one MIDI/WAV files.",
+                "a": "When two parts contain the same note, muting Clarinet 1 leaves Clarinet 2 audible in playback and MIDI or WAV downloads. On a PDF, listen to both parts first. One printed notehead can hide a unison.",
             },
             {
                 "q": "Can I slow down fast passages without changing the musical key or pitch?",

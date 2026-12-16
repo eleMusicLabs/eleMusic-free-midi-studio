@@ -221,7 +221,7 @@ window.ElePartPractice = function (host) {
   }
   function close() {
     if (!visible) return;
-    if (request) request.abort();
+    cancelRead();
     stopPreview();
     if (review.open) review.close();
     if (state.playingBack) stop();
@@ -272,13 +272,14 @@ window.ElePartPractice = function (host) {
     if (state.playingBack) stop();
     const notes = Array.from(new Set(warnings || []));
     if (parts.length === 1 && !notes.length) notes.push("One line is available. Chords stay together. For separate parts, use individual tracks or written voices.");
-    el("warning").textContent = notes.join(" ");
+    dom.clear(el("warning"));
+    for (const message of notes) el("warning").appendChild(dom.make("li","",message));
     el("source").textContent = (session?.title || dom.byId("ms-title").value) + " · " + parts.length + (parts.length === 1 ? " line" : " lines");
     dom.clear(el("rows"));
     const rows = parts.map((tr,i) => {
       const row = dom.make("div","pr-map");
       const label = tr.source_label || ("Track " + (i+1));
-      row.appendChild(dom.make("small","",label + " · " + tr.notes.length + " notes"));
+      row.appendChild(dom.make("small","",label + " · " + tr.notes.length + (tr.notes.length === 1 ? " note" : " notes")));
       const field = (text,value) => {
         const lab = dom.make("label","",text);
         const input = dom.make("input");
@@ -306,10 +307,26 @@ window.ElePartPractice = function (host) {
       return {tr,fieldName,group};
     });
     pending = {session,rows};
+    const suggest = session?.pdf_parts && session.suggest_satb && rows.length === 4;
+    el("satb-options").hidden = !suggest;
+    if (suggest) {
+      el("satb").textContent = "Name as SATB";
+      el("satb-hint").textContent = "Use Soprano, Alto, Tenor and Bass in this order if it matches your score.";
+    }
     el("confirm").textContent = session ? "Start practicing" : "Apply changes";
     review.showModal();
     review.scrollTop = 0;
   }
+  el("satb").onclick = () => {
+    if (!pending || el("satb-options").hidden) return;
+    const restore = pending.priorNames;
+    const names = restore || ["Soprano","Alto","Tenor","Bass"];
+    pending.priorNames = restore ? null : pending.rows.map(row => row.fieldName.value);
+    pending.rows.forEach((row,i) => { row.fieldName.value = names[i]; });
+    el("satb").textContent = restore ? "Name as SATB" : "Restore names";
+    el("satb-hint").textContent = restore ? "Previous names restored." :
+      "Named Soprano, Alto, Tenor and Bass. Listen to check the order and edit any name.";
+  };
   function confirm(event) {
     event.preventDefault();
     if (!pending) return;
@@ -318,9 +335,10 @@ window.ElePartPractice = function (host) {
       return tell("Stop recording before changing parts. Your current project is unchanged.");
     }
     const {session,rows} = pending;
-    if (rows.some(r => !clean(r.fieldName.value))) {
-      el("warning").textContent = "Enter a name for each part.";
-      rows.find(r => !clean(r.fieldName.value)).fieldName.focus();
+    const invalid = rows.find(r => !clean(r.fieldName.value));
+    if (invalid) {
+      invalid.fieldName.value = "";
+      invalid.fieldName.reportValidity();
       return;
     }
     if (!session) host.undo();
@@ -343,29 +361,65 @@ window.ElePartPractice = function (host) {
     }
     pending = null;
   }
+  function cancelRead() {
+    if (!request) return;
+    request.abort();
+    request = null;
+    el("cancel-read").hidden = true;
+    tell("");
+  }
+  el("cancel-read").onclick = () => {
+    cancelRead();
+    tell("Import canceled. Your project is unchanged.");
+    el("import").focus();
+  };
   async function read(file) {
-    if (!file) return;
+    if (!file || !visible || review.open) return;
+    cancelRead();
     if (state.recording || state.vocalRecording) return tell("Stop recording before you import parts.");
     if (file.size > 25*1024*1024 || !file.size) return tell("Choose a nonempty file up to 25 MB.");
-    if (!/\.(midi?|mxl|musicxml|xml|json|elemusic-midi)$/i.test(file.name)) return tell("Choose MIDI, MusicXML, MXL or a Studio project. Use Import Sheet / MIDI to review printed scores.");
-    if (request) request.abort();
     const controller = request = new AbortController();
+    const {signal} = controller;
+    el("cancel-read").hidden = false;
+    panel.scrollIntoView({block:"start",behavior:"instant"});
     tell("Reading the parts…");
     try {
-      const response = await fetch(host.url("/api/import"),{
-        method:"POST", signal:controller.signal, body:file,
-        headers:{"Content-Type":"application/octet-stream","X-File-Name":encodeURIComponent(file.name),"X-Practice-Parts":"1"}
-      });
-      const data = await response.json();
-      if (request !== controller || controller.signal.aborted) return;
-      if (!response.ok || !data.ok) throw new Error(data.message || "Could not read this score. Your project is unchanged.");
+      // Check the header before any network call, even for a PDF renamed to .mid.
+      const header = new TextDecoder("latin1").decode(await file.slice(0,16384).arrayBuffer());
+      signal.throwIfAborted();
+      const pdf = /\.pdf$/i.test(file.name) || /^application\/(?:x-)?pdf\b/i.test(file.type) || header.includes("%PDF-");
+      let data;
+      if (pdf) {
+        const onProgress = ratio => {
+          if (!signal.aborted) tell("Reading PDF on this device · " + bound(ratio*100,0,100) + "%");
+        };
+        onProgress(0);
+        const {readPracticePdf} = await import("/static/app/practice-pdf.mjs?v=1.3.0");
+        signal.throwIfAborted();
+        data = await readPracticePdf(file,{signal,onProgress});
+      } else {
+        if (!/\.(midi?|mxl|musicxml|xml|json|elemusic-midi)$/i.test(file.name)) {
+          return tell("Choose PDF, MIDI, MusicXML, MXL or a Studio project.");
+        }
+        const response = await fetch(host.url("/api/import"),{
+          method:"POST", signal, body:file,
+          headers:{"Content-Type":"application/octet-stream","X-File-Name":encodeURIComponent(file.name),"X-Practice-Parts":"1"}
+        });
+        data = await response.json();
+        if (!response.ok) throw new Error(data.message || "Could not read this score. Your project is unchanged.");
+      }
+      if (request !== controller || signal.aborted) return;
+      if (!data.ok) throw new Error(data.message || "Could not read this score. Your project is unchanged.");
       if (!data.session?.practice) throw new Error("Preserving parts is unavailable. Your project is unchanged. Try again after refreshing Studio.");
       tell("");
       reviewLines(data.session,data.summary?.warnings);
     } catch (e) {
-      if (!controller.signal.aborted) tell(e.message || "Could not read these parts.");
+      if (!signal.aborted) tell(e.message || "Could not read these parts.");
     } finally {
-      if (request === controller) request = null;
+      if (request === controller) {
+        request = null;
+        el("cancel-read").hidden = true;
+      }
     }
   }
 
@@ -503,11 +557,11 @@ window.ElePartPractice = function (host) {
   }
   el("open").addEventListener("click", () => open(true));
   el("close").onclick = () => { close(); el("open").focus(); };
-  el("import").onclick = () => { el("file").value = ""; el("file").click(); };
+  el("import").onclick = () => { cancelRead(); el("file").value = ""; el("file").click(); };
   el("file").onchange = () => read(el("file").files[0]);
   el("demo").onclick = () => {
     if (state.recording || state.vocalRecording) return tell("Stop recording before opening the example.");
-    if (request) request.abort();
+    cancelRead();
     const parts = Object.entries({"Soprano":[[0,1,76],[1,1,74],[2,1,72],[3,1,67],[4,2,69],[6,1,72],[7,1,74],[8,1,76],[9,1,77],[10,1,76],[11,1,74],[12,2,72],[14,2,71],[16,1,67],[17,1,69],[18,1,67],[19,1,64],[20,1,65],[21,1,67],[22,1,69],[23,1,67],[24,2,72],[26,2,71],[28,4,72]],"Alto":[[0,1,67],[1,1,67],[2,1,64],[3,1,64],[4,2,65],[6,1,69],[7,1,71],[8,1,72],[9,1,72],[10,1,72],[11,1,69],[12,2,69],[14,2,67],[16,1,69],[17,1,67],[18,1,67],[19,1,60],[20,1,62],[21,1,64],[22,1,65],[23,1,64],[24,2,65],[26,2,67],[28,4,64]],"Tenor":[[0,1,60],[1,1,59],[2,1,55],[3,1,60],[4,2,60],[6,1,60],[7,1,65],[8,1,67],[9,1,69],[10,1,67],[11,1,65],[12,2,65],[14,2,62],[16,1,64],[17,1,64],[18,1,64],[19,1,55],[20,1,57],[21,1,60],[22,1,60],[23,1,60],[24,2,57],[26,2,62],[28,4,55]],"Bass":[[0,1,48],[1,1,43],[2,1,45],[3,1,48],[4,2,41],[6,1,41],[7,1,43],[8,1,48],[9,1,41],[10,1,45],[11,1,50],[12,2,41],[14,2,43],[16,1,45],[17,1,48],[18,1,48],[19,1,48],[20,1,50],[21,1,48],[22,1,41],[23,1,48],[24,2,50],[26,2,43],[28,4,48]]});
     reviewLines({
       title:"Eight bars for four voices", bpm:88, meter:"4/4", bars:8, key:"C",
@@ -518,9 +572,14 @@ window.ElePartPractice = function (host) {
       }))
     },["Try Alto at bar 5. It crosses above Soprano, then both meet on G."]);
   };
-  el("edit").onclick = () => { if (request) request.abort(); reviewLines(null); };
+  el("edit").onclick = () => { cancelRead(); reviewLines(null); };
   el("cancel").onclick = () => review.close();
-  review.addEventListener("close", () => { stopPreview(); pending = null; });
+  review.addEventListener("close", () => {
+    if (review.open) return;
+    stopPreview();
+    pending = null;
+    dom.clear(el("rows"));
+  });
   el("form").onsubmit = confirm;
   select.onchange = () => choose(select.value);
   for (const btn of modes) btn.onclick = () => { mix = btn.dataset.practiceMix; tell(""); updateMix(); };

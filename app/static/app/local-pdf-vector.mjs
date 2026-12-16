@@ -184,6 +184,13 @@ function showGlyphs(state, string, glyphs) {
     if (family?.lilyEncoding) {
       const name = family.lilyEncoding.get?.(g.originalCharCode) ?? family.lilyEncoding[g.originalCharCode];
       label = lilyNames.get(name);
+      // Emmentaler uses plain digits on the middle and bottom staff lines
+      // for numeric meters. Center them one staff space above the baseline
+      // so meterAt can require a stacked pair before the first note.
+      if (family.practice && !name && /^[0-9]$/.test(g.unicode)) {
+        label = 'timeSig' + g.unicode;
+        anchorY = -.25;
+      }
       if (label?.startsWith('flag')) anchorX = 0;
       if (!label && typeof name === 'string' && /^(?:noteheads|rests|flags|clefs|accidentals)\./.test(name)) family.unsupported = true;
     } else if (family === doremi) {
@@ -289,7 +296,7 @@ function classifyUnknownStamp(mask, inkX0, inkY0, inkW, inkH, staff) {
   return best;
 }
 
-export async function extractVectorPage(page, pdfjs, {signal}={}) {
+export async function extractVectorPage(page, pdfjs, {signal,practice=false}={}) {
   signal?.throwIfAborted();
   const viewport = page.getViewport({scale:1});
   const [ops,text] = await Promise.all([page.getOperatorList({annotationMode:0}), page.getTextContent({disableNormalization:true})]);
@@ -459,7 +466,7 @@ export async function extractVectorPage(page, pdfjs, {signal}={}) {
         if (!fontFamilies.has(a[0])) {
           const font = page.commonObjs.has(a[0]) ? page.commonObjs.get(a[0]) : null;
           const lily = /(?:^|[+ -])Emmentaler(?:[- ]|$)/i.test(font?.name || '') && font?.differences;
-          fontFamilies.set(a[0], lily ? {lilyEncoding:lily} :
+          fontFamilies.set(a[0], lily ? {lilyEncoding:lily,practice} :
             musicFamily(font?.name || '') || (signatures.get(a[0]) === 3 ? smufl : null));
         }
         s.family=fontFamilies.get(a[0]); s.fontSize=a[1]; break;

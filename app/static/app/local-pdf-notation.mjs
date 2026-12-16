@@ -134,6 +134,19 @@ function meterAt(glyphs, staff, words) {
   return null;
 }
 
+// A missing signature can only be estimated. Two simultaneous lines
+// that fill the same span count once, even when their rhythms differ.
+function firstBarDuration(events, gap, practice) {
+  const row=events.filter(e=>e.staff===events[0].staff);
+  const duration=lane=>lane.reduce((sum,e)=>sum+e.dur,0);
+  if (practice && row.every(e=>e.voice)) {
+    const up=row.filter(e=>e.voice==='up'), down=row.filter(e=>e.voice==='down');
+    if (up.length && down.length && Math.abs(up[0].x-down[0].x)<.6*gap &&
+        Math.abs(duration(up)-duration(down))<.001) return duration(up);
+  }
+  return duration(row);
+}
+
 function readSignature(st, glyphs, bottom, left, firstEvent, previous) {
   const skip = new Set();
   let edge = glyphs.find(g => isClef(g) && g.x<firstEvent)?.x ?? left;
@@ -170,16 +183,24 @@ function barEdges(staff) {
   return xs.filter((x,i) => !i || x-xs[i-1] > staff.gap*1.2);
 }
 
-function stemFor(head, segments, gap) {
-  let best, cost = Infinity;
+// A unison may be engraved as one shared head, or as the same head
+// stamped twice. Count the opposing stem tips, never the duplicated ink.
+// For a chord sharing a single stem, an interior head may touch its shaft.
+function stemsFor(head, segments, gap, practice) {
+  let best, up, down, cost = Infinity, upCost = Infinity, downCost = Infinity;
   for (const s of segments) {
     const dx = Math.abs(head.x - s.x1);
     if (!vertical(s) || dx>gap*.93 || yHigh(s)-yLow(s)<gap*1.7 ||
         yLow(s)>head.y+gap*.45 || yHigh(s)<head.y-gap*.45) continue;
     const d = Math.abs(dx-.58*gap);
     if (d<cost) { best=s; cost=d; }
+    if (!practice || d > gap*.23) continue;
+    const above = head.y-yHigh(s), below = yLow(s)-head.y;
+    if (s.x1>head.x && above>=-gap*.12 && d<upCost) { up=s; upCost=d; }
+    if (s.x1<head.x && below>=-gap*.12 && d<downCost) { down=s; downCost=d; }
   }
-  return best;
+  if (up && down) return [up,down];
+  return [up || down || best];
 }
 
 function blackDuration(group, segments, glyphs, gap, flagsAcrossStaves) {
@@ -206,7 +227,7 @@ function blackDuration(group, segments, glyphs, gap, flagsAcrossStaves) {
   return 1/2**Math.min(4,offsets.length);
 }
 
-function staffEvents(st, symbols, segments, signature, previous, idx, flagsAcrossStaves) {
+function staffEvents(st, symbols, segments, signature, previous, idx, flagsAcrossStaves, practice) {
   const accidentals = symbols.filter(g=>isAccidental(g) && !signature.skip.has(g));
   const available = new Set(accidentals);
   const local = new Map();
@@ -231,14 +252,17 @@ function staffEvents(st, symbols, segments, signature, previous, idx, flagsAcros
     const midi = (Math.floor(dia/7)+1)*12 + steps[step] + (local.get(dia) ??
       (written.includes(step) ? Math.sign(signature.current) : 0));
     if (midi<0 || midi>127) throw Error('A printed note is outside the supported pitch range.');
-    const stem = stemFor(g,segments,st.gap);
-    let group = groups.findLast(e => e.notes.length && e.label===g.label &&
-      (stem && e.stem===stem || Math.abs(g.x-e.x)<st.gap*.33 && (!stem || !e.stem)));
-    if (!group) {
-      group = {x:g.x, y:g.y, stem, label:g.label, dur:heads[g.label], notes:[], staff:idx};
-      groups.push(group);
+    const stems = practice && heads[g.label]>=4 ? [undefined] : stemsFor(g,segments,st.gap,practice);
+    for (const stem of stems) {
+      let group = groups.findLast(e => e.notes.length && e.label===g.label &&
+        (stem && e.stem===stem || Math.abs(g.x-e.x)<st.gap*.33 && (!stem || !e.stem)));
+      if (!group) {
+        group = {x:g.x, y:g.y, stem, label:g.label, dur:heads[g.label], notes:[], staff:idx};
+        groups.push(group);
+      }
+      if (practice && group.notes.some(n=>n.midi===midi && Math.abs(n.x-g.x)<st.gap*.15)) continue;
+      group.notes.push({midi, x:g.x, y:g.y});
     }
-    group.notes.push({midi, x:g.x, y:g.y});
   }
   for (const e of groups) {
     if (e.stem) {
@@ -361,6 +385,26 @@ function schedule(events, gap, length, pickup) {
   return {columns,length,uncertain};
 }
 
+// At a shared head a tie above belongs to the up-stem line and a
+// tie below to the down-stem line. Do not apply this rule to a solo
+// melody: its ties often curve away from the stem.
+function markUnisons(notes) {
+  const seen = new Map();
+  for (const n of notes) {
+    if (!n.event.stem) continue;
+    const key = [n.staff,n.event.onset_q,n.event.midi].join("/");
+    const other = seen.get(key);
+    if (other && other.event.stem !== n.event.stem) other.unison = n.unison = true;
+    seen.set(key, n);
+  }
+}
+
+function matchesArc(n,arc) {
+  if (!n.unison) return true;
+  const dy = arc.y1 + arc.y2 - arc.top - arc.bottom;
+  return !Number.isFinite(dy) || Math.abs(dy)<.1 || n.event.stem===Math.sign(dy);
+}
+
 // A tie must join adjacent sounding events at the same pitch. Beam, slur
 // and brace outlines can have similar curvature, so geometry alone is
 // insufficient. Each arc and each note endpoint can participate only once.
@@ -369,7 +413,7 @@ function matchTies(arcs, notes, gap, next, ends) {
   for (const arc of arcs) {
     if (arc.x2<=arc.x1 || arc.height>3.1*gap || Math.abs(arc.y1-arc.y2)>gap*.55) continue;
     const nearby=(n,x,y,dir)=>dir*(x-n.x)>=-.45*gap && dir*(x-n.x)<=2.25*gap &&
-      Math.abs(n.y-y)<=gap*1.2;
+      Math.abs(n.y-y)<=gap*1.2 && matchesArc(n,arc);
     const starts=notes.filter(n=>nearby(n,arc.x1,arc.y1,1));
     const ends=notes.filter(n=>nearby(n,arc.x2,arc.y2,-1));
     for(const a of starts) for(const b of ends) {
@@ -397,7 +441,7 @@ function edgeTies(arcs, used, notes, gap, edge, isStart) {
     for (const n of notes) {
       const dx=isStart ? n.x-arc.x2 : arc.x1-n.x;
       const dy=Math.abs(n.y-(isStart ? arc.y2 : arc.y1));
-      if (dx<-.45*gap || dx>2.25*gap || dy>1.2*gap) continue;
+      if (dx<-.45*gap || dx>2.25*gap || dy>1.2*gap || !matchesArc(n,arc)) continue;
       choices.push({arc,n,cost:dy+Math.abs(dx)*.25});
     }
   }
@@ -630,7 +674,30 @@ export function formatPdfLyricItems(items) {
   return verses.join("\n\n");
 }
 
-export function readNotationPages(pages, {previousMeter, previousFifths, signal}={}) {
+// Printed staff labels are hints for review. Only use words immediately
+// to the left of the staff, never a lyric, title or implicit voice name.
+function staffName(staff, words) {
+  const {left,top,bottom,gap}=staff;
+  const names=words.filter(w=>w.x<left && w.x>left-24*gap && w.x+(w.width || 0)<=left+.15*gap &&
+    w.y>=top-.25*gap && w.y<=bottom+.5*gap && /\p{L}/u.test(w.text));
+  return names.sort((a,b)=>Math.abs(a.y-b.y)<gap*.55 ? a.x-b.x : a.y-b.y)
+    .map(w=>w.text.trim()).join(" ").replace(/[\u0000-\u001f\u007f]/g,"").slice(0,64);
+}
+
+// Some publishers draw the octave "8" under a tenor clef separately.
+// Only accept a small numeral centered beneath the clef, not a lyric.
+function markOctaveClefs(staff, words) {
+  staff.glyphs=staff.glyphs.map(g=>{
+    if (g.label!=="gClef") return g;
+    const gap=staff.gap;
+    const below=words.some(w=>w.text.trim()==="8" && w.width>0 && w.width<gap*1.5 &&
+      Math.abs(w.x+w.width/2-g.x)<gap*.65 && w.y>staff.bottom+1.6*gap && w.y<staff.bottom+3.5*gap);
+    return below ? {...g,label:"gClef8vb"} : g;
+  });
+}
+
+export function readNotationPages(pages, {previousMeter, previousFifths, signal, practice=false}={}) {
+  const practiceSystems=[];
   const tracks = {};
   const keyChanges=[], measureStarts=[], lyricItems=[], writtenHarmony=[];
   const continuations=new Set(), ties=new Map();
@@ -669,6 +736,7 @@ export function readNotationPages(pages, {previousMeter, previousFifths, signal}
       const nextSystemTop = systems[sysIdx + 1]?.[0]?.top ?? null;
       const first = system[0], gap=first.gap;
       const sounding=[], systemStart=quarter, systemBars=[];
+      if (practice) for (const staff of system) markOctaveClefs(staff,page.words || []);
       let edges = barEdges(first);
       if (system.length > 1) {
         // An isolated note stem can run exactly from line one to line five.
@@ -707,7 +775,7 @@ export function readNotationPages(pages, {previousMeter, previousFifths, signal}
           signatures.push(state.fifths);
           const onStaff = page.segments.filter(l => Math.max(l.x1,l.x2)>=left-gap && Math.min(l.x1,l.x2)<=right+gap &&
             yHigh(l)>=st.top-10*gap && yLow(l)<=st.bottom+10*gap && !st.barlines.includes(l));
-          events.push(...staffEvents(st,s,onStaff,{...sig,current:state.fifths},state,j,flagsAcrossStaves));
+          events.push(...staffEvents(st,s,onStaff,{...sig,current:state.fifths},state,j,flagsAcrossStaves,practice));
         }
         if (!events.length && (i===0 || i===edges.length-2)) continue;
         if (!signatures.length && !events.length) continue;
@@ -715,7 +783,7 @@ export function readNotationPages(pages, {previousMeter, previousFifths, signal}
         if (firstFifths===undefined) firstFifths=currentFifths;
         if (!keyChanges.length || keyChanges.at(-1).fifths!==currentFifths) keyChanges.push({onset_q:quarter,measure:bars+1,fifths:currentFifths});
         if (!meter) {
-          const guessed = events.reduce((acc, e) => acc + (e.staff === events[0].staff ? e.dur : 0), 0);
+          const guessed = firstBarDuration(events,gap,practice);
           meter = Math.abs(guessed - 3) < 0.05 ? '3/4' : Math.abs(guessed - 2) < 0.05 ? '2/4' : Math.abs(guessed - 6) < 0.05 ? '6/8' : '4/4';
         }
         if (!firstMeter) firstMeter=meter;
@@ -744,6 +812,7 @@ export function readNotationPages(pages, {previousMeter, previousFifths, signal}
             for (const note of event.notes) {
               const entry={midi:note.midi,onset_q:quarter+onset,
                 dur_q:Math.min(event.dur,length-onset),velocity:80};
+              if (practice) entry.stem = event.voice==="up" ? 1 : event.voice==="down" ? -1 : 0;
               sounding.push({x:note.x,y:note.y,staff:event.staff,event:entry});
             }
           }
@@ -771,6 +840,12 @@ export function readNotationPages(pages, {previousMeter, previousFifths, signal}
           staff === system.length - 1 ? 'bass' : 'counter';
         (tracks[role] ||= []).push(note.event);
       }
+      if (practice && quarter>systemStart) {
+        markUnisons(sounding);
+        const staves=system.map(st=>({label:staffName(st,page.words || []),notes:[]}));
+        for (const note of sounding) staves[note.staff].notes.push(note.event);
+        practiceSystems.push({startQ:systemStart,endQ:quarter,staves});
+      }
       priorVocalStaff = vocal;
       priorStaffCount = system.length;
       const arcs=(page.curves || []).filter(a=>a.y1>=first.top-6*gap && a.y1<=system.at(-1).bottom+6*gap);
@@ -779,6 +854,7 @@ export function readNotationPages(pages, {previousMeter, previousFifths, signal}
       const incoming=edgeTies(arcs,used,firstNotes,gap,first.left,true);
       for (const end of incoming) {
         const start=outgoing.find(n=>n.staff===end.staff && n.event.midi===end.event.midi &&
+          (!n.unison || !end.unison || n.event.stem===end.event.stem) &&
           !ties.has(n.event) && Math.abs(n.event.onset_q+n.event.dur_q-end.event.onset_q)<.008);
         if (start && !continuations.has(end.event)) {
           ties.set(start.event,end.event); continuations.add(end.event);
@@ -792,7 +868,12 @@ export function readNotationPages(pages, {previousMeter, previousFifths, signal}
   sustainTies(ties,continuations);
   for (const role of Object.keys(tracks)) tracks[role]=tracks[role].filter(n=>!continuations.has(n));
   if (!Object.values(tracks).some(notes=>notes.length)) throw Error('Could not identify pitched notes on the printed staves.');
+  for (const system of practiceSystems) {
+    for (const staff of system.staves) {
+      staff.notes=staff.notes.filter(n=>!continuations.has(n)).sort((a,b)=>a.onset_q-b.onset_q);
+    }
+  }
   const lyrics = formatPdfLyricItems(lyricItems);
-  return {bpm:bpm || 120,meter:firstMeter,finalMeter:meter,bars,tracks,fifths:firstFifths,
+  return {...(practice ? {practiceSystems} : {}),bpm:bpm || 120,meter:firstMeter,finalMeter:meter,bars,tracks,fifths:firstFifths,
     finalFifths:currentFifths,keyChanges,measureStarts,writtenHarmony,lengthQ:quarter,timingChanges,rhythmReviewMeasures,rhythmReviewBars:rhythmReviewMeasures.length,tempoWritten:Boolean(bpm),tiedContinuations:continuations.size,hasRepeats,hasOrnaments,cueNoteCount,lyrics,lyricItems};
 }
