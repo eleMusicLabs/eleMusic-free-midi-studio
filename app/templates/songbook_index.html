@@ -1,0 +1,66 @@
+{% extends "_layout.html" %}
+{% block content %}
+<main id="main-content" class="prose-shell">
+  <article class="prose-card wf-card">
+    <nav class="wf-breadcrumbs" aria-label="Breadcrumb">
+      <a href="/">Free MIDI Studio</a>
+      <span aria-hidden="true">/</span>
+      <span>Free Piano &amp; MIDI Songbook</span>
+    </nav>
+
+    <span class="section-kicker">100% Free · 24 Playable Scores · 61-Key LED Wait-for-Note · Zero AI</span>
+    <h1>Free Interactive Piano &amp; MIDI Songbook: Sheet Music, Lit Keys &amp; .MIDI Downloads</h1>
+    <p class="wf-lead">
+      Choose any of the 24 built-in public-domain classical, folk, and studio multi-track arrangements below to learn
+      with Casio-style 61-key LED Wait-for-Note piano lessons, isolate parts for minus-one practice, edit on the VexFlow
+      Grand Staff and Piano Roll, or download free 480 PPQ .midi and Vector PDF sheet music with zero login.
+    </p>
+
+    <div class="wf-cta-row">
+      <a class="button gold-btn" href="/?launch=learn&amp;view=split">Open 61-Key LED Piano Tutor</a>
+      <a class="button quiet" href="/?practice=1">Open Practice My Part Mixer</a>
+    </div>
+
+    {% for category_name, entries in grouped_entries %}
+    <h2>{{ category_name }}</h2>
+    <div class="wf-related-grid">
+      {% for item in entries %}
+      <a class="wf-related-card" href="{{ item.path }}">
+        <strong>{{ item.title }} ({{ item.difficulty_badge }})</strong>
+        <span>{{ item.composer }} · {{ item.key }} · {{ item.bpm }} BPM · {{ item.meter }} · {{ item.bars }} bars · {{ item.total_notes }} notes</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endfor %}
+
+    <h2>Frequently Asked Questions</h2>
+    <div class="wf-faq-list">
+      {% for item in songbook_faqs %}
+      <section class="wf-faq-item">
+        <h3>{{ item.q }}</h3>
+        <p>{{ item.a }}</p>
+      </section>
+      {% endfor %}
+    </div>
+
+    <h2>More Free Browser Music &amp; Notation Tools on elemusic.studio</h2>
+    <div class="wf-related-grid">
+      {% for other in all_workflows %}
+      <a class="wf-related-card" href="{{ other.path }}">
+        <strong>{{ other.nav_label }}</strong>
+        <span>{{ other.page_description }}</span>
+      </a>
+      {% endfor %}
+    </div>
+
+    <h2>Produce Full Studio Songs &amp; Albums or Stream 24/7 Originals</h2>
+    <p>
+      <a href="{{ paid_services[0].waitlist_url }}&amp;utm_content=songbook_hub_create#waitlist" target="_blank" rel="noopener"><strong>eleMusic Create</strong></a>,
+      our paid app for turning MIDI or sheet music into a finished song or a 2 to 16-track album, is invitation-only for now: join the waitlist at
+      <a href="https://elemusiclabs.com/?utm_source=elemusic.studio&amp;utm_medium=referral&amp;utm_campaign=free_midi_studio&amp;utm_content=songbook_hub" target="_blank" rel="noopener">elemusiclabs.com</a>.
+      Or stream original songs and 8 continuous 24/7 genre radio stations free on
+      <a href="{{ paid_services[1].url }}" target="_blank" rel="noopener"><strong>eleMusic.fm</strong></a>.
+    </p>
+  </article>
+</main>
+{% endblock %}

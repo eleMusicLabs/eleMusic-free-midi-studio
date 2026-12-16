@@ -42,13 +42,15 @@
     };
   }
 
-  async function stageFileAndLaunch(file, viewKind, openRingtone, openPractice) {
+  async function stageFileAndLaunch(file, viewKind, openRingtone, openPractice, openLearn) {
     var statusEl = document.getElementById("wf-status-msg");
     if (statusEl) {
       statusEl.hidden = false;
       statusEl.textContent = "Opening " + file.name + " in eleMusic Free MIDI Studio...";
     }
-    var targetUrl = "/?launch=handoff&view=" + encodeURIComponent(viewKind || "split") + (openRingtone ? "&ringtone=1" : "");
+    var targetUrl = "/?launch=handoff&view=" + encodeURIComponent(viewKind || "split") +
+      (openRingtone ? "&ringtone=1" : "") +
+      (openLearn ? "&learn=1" : "");
     var db;
     try {
       var key = KEY_NAME;
@@ -64,6 +66,7 @@
         entry.file = file;
         entry.view = viewKind || "split";
         entry.ringtone = Boolean(openRingtone);
+        entry.learn = Boolean(openLearn);
       }
       db = await openHandoffDb();
       await new Promise(function (resolve, reject) {
@@ -76,7 +79,9 @@
       });
     } catch (_) {
       // No token means Studio explains how to retry through Import parts.
-      targetUrl = openPractice ? "/?launch=handoff&practice=1" : "/?launch=import-dialog&view=" + encodeURIComponent(viewKind || "split");
+      targetUrl = openPractice
+        ? "/?launch=handoff&practice=1"
+        : "/?launch=import-dialog&view=" + encodeURIComponent(viewKind || "split") + (openLearn ? "&learn=1" : "");
     } finally {
       if (db) { db.close(); }
     }
@@ -91,8 +96,8 @@
 
     var viewKind = zone.getAttribute("data-handoff-view") || "split";
     var openRingtone = zone.getAttribute("data-handoff-ringtone") === "1";
-
     var openPractice = zone.getAttribute("data-handoff-practice") === "1";
+    var openLearn = zone.getAttribute("data-handoff-learn") === "1";
 
     function stage(file) {
       if (!file || pickBtn.disabled) { return; }
@@ -106,7 +111,7 @@
         }
         pickBtn.disabled = true;
       }
-      stageFileAndLaunch(file, viewKind, openRingtone, openPractice);
+      stageFileAndLaunch(file, viewKind, openRingtone, openPractice, openLearn);
     }
     if (openPractice) {
       window.addEventListener("pageshow", function () {

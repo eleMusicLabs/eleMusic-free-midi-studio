@@ -15,16 +15,17 @@
     <section
       id="wf-dropzone"
       class="wf-dropzone"
-      data-handoff-practice="{{ '1' if workflow.handoff_practice else '0' }}"
       data-handoff-view="{{ workflow.handoff_view }}"
       data-handoff-ringtone="{{ '1' if workflow.handoff_ringtone else '0' }}"
+      data-handoff-practice="{{ '1' if workflow.handoff_practice else '0' }}"
+      data-handoff-learn="{{ '1' if workflow.handoff_learn else '0' }}"
       aria-label="{{ workflow.drop_title }}"
     >
       <div class="wf-dropzone-inner">
         <strong class="wf-drop-title">{{ workflow.drop_title }}</strong>
         <p class="wf-drop-hint" id="wf-drop-hint">{{ workflow.drop_hint }}{% if workflow.handoff_practice %} <a href="/privacy">File privacy</a>{% endif %}</p>
         <div class="wf-cta-row">
-          {% if workflow.handoff_ringtone %}
+          {% if workflow.handoff_ringtone or workflow.handoff_learn %}
           <a class="button gold-btn" href="{{ workflow.launch_href }}">{{ workflow.launch_label }}</a>
           <button id="wf-pick-file-btn" type="button" class="button quiet">{{ workflow.button_label }}</button>
           {% else %}

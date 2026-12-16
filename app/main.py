@@ -31,6 +31,7 @@ from . import score_cleaner as SC
 from . import security
 from . import seo_content as SEO
 from . import share_store as SHARES
+from . import songbook_pages as SBP
 from . import templates_catalog as TCAT
 from . import workflows as WF
 
@@ -263,6 +264,44 @@ for _wf_slug, _wf_meta in WF.WORKFLOW_PAGES.items():
     app.api_route(_wf_meta["path"], methods=["GET", "HEAD"], response_class=HTMLResponse)(
         _make_workflow_handler(_wf_slug)
     )
+
+
+@app.api_route("/songbook", methods=["GET", "HEAD"], response_class=HTMLResponse)
+async def songbook_index_page(request: Request) -> Response:
+    entries = SBP.list_songbook_entries()
+    ctx = _page_context(request, path="/songbook")
+    ctx["grouped_entries"] = SBP.group_songbook_by_category(entries)
+    ctx["songbook_faqs"] = SBP.SONGBOOK_FAQS
+    ctx["jsonld"] = SBP.build_songbook_index_jsonld(entries)
+    ctx["page_title"] = "Free Piano & MIDI Songbook: 24 Playable Sheet Music & Lit-Key Lessons | eleMusic Free MIDI Studio"
+    ctx["page_description"] = (
+        "Play and learn 21 public-domain classical and folk pieces plus 3 original studio grooves free in your browser "
+        "with 61-key LED Wait-for-Note piano lessons, part isolation, and 480 PPQ .midi / PDF downloads."
+    )
+    return templates.TemplateResponse(request, "songbook_index.html", ctx)
+
+
+@app.api_route("/songbook/{song_id}", methods=["GET", "HEAD"], response_class=HTMLResponse)
+async def songbook_detail_page(song_id: str, request: Request) -> Response:
+    entry = SBP.get_songbook_entry(song_id)
+    if entry is None:
+        raise StarletteHTTPException(status_code=404, detail="Songbook piece not found.")
+    if song_id != entry["id"]:
+        query = f"?{request.url.query}" if request.url.query else ""
+        return RedirectResponse(url=f"{entry['path']}{query}", status_code=301)
+    all_entries = SBP.list_songbook_entries()
+    peers = [e for e in all_entries if e["category"] == entry["category"] and e["id"] != entry["id"]][:5]
+    ctx = _page_context(request, path=entry["path"])
+    ctx["song"] = entry
+    ctx["song_faqs"] = SBP.build_song_faqs(entry)
+    ctx["related_songs"] = peers
+    ctx["jsonld"] = SBP.build_songbook_detail_jsonld(entry)
+    ctx["page_title"] = f"Learn & Play {entry['title']} Free Online: Sheet Music, Lit Keys & .MIDI | eleMusic Free MIDI Studio"
+    ctx["page_description"] = (
+        f"Learn {entry['title']} ({entry['composer']}) free in your browser with 61-key LED Wait-for-Note piano "
+        f"guidance, minus-one part isolation, VexFlow sheet music, and free 480 PPQ .midi & Vector PDF download."
+    )
+    return templates.TemplateResponse(request, "songbook_detail.html", ctx)
 
 
 # ---- SEO, AEO & Brand Root Assets ---------------------------------------------------------------

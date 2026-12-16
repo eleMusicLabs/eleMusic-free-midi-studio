@@ -928,6 +928,7 @@
     syncWebMidiReadout(null);
     updateConditioningPreview();
     drawWebPianoRoll();
+    if (learnState.active) { restartLearnPass(); }
     if (practice && webMidi.practice) { practice.open(false); }
   }
 
@@ -7304,6 +7305,10 @@
       } else {
         drawWebPianoRoll(0);
       }
+      if (pendingLearnAfterImport) {
+        pendingLearnAfterImport = false;
+        enterLearnMode("wait");
+      }
     } finally {
       midiDraft.suppressMark = false;
     }
@@ -8992,6 +8997,10 @@
     };
   }
 
+  var pendingPracticeOpen = false;
+  var pendingStartupLearn = false;
+  var pendingLearnAfterImport = false;
+
   function consumeWorkflowLaunchParams() {
     var params;
     try {
@@ -9003,16 +9012,30 @@
     var view = params.get("view") || "";
     var song = (params.get("song") || "").toLowerCase();
     var wantRingtone = params.get("ringtone") === "1" || launch === "ringtone";
-    var linkedSong = (launch === "" || launch === "ringtone") ? loadLinkedSong(song) : false;
-    if (!launch && !view && !wantRingtone) { return linkedSong; }
+    var wantPractice = params.get("practice") === "1" || launch === "practice";
+    var wantLearn = params.get("learn") === "1" || launch === "learn";
+    var linkedSong = (launch === "" || launch === "ringtone" || launch === "learn" || launch === "practice") ? loadLinkedSong(song) : false;
+    if (wantPractice && launch !== "handoff") {
+      pendingPracticeOpen = true;
+    }
+    if (!launch && !view && !wantRingtone && !wantLearn && !wantPractice) { return linkedSong; }
 
     var practiceTransfer = launch === "handoff" && params.get("practice") === "1";
-    if (window.history && window.history.replaceState) {
-      window.history.replaceState(null, "", window.location.pathname + (practiceTransfer ? "?practice=1" : "") + window.location.hash);
-    }
     if (practiceTransfer) {
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState(null, "", window.location.pathname + "?practice=1" + window.location.hash);
+      }
       openPracticeHandoff(params.get("handoffId") || "");
       return true;
+    }
+
+    var keepParams = new URLSearchParams();
+    if (linkedSong && song) { keepParams.set("song", song); }
+    if (wantPractice && !launch && !song) { keepParams.set("practice", "1"); }
+    var cleanQuery = keepParams.toString();
+    var nextUrl = window.location.pathname + (cleanQuery ? ("?" + cleanQuery) : "") + window.location.hash;
+    if (window.history && window.history.replaceState && (window.location.pathname + window.location.search + window.location.hash) !== nextUrl) {
+      window.history.replaceState(null, "", nextUrl);
     }
 
     if (view === "sheet" || view === "split" || view === "roll") {
@@ -9026,6 +9049,26 @@
       return true;
     }
 
+    if (launch === "import-dialog") {
+      pendingLearnAfterImport = Boolean(wantLearn);
+      setTimeout(function () {
+        var impBtn = dom.byId("ms-import-open-top");
+        if (impBtn) { impBtn.click(); }
+      }, 120);
+      return false;
+    }
+
+    if (launch === "learn" || (wantLearn && launch !== "handoff")) {
+      if (linkedSong) {
+        Promise.resolve(linkedSongLoad || true).then(function () {
+          setTimeout(function () { enterLearnMode("wait"); }, 80);
+        });
+      } else {
+        pendingStartupLearn = true;
+      }
+      return linkedSong;
+    }
+
     if (launch === "ringtone") {
       setTimeout(function () {
         var rtBtn = dom.byId("ms-retro-ringtone-open-top");
@@ -9034,30 +9077,35 @@
       return false;
     }
 
-    if (launch === "import-dialog") {
-      setTimeout(function () {
-        var impBtn = dom.byId("ms-import-open-top");
-        if (impBtn) { impBtn.click(); }
-      }, 120);
-      return false;
-    }
-
     if (launch === "handoff" && window.indexedDB) {
       startupScoreSuperseded = true;
+      var fallbackHandoff = function () {
+        loadTemplateById("ode-to-joy", { startup: true, skipUndo: true, suppressDraft: true, silent: true });
+        if (wantPractice && practice) { practice.open(true); }
+      };
       var req = window.indexedDB.open("elemusic_workflow_handoff_v1", 1);
+      req.onerror = fallbackHandoff;
       req.onsuccess = function () {
         var db = req.result;
         if (!db.objectStoreNames.contains("pending_imports")) {
           db.close();
+          fallbackHandoff();
           return;
         }
         var tx = db.transaction("pending_imports", "readwrite");
         var store = tx.objectStore("pending_imports");
         var getReq = store.get("latest");
+        getReq.onerror = fallbackHandoff;
         getReq.onsuccess = function () {
           var rec = getReq.result;
           store.delete("latest");
           if (rec && rec.file) {
+            if ((wantPractice || rec.practice) && practice && typeof practice.read === "function") {
+              loadTemplateById("ode-to-joy", { startup: true, skipUndo: true, suppressDraft: true, silent: true });
+              practice.open(true);
+              practice.read(rec.file);
+              return;
+            }
             Promise.resolve(importScoreOrMidiFile(rec.file)).then(function () {
               if (rec.view === "sheet" || rec.view === "split" || rec.view === "roll") {
                 setWebMsViewKind(rec.view);
@@ -9065,15 +9113,19 @@
               if (wantRingtone || rec.ringtone) {
                 var rtBtn = dom.byId("ms-retro-ringtone-open-top");
                 if (rtBtn) { rtBtn.click(); }
+              } else if (wantLearn || rec.learn) {
+                enterLearnMode("wait");
               }
             });
+          } else {
+            fallbackHandoff();
           }
         };
         tx.oncomplete = function () { db.close(); };
       };
       return true;
     }
-    return false;
+    return linkedSong;
   }
 
   function snapshotHasDraft(savedSnap) {
@@ -9153,16 +9205,26 @@
     }
 
     if (practice && dom.byId("ms-practice-panel").hidden &&
-        new URLSearchParams(window.location.search).get("practice") === "1") { practice.open(true); }
+        (pendingPracticeOpen || new URLSearchParams(window.location.search).get("practice") === "1")) {
+      pendingPracticeOpen = false;
+      practice.open(true);
+    }
     var mainEl = dom.byId("main-content");
     var sharedSlug = (mainEl && mainEl.getAttribute("data-shared-slug")) || "";
     openLocalDraftDb().then(function (savedSnap) {
+      var finishStartupLearn = function () {
+        if (pendingStartupLearn) {
+          pendingStartupLearn = false;
+          setTimeout(function () { enterLearnMode("wait"); }, 60);
+        }
+      };
       if (startupScoreSuperseded) {
         if (midiDraft.dirty) {
           markMidiDraftChanged();
         } else if (linkedSongLoad && snapshotHasDraft(savedSnap)) {
           offerSavedDraftOverLinkedSong(savedSnap);
         }
+        finishStartupLearn();
         return;
       }
       if (sharedSlug) {
@@ -9177,9 +9239,11 @@
             } else {
               loadTemplateById("ode-to-joy", { startup: true, skipUndo: true, suppressDraft: true, silent: true });
             }
+            finishStartupLearn();
           })
           .catch(function () {
             loadTemplateById("ode-to-joy", { startup: true, skipUndo: true, suppressDraft: true, silent: true });
+            finishStartupLearn();
           });
         return;
       }
@@ -9187,8 +9251,9 @@
       if (snapshotHasDraft(savedSnap)) {
         restoreSnapshot(savedSnap, true);
         showDraftStatus("Restored local draft");
+        finishStartupLearn();
       } else {
-        loadTemplateById("ode-to-joy", { startup: true, skipUndo: true, suppressDraft: true, silent: true });
+        Promise.resolve(loadTemplateById("ode-to-joy", { startup: true, skipUndo: true, suppressDraft: true, silent: true })).then(finishStartupLearn);
       }
     });
   }
