@@ -537,7 +537,7 @@ window.ElePartPractice = function (host) {
   for (const key of ["from","to","loop"]) el(key).onchange = loopChanged;
   for (const key of ["midi","wav","save"]) el(key).onclick = () => exportFile(key);
   if (window.ResizeObserver) new ResizeObserver(draw).observe(el("lines"));
-  return {open,close,refresh,output,clearBuses,tick,running,loop,range,selected,
+  return {open,close,read,refresh,output,clearBuses,tick,running,loop,range,selected,
     hasTarget:() => visible && groups.length > 0,
     editing:() => review.open};
 };

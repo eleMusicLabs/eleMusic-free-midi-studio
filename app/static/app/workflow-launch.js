@@ -24,13 +24,16 @@
     });
   }
 
-  function stageFileAndLaunch(file, viewKind, openRingtone) {
+  function stageFileAndLaunch(file, viewKind, openRingtone, openPractice, openLearn) {
     var statusEl = document.getElementById("wf-status-msg");
     if (statusEl) {
       statusEl.hidden = false;
       statusEl.textContent = "Opening " + file.name + " in eleMusic Free MIDI Studio...";
     }
-    var targetUrl = "/?launch=handoff&view=" + encodeURIComponent(viewKind || "split") + (openRingtone ? "&ringtone=1" : "");
+    var targetUrl = "/?launch=handoff&view=" + encodeURIComponent(viewKind || "split") +
+      (openRingtone ? "&ringtone=1" : "") +
+      (openPractice ? "&practice=1" : "") +
+      (openLearn ? "&learn=1" : "");
     openHandoffDb()
       .then(function (db) {
         return new Promise(function (resolve, reject) {
@@ -41,6 +44,8 @@
             type: file.type || "",
             view: viewKind || "split",
             ringtone: Boolean(openRingtone),
+            practice: Boolean(openPractice),
+            learn: Boolean(openLearn),
             ts: Date.now()
           }, KEY_NAME);
           tx.oncomplete = function () { db.close(); resolve(); };
@@ -51,7 +56,11 @@
         window.location.href = targetUrl;
       })
       .catch(function () {
-        window.location.href = "/?launch=import-dialog&view=" + encodeURIComponent(viewKind || "split");
+        if (openPractice) {
+          window.location.href = "/?practice=1";
+          return;
+        }
+        window.location.href = "/?launch=import-dialog&view=" + encodeURIComponent(viewKind || "split") + (openLearn ? "&learn=1" : "");
       });
   }
 
@@ -63,6 +72,8 @@
 
     var viewKind = zone.getAttribute("data-handoff-view") || "split";
     var openRingtone = zone.getAttribute("data-handoff-ringtone") === "1";
+    var openPractice = zone.getAttribute("data-handoff-practice") === "1";
+    var openLearn = zone.getAttribute("data-handoff-learn") === "1";
 
     pickBtn.addEventListener("click", function () {
       inputEl.value = "";
@@ -71,7 +82,7 @@
 
     inputEl.addEventListener("change", function () {
       var f = inputEl.files && inputEl.files[0];
-      if (f) { stageFileAndLaunch(f, viewKind, openRingtone); }
+      if (f) { stageFileAndLaunch(f, viewKind, openRingtone, openPractice, openLearn); }
     });
 
     ["dragenter", "dragover"].forEach(function (evtName) {
@@ -93,7 +104,7 @@
     zone.addEventListener("drop", function (ev) {
       var dt = ev.dataTransfer;
       var f = dt && dt.files && dt.files[0];
-      if (f) { stageFileAndLaunch(f, viewKind, openRingtone); }
+      if (f) { stageFileAndLaunch(f, viewKind, openRingtone, openPractice, openLearn); }
     });
   }
 
