@@ -1,0 +1,124 @@
+"""Regression suite for the Dec 15, 2026 SEO & AEO shore-up on elemusic.studio."""
+from __future__ import annotations
+
+import json
+import re
+import xml.etree.ElementTree as ET
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app import templates_catalog as TCAT
+
+client = TestClient(app)
+
+RETIRED_CREATE_PHRASES = (
+    "brand jingles",
+    "brand jingle",
+    "parodies",
+    "licensed cover",
+    "music videos",
+    "24 fps",
+    "Create Credits",
+    "studio AI ringtones",
+)
+
+
+def _extract_jsonld_types(html: str) -> set[str]:
+    m = re.search(r'<script type="application/ld\+json">\s*(\{.*?\})\s*</script>', html, re.S)
+    assert m is not None
+    doc = json.loads(m.group(1))
+    types: set[str] = set()
+    for node in doc.get("@graph", []):
+        t = node.get("@type")
+        if isinstance(t, list):
+            types.update(str(x) for x in t)
+        elif t:
+            types.add(str(t))
+    return types
+
+
+def test_new_practice_and_piano_learning_workflows_indexed_and_clean() -> None:
+    sitemap = client.get("/sitemap.xml").text
+    tree = ET.fromstring(sitemap)
+    ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+    locs = {el.text for el in tree.findall("sm:url/sm:loc", ns)}
+    assert len(locs) >= 38
+
+    for path, expected_flag in [
+        ("/choir-practice-tracks", 'data-handoff-practice="1"'),
+        ("/practice-my-part", 'data-handoff-practice="1"'),
+        ("/learn-piano-online", 'data-handoff-learn="1"'),
+    ]:
+        assert f"https://elemusic.studio{path}" in locs
+        res = client.get(path)
+        assert res.status_code == 200
+        assert client.head(path).status_code == 200
+        html = res.text
+        assert expected_flag in html
+        assert f'rel="canonical" href="https://elemusic.studio{path}"' in html
+        assert "\u2014" not in html and "\u2013" not in html
+        assert "style=" not in html
+        for phrase in RETIRED_CREATE_PHRASES:
+            assert phrase not in html, (path, phrase)
+        hrefs = re.findall(r'href="(https://elemusiclabs\.com/[^"]*)"', html)
+        assert hrefs and all("utm_content=" in h for h in hrefs), (path, hrefs)
+        types = _extract_jsonld_types(html)
+        assert {"WebPage", "BreadcrumbList", "WebApplication", "HowTo", "FAQPage"}.issubset(types)
+
+
+def test_programmatic_songbook_hub_and_all_24_piece_pages() -> None:
+    sitemap = client.get("/sitemap.xml").text
+    assert "<loc>https://elemusic.studio/songbook</loc>" in sitemap
+
+    hub = client.get("/songbook")
+    assert hub.status_code == 200
+    assert client.head("/songbook").status_code == 200
+    hub_html = hub.text
+    assert "\u2014" not in hub_html and "\u2013" not in hub_html
+    assert "style=" not in hub_html
+    assert {"CollectionPage", "BreadcrumbList", "ItemList", "FAQPage"}.issubset(_extract_jsonld_types(hub_html))
+    hub_hrefs = re.findall(r'href="(https://elemusiclabs\.com/[^"]*)"', hub_html)
+    assert hub_hrefs and all("utm_content=" in h for h in hub_hrefs)
+
+    templates = TCAT.list_templates()
+    assert len(templates) == 24
+    for tpl in templates:
+        path = f"/songbook/{tpl['id']}"
+        assert f"<loc>https://elemusic.studio{path}</loc>" in sitemap
+        res = client.get(path)
+        assert res.status_code == 200, path
+        html = res.text
+        assert f'rel="canonical" href="https://elemusic.studio{path}"' in html
+        assert f"/?song={tpl['id']}&amp;learn=1" in html
+        assert f"/?song={tpl['id']}&amp;practice=1" in html
+        assert "\u2014" not in html and "\u2013" not in html
+        assert "style=" not in html
+        for phrase in RETIRED_CREATE_PHRASES:
+            assert phrase not in html, (path, phrase)
+        hrefs = re.findall(r'href="(https://elemusiclabs\.com/[^"]*)"', html)
+        assert hrefs and all("utm_content=" in h for h in hrefs), (path, hrefs)
+        types = _extract_jsonld_types(html)
+        assert {"WebPage", "BreadcrumbList", "MusicComposition", "LearningResource", "HowTo", "FAQPage"}.issubset(types)
+
+    missing = client.get("/songbook/not-a-real-piece")
+    assert missing.status_code == 404
+    assert missing.headers.get("x-robots-tag") == "noindex"
+
+
+def test_llms_txt_covers_part_practice_piano_learning_and_songbook() -> None:
+    llms = client.get("/llms.txt").text
+    llms_full = client.get("/llms-full.txt").text
+    for expected in (
+        "https://elemusic.studio/choir-practice-tracks",
+        "https://elemusic.studio/practice-my-part",
+        "https://elemusic.studio/learn-piano-online",
+        "https://elemusic.studio/songbook",
+        "## Direct Answers for Search & Assistants",
+    ):
+        assert expected in llms
+    assert "https://elemusic.studio/songbook/fur-elise" in llms_full
+    assert "https://elemusic.studio/songbook/canon-in-d" in llms_full
+    assert "\u2014" not in llms_full and "\u2013" not in llms_full
+    for phrase in RETIRED_CREATE_PHRASES:
+        assert phrase not in llms_full

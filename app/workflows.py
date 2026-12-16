@@ -337,6 +337,204 @@ WORKFLOW_PAGES: dict[str, dict] = {
             },
         ],
     },
+    "choir-practice-tracks": {
+        "slug": "choir-practice-tracks",
+        "path": "/choir-practice-tracks",
+        "nav_label": "Choir Practice Tracks",
+        "kicker": "100% Free · SATB Voice Isolator · Shared-Staff MusicXML & MIDI · Zero AI",
+        "h1": "Free Choir Practice Track Maker: Isolate Soprano, Alto, Tenor & Bass Online",
+        "page_title": "Free Choir Practice Track Maker: Isolate SATB Parts from MusicXML & MIDI | eleMusic Free MIDI Studio",
+        "page_description": (
+            "Create free SATB choir practice tracks in your browser from MusicXML, MXL, or multi-track MIDI scores. "
+            "Hear your part alone, louder, or muted (minus-one), loop bars, slow tempo, and export MIDI or Guide WAV with no login."
+        ),
+        "lead": (
+            "Upload any choir MusicXML (.musicxml / .mxl) or structured MIDI (.mid / .midi) score with separate voices to isolate "
+            "Soprano, Alto, Tenor, Bass, SSA, TTBB, or divisi lines. Switch instantly between My part only, My part louder, All parts, "
+            "and Without me, loop tricky bars, slow down tempo without pitch shift, and export exact solo or minus-one MIDI and Guide WAV files free."
+        ),
+        "drop_title": "Drop a Choir .MusicXML, .MXL, or Multi-Track .MID File, or Try the 4-Voice Example",
+        "drop_hint": "Preserves shared-staff voice crossings and unisons. Sends the selected MIDI or MusicXML file and its name to elemusic.studio for conversion.",
+        "accept": ".musicxml,.mxl,.xml,.mid,.midi,.json",
+        "button_label": "Import Choir Parts (MusicXML / MIDI)",
+        "launch_href": "/?practice=1",
+        "launch_label": "Launch Practice My Part (4-Voice Demo)",
+        "handoff_view": "sheet",
+        "handoff_practice": True,
+        "specs_heading": "Choir Rehearsal Mixer & Symbolic Voice-Isolation Specifications",
+        "specs": [
+            ("Supported Choral Inputs", "Named MusicXML 4.0 (.musicxml, .xml), compressed MuseScore/Dorico/Finale/Sibelius (.mxl), multi-track or multi-channel MIDI (.mid, .midi), up to 12 distinct lines"),
+            ("Shared-Staff & Voice-Crossing Fidelity", "Preserves independent written voices on shared staves (for example Alto crossing above Soprano or singing unison pitches) without pitch-sorting errors"),
+            ("Four Reversible Rehearsal Mixes", "My part only (100% solo), My part louder (100% target over 22% ensemble), All parts (full blend), and Without me (exact minus-one accompaniment)"),
+            ("Loop, Speed & Exports", "Measure-range A/B looping, non-detuning tempo slowdown, exact solo and minus-one Format-1 .midi downloads, and synthesized stereo Guide .wav exports"),
+            ("Pricing & Account Policy", "100% free (MIT open-source, zero AI), zero login, zero singer seat fees, and zero director paywall"),
+        ],
+        "steps_heading": "How to Make Free SATB Choir Learning Tracks from Sheet Music Exports",
+        "steps": [
+            {
+                "name": "Import MusicXML or MIDI Parts (or Open the 4-Voice SATB Demo)",
+                "text": "Drop your .musicxml, .mxl, or .mid score above (or click Launch Practice My Part and choose Try four voices) to inspect and audition each detected voice line before confirming names.",
+            },
+            {
+                "name": "Switch Between Solo, Boosted, Full Choir, and Minus-One Mixes",
+                "text": "Select Alto, Soprano, Tenor, Bass, or a custom section group. Practice tricky entrances with My part only, blend in context with My part louder, and test memory with Without me.",
+            },
+            {
+                "name": "Loop Difficult Bars, Slow Tempo, and Download Practice WAV or MIDI",
+                "text": "Set start and end bar numbers to drill chromatic passages at 75% tempo, then export Guide WAV or exact solo / minus-one .midi files for your section.",
+            },
+        ],
+        "faqs": [
+            {
+                "q": "Why use symbolic MusicXML or MIDI part isolation instead of an audio stem splitter for choir music?",
+                "a": "Standard audio stem splitters separate lead vocals from instruments, or blur overlapping choir voices when Alto and Soprano cross pitches or meet on a unison. Symbolic isolation reads the exact written voice streams from MusicXML or MIDI so your section hears every note cleanly with zero bleed.",
+            },
+            {
+                "q": "Does it keep Alto and Soprano separate when two voices share one treble staff?",
+                "a": "Yes. When a MusicXML or MXL score encodes distinct voice tokens on a shared staff, the Practice importer preserves each voice independently instead of flattening them or guessing by highest pitch, and lets you audition and rename any line before practicing.",
+            },
+            {
+                "q": "Do choir directors or singers need an account or per-member subscription?",
+                "a": "No. Practice my part on elemusic.studio is 100% free for singers, section leaders, and choir directors with no login, no member limits, and no credits.",
+            },
+            {
+                "q": "Can it split a mixed live choir MP3 recording or an unreviewed chord block?",
+                "a": "No. Practice my part requires structured symbolic parts (MusicXML, MXL, or multi-track/multi-channel MIDI) and plays clean instrumental guide tones. Anonymous block chords stay together rather than fabricating uncertain voice assignments.",
+            },
+        ],
+    },
+    "practice-my-part": {
+        "slug": "practice-my-part",
+        "path": "/practice-my-part",
+        "nav_label": "Part Breakdown & Rehearsal",
+        "kicker": "100% Free · Multi-Track Part Isolator · Minus-One MIDI & WAV · Zero AI",
+        "h1": "Practice My Part: Free Online MIDI & MusicXML Part Breakdown & Minus-One Mixer",
+        "page_title": "Practice My Part: Free MIDI & MusicXML Part Isolator & Minus-One Mixer | eleMusic Free MIDI Studio",
+        "page_description": (
+            "Break down multi-track MIDI and MusicXML arrangements by instrument or vocal part free in your browser. "
+            "Solo your part, play over a minus-one mix, loop measures, slow BPM, and export practice MIDI or WAV."
+        ),
+        "lead": (
+            "Break down any ensemble MusicXML (.musicxml / .mxl) or multi-track MIDI (.mid / .midi) arrangement into selectable "
+            "instrument and vocal lines (Violin II, Clarinet, Horn, Bass, Lead, Harmony, or SATB). Solo your line, bring the band "
+            "in quietly behind you, mute your part for true minus-one rehearsal, loop measures, and download practice files free."
+        ),
+        "drop_title": "Drop an Ensemble .MID, .MIDI, .MusicXML, or .MXL File to Break Down Parts",
+        "drop_hint": "Supports up to 12 custom parts plus 5 studio tracks. Sends the file and its name to elemusic.studio for conversion.",
+        "accept": ".mid,.midi,.musicxml,.mxl,.xml,.json",
+        "button_label": "Choose MIDI or MusicXML Score",
+        "launch_href": "/?practice=1",
+        "launch_label": "Open Practice My Part Mixer",
+        "handoff_view": "split",
+        "handoff_practice": True,
+        "specs_heading": "Part Breakdown, Grouping & Minus-One Export Capabilities",
+        "specs": [
+            ("Multi-Instrument & Ensemble Scope", "Isolate band, orchestral, chamber, quartet, worship, and choral parts across Format-1 multi-track MIDI, Type-0 multi-channel MIDI, and MusicXML / MXL"),
+            ("Audition & Section Grouping", "5-second instant line audition before import, editable part names, and optional section grouping (for example pairing Violin I + II or Tenor + Bass)"),
+            ("Live Rehearsal Controls", "Click-free real-time gain switching across My part only, My part louder (22% backing), All parts, and Without me (minus-one), plus bar ruler jump"),
+            ("Speed & Loop Precision", "One-click 75% Slower and Normal BPM buttons, custom 36 to 260 BPM tempo clock with zero audio detuning, and exact measure-range loop bounds"),
+            ("Clean Practice Exports", "Solo and minus-one Format-1 480 PPQ .midi (preserving unison channel separation) and stereo 16-bit Guide .wav downloads"),
+        ],
+        "steps_heading": "How to Break Down and Practice Your Part in Any MIDI or MusicXML Score",
+        "steps": [
+            {
+                "name": "Upload Your Score in Practice Mode",
+                "text": "Drop a .mid, .midi, .musicxml, or .mxl file above (or open any current studio project and click Practice my part) to inspect every track, channel, and written voice.",
+            },
+            {
+                "name": "Audition, Label, or Group Lines",
+                "text": "Click Listen beside any anonymous track or channel to confirm which instrument or harmony line is yours, rename it clearly, and click Start practicing.",
+            },
+            {
+                "name": "Drill Loops with Focus & Minus-One Mixes",
+                "text": "Learn notes with My part only, lock in ensemble timing with My part louder, rehearse solo over Without me, and export your custom loop or full minus-one mix.",
+            },
+        ],
+        "faqs": [
+            {
+                "q": "Can I mute just my instrument to create a custom minus-one rehearsal track?",
+                "a": "Yes. Choose your instrument or voice in the Part selector and click Without me. Every other part continues playing in time while your line is muted cleanly, and clicking Export WAV or Export MIDI downloads that exact minus-one mix.",
+            },
+            {
+                "q": "What happens when two parts play the exact same unison note?",
+                "a": "Because Practice my part preserves distinct source events and channels per part rather than merging pitches on one piano roll, muting Clarinet 1 leaves Clarinet 2's unison note intact on both live playback and exported minus-one MIDI/WAV files.",
+            },
+            {
+                "q": "Can I slow down fast passages without changing the musical key or pitch?",
+                "a": "Yes. Tempo adjustments scale the symbolic MIDI clock directly (36 to 260 BPM or one-click 75% speed), so every note renders at concert pitch with zero time-stretch phase artifacts.",
+            },
+            {
+                "q": "Can I switch from part breakdown into lit-up piano key lessons?",
+                "a": "Yes. At any moment you can click Learn to Play in the top studio bar to view notes on the 61-key LED piano with Wait-for-Note step guidance or edit notes directly on the VexFlow Grand Staff.",
+            },
+        ],
+    },
+    "learn-piano-online": {
+        "slug": "learn-piano-online",
+        "path": "/learn-piano-online",
+        "nav_label": "Learn Piano Online",
+        "kicker": "100% Free · 61-Key LED Key-Lighting · Wait-for-Note & Web MIDI · Zero AI",
+        "h1": "Learn Piano Online Free in Your Browser: 61-Key LED Key-Lighting & Wait-for-Note",
+        "page_title": "Learn Piano Online Free: Browser 61-Key LED Key-Lighting & Wait-for-Note MIDI Tutor | eleMusic Free MIDI Studio",
+        "page_description": (
+            "Learn piano free in your browser with Casio-style 61-key LED key lighting, Wait-for-Note step lessons, "
+            "Arcade Flow grading, 24 built-in Songbook pieces, laptop keyboard keycaps, USB/Bluetooth Web MIDI, and custom MIDI/PDF upload."
+        ),
+        "lead": (
+            "Plug in any USB or Bluetooth MIDI keyboard (or play immediately on your laptop keyboard with visible note and shortcut keycaps) "
+            "to practice 24 built-in Songbook classics or any imported .mid, .pdf, or .musicxml score with Casio-style Right-Hand Ruby and "
+            "Left-Hand Cyan LED key-lighting, Wait-for-Note step mode, and real-time VexFlow Grand Staff notation."
+        ),
+        "drop_title": "Launch the 61-Key LED Piano Tutor or Drop Any .MID, .PDF, or .MusicXML Song to Learn",
+        "drop_hint": "PDFs and score photos run on-device. MIDI and MusicXML files send the file and its name to elemusic.studio for conversion.",
+        "accept": ".mid,.midi,.pdf,.musicxml,.mxl,.xml,.svg,.jpg,.jpeg,.png",
+        "button_label": "Import Your Own Song (.MID / .PDF / .MusicXML)",
+        "launch_href": "/?launch=learn&view=split",
+        "launch_label": "Start Free 61-Key LED Piano Lesson",
+        "handoff_view": "split",
+        "handoff_learn": True,
+        "specs_heading": "Interactive Browser Piano Tutor & Hardware Web MIDI Specifications",
+        "specs": [
+            ("Lesson Modes", "Wait-for-Note (pauses scrolling until you strike the exact required notes), Watch & Listen (Casio Light Show demo), and Arcade Flow (in-tempo rhythm accuracy grading)"),
+            ("Hand & Part Selection", "Both Hands Together, Right-Hand Melody Only (Ruby LEDs), Left-Hand Harmony/Bass Only (Cyan LEDs), and bar-range A/B section loop drills"),
+            ("Hardware & Keyboard Input", "Zero-driver Web MIDI API for USB and Bluetooth digital pianos (sustain pedal CC64, velocity, auto-octave centering) plus full 2-octave computer keyboard layout"),
+            ("Visual Reading Aids", "Synchronized VexFlow 4.2.5 Double-Bar Grand Staff + Piano Roll + 61-key virtual keyboard with toggleable note names (C4, F#4) and laptop keycaps"),
+            ("Built-In & Custom Repertoire", "24 built-in Beginner, Classical, Ragtime, and Groove pieces (/songbook) plus unlimited custom .mid, .musicxml, .mxl, .pdf, and score photo imports"),
+        ],
+        "steps_heading": "How to Learn Any Piano Song Online Free with Wait-for-Note Key Lighting",
+        "steps": [
+            {
+                "name": "Pick a Built-In Songbook Piece or Drop Your Own MIDI / Sheet Music PDF",
+                "text": "Click Start Free 61-Key LED Piano Lesson (or browse all 24 pieces in /songbook, or drop any .mid, .pdf, or .musicxml score above) to load the notes onto the Grand Staff and 61-key LED stage.",
+            },
+            {
+                "name": "Connect Your MIDI Keyboard or Use Laptop Keys in Wait-for-Note Mode",
+                "text": "Plug in a USB/Bluetooth MIDI piano and click Connect MIDI (or press laptop keys right away). In Wait-for-Note mode, the score waits patiently until you hit each lit chord or melody note.",
+            },
+            {
+                "name": "Loop Tricky Bars, Separate Hands, and Graduate to Arcade Flow",
+                "text": "Isolate Right Hand or Left Hand, loop tough 2-bar or 4-bar phrases at 50% to 75% speed, then switch to Arcade Flow to earn star ratings in real musical time.",
+            },
+        ],
+        "faqs": [
+            {
+                "q": "Does Wait-for-Note mode work with my physical USB or Bluetooth digital piano?",
+                "a": "Yes. In Chrome, Edge, Opera, and Web MIDI-enabled browsers, plug your digital piano or MIDI controller in via USB (or pair Bluetooth MIDI) and click Connect MIDI. The tutor reads polyphonic chords, sustain pedal, and velocity live with zero software install.",
+            },
+            {
+                "q": "Can I practice if I do not own a MIDI keyboard yet?",
+                "a": "Yes. Every lit piano key and Grand Staff note can display its matching laptop keyboard shortcut (two full chromatic octaves plus Z/X octave shift), and you can also tap notes directly on touchscreen tablets and phones.",
+            },
+            {
+                "q": "Can I upload a PDF of printed sheet music and learn it with lit-up keys?",
+                "a": "Yes. Drop any vector or scanned sheet-music PDF into the importer; client-side optical music recognition transcribes the treble and bass staves in your browser so you can immediately launch Wait-for-Note LED lessons.",
+            },
+            {
+                "q": "Is there a daily minute cap, paywall, or account signup to learn songs?",
+                "a": "Never. All 24 Songbook lessons, custom MIDI/PDF/MusicXML uploads, hand separation, bar looping, and Arcade Flow grading on elemusic.studio are 100% free forever under the MIT open-source license.",
+            },
+        ],
+    },
 }
 
 
@@ -414,4 +612,4 @@ def build_workflow_jsonld(wf: dict) -> str:
             ],
         },
     ]
-    return json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False)
+    return SEO.safe_json_for_script({"@context": "https://schema.org", "@graph": graph})

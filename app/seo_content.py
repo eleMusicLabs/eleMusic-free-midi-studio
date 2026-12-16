@@ -3,6 +3,17 @@ from __future__ import annotations
 
 import json
 
+from . import templates_catalog as TCAT
+
+
+def safe_json_for_script(payload: dict) -> str:
+    return (
+        json.dumps(payload, ensure_ascii=False)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+    )
+
 SITE_ORIGIN = "https://elemusic.studio"
 SITE_NAME = "eleMusic Free MIDI Studio"
 COMPANY_LEGAL = "eleMusic Inc."
@@ -54,6 +65,15 @@ FAQ_ITEMS = (
             "Yes. eleMusic Free MIDI Studio at elemusic.studio is 100% free, requires no account or login, "
             "and contains zero AI or machine learning models. Every note, chord, rhythm cleanup, VexFlow grand staff "
             "sheet music engraving, and .midi / PDF / MusicXML export runs deterministically using music theory and Web Audio."
+        ),
+    },
+    {
+        "q": "How can I isolate my choir or ensemble part (Soprano, Alto, Tenor, Bass, or instrument) for free?",
+        "a": (
+            "Open Practice my part (elemusic.studio/choir-practice-tracks or elemusic.studio/practice-my-part) and import "
+            "a MusicXML (.musicxml / .mxl) or structured MIDI (.mid / .midi) score with separate voices or tracks. "
+            "Choose your line to switch live between My part only, My part louder (22% accompaniment), All parts, and "
+            "Without me (minus-one), loop difficult bar ranges, slow down tempo without pitch shift, and export solo or minus-one .midi and Guide .wav files."
         ),
     },
     {
@@ -202,6 +222,7 @@ def build_home_jsonld() -> str:
                 "availability": "https://schema.org/InStock",
             },
             "featureList": [
+                "Practice my part: free SATB choir and ensemble MIDI & MusicXML part isolator with solo, boosted, full, and minus-one rehearsal mixes, bar loops, and Guide WAV / MIDI export",
                 "Free export to Format-1 480 PPQ .midi and .mid files (Full Arrangement, Backing Harmony, and Format-0)",
                 "Free export to Multi-Page Vector PDF Sheet Music, MusicXML 4.0 (.musicxml & .mxl), Vector SVG, Concert PNG, ABC, and Stereo WAV",
                 "Import SVG scores, photos of printed scores and PDF sheet music (on-device optical music recognition), MusicXML (.musicxml, .mxl, .xml), MIDI (.mid, .midi), and ABC",
@@ -265,7 +286,7 @@ def build_home_jsonld() -> str:
             ],
         },
     ]
-    return json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False)
+    return safe_json_for_script({"@context": "https://schema.org", "@graph": graph})
 
 
 def build_about_jsonld() -> str:
@@ -292,7 +313,7 @@ def build_page_jsonld(*, path: str, name: str, breadcrumb_label: str, page_type:
             ],
         },
     ]
-    return json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False)
+    return safe_json_for_script({"@context": "https://schema.org", "@graph": graph})
 
 
 ROBOTS_TXT = """User-agent: *
@@ -325,70 +346,47 @@ Allow: /
 Sitemap: https://elemusic.studio/sitemap.xml
 """
 
-SITEMAP_XML = """<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://elemusic.studio/</loc>
-    <lastmod>2026-12-10</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
-  </url>
-  <url>
-    <loc>https://elemusic.studio/about</loc>
-    <lastmod>2026-12-10</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://elemusic.studio/pdf-sheet-music-to-midi</loc>
-    <lastmod>2026-12-10</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://elemusic.studio/sheet-music-photo-to-musicxml</loc>
-    <lastmod>2026-12-10</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://elemusic.studio/online-midi-editor</loc>
-    <lastmod>2026-12-10</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://elemusic.studio/musicxml-viewer</loc>
-    <lastmod>2026-12-10</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://elemusic.studio/free-ringtone-maker</loc>
-    <lastmod>2026-12-10</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://elemusic.studio/privacy</loc>
-    <lastmod>2026-11-27</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://elemusic.studio/terms</loc>
-    <lastmod>2026-11-27</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-  <url>
-    <loc>https://elemusic.studio/notices</loc>
-    <lastmod>2026-11-27</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.4</priority>
-  </url>
-</urlset>
-"""
+def _build_sitemap_xml() -> str:
+    static_rows = [
+        ("/", "2026-12-15", "weekly", "1.0"),
+        ("/choir-practice-tracks", "2026-12-15", "weekly", "0.9"),
+        ("/practice-my-part", "2026-12-15", "weekly", "0.9"),
+        ("/learn-piano-online", "2026-12-15", "weekly", "0.9"),
+        ("/songbook", "2026-12-15", "weekly", "0.9"),
+        ("/pdf-sheet-music-to-midi", "2026-12-10", "weekly", "0.9"),
+        ("/sheet-music-photo-to-musicxml", "2026-12-10", "weekly", "0.9"),
+        ("/online-midi-editor", "2026-12-10", "weekly", "0.9"),
+        ("/musicxml-viewer", "2026-12-10", "weekly", "0.9"),
+        ("/free-ringtone-maker", "2026-12-10", "weekly", "0.8"),
+        ("/about", "2026-12-10", "monthly", "0.8"),
+        ("/privacy", "2026-11-27", "monthly", "0.4"),
+        ("/terms", "2026-11-27", "monthly", "0.4"),
+        ("/notices", "2026-11-27", "monthly", "0.4"),
+    ]
+    song_rows = [
+        (f"/songbook/{tpl['id']}", "2026-12-15", "monthly", "0.7")
+        for tpl in TCAT.list_templates()
+    ]
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ]
+    for path, lastmod, freq, prio in [*static_rows, *song_rows]:
+        lines.extend(
+            [
+                "  <url>",
+                f"    <loc>{SITE_ORIGIN}{path}</loc>",
+                f"    <lastmod>{lastmod}</lastmod>",
+                f"    <changefreq>{freq}</changefreq>",
+                f"    <priority>{prio}</priority>",
+                "  </url>",
+            ]
+        )
+    lines.append("</urlset>\n")
+    return "\n".join(lines)
+
+
+SITEMAP_XML = _build_sitemap_xml()
 
 LLMS_TXT = """# eleMusic Free MIDI Studio (elemusic.studio)
 
@@ -411,11 +409,22 @@ Official MCP Registry & npm: com.elemusiclabs/mcp | https://www.npmjs.com/packag
 Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816, USA | hello@elemusiclabs.com)
 
 ## What eleMusic Free MIDI Studio Does (100% Free, Zero Login, Zero AI)
+- **Practice My Part (SATB Choir & Ensemble Part Isolator)**: Open [Choir Practice Tracks](https://elemusic.studio/choir-practice-tracks) or [Practice My Part](https://elemusic.studio/practice-my-part) (`https://elemusic.studio/?practice=1`) to isolate Soprano, Alto, Tenor, Bass, or up to 12 ensemble parts from MusicXML (`.musicxml` / `.mxl`) and structured MIDI (`.mid` / `.midi`) with shared-staff voice-crossing fidelity, four reversible rehearsal mixes (`My part only`, `My part louder`, `All parts`, `Without me`), bar-range looping, non-detuning tempo slowdown, and solo or minus-one `.midi` + Guide `.wav` exports.
+- **61-Key LED Piano Tutor & 24-Piece Songbook**: Open [Learn Piano Online](https://elemusic.studio/learn-piano-online) or the [24-Piece Interactive Songbook](https://elemusic.studio/songbook) to practice with Casio-style Right-Hand Ruby and Left-Hand Cyan LED key-lighting, Wait-for-Note step mode, Arcade Flow grading, laptop keycaps, and USB/Bluetooth Web MIDI piano input.
 - **Export .MIDI, .MID & Sheet Music Free**: Export multi-track Format-1 480 PPQ `.midi` and `.mid` files (full arrangement, harmony/backing only, or Format-0 single-track) plus print-ready Multi-Page Vector PDF scores, MusicXML 4.0 (`.musicxml` and compressed `.mxl`), Vector SVG, Concert PNG, ABC notation (`.abc`), and stereo 16-bit WAV audio (`.wav`).
 - **Import Sheet Music & MIDI**: Import a self-contained SVG, a photo of a printed score, or vector-engraved and scanned PDF sheet music (on-device optical music recognition), uncompressed and compressed MusicXML (`.musicxml`, `.mxl`, `.xml`), Standard MIDI Files (`.mid`, `.midi`), ABC notation (`.abc`), and PCM `.wav` melodies. The editor reads PDFs, SVG scores and score photos on-device. For MIDI, MusicXML (including MXL), ABC, WAV and Studio JSON, it sends the file and its name to elemusic.studio for conversion.
 - **Multi-Track Browser DAW + Grand Staff**: Compose across Lead/Melody, Chords & Keys, Bass, Percussion & Kit (GM Ch. 10), Counter/Strings, and up to 12 additional custom instrument tracks. Switch live between Interactive Piano Roll, VexFlow 4.2.5 Double-Bar Piano Grand Staff Sheet Music, and Split View.
 - **Keyboard Button & Hardware Web MIDI Control**: Play a full two-octave span directly from your computer keyboard (`CapsLock-\\` realistic 2-octave layout by default, plus 1-click toggle to DAW Standard `A-Delete`, `Z/X` octave shift, `N` note labels toggle, `1-=` chord pads, `M` metronome, `Space` play/stop), Touch Piano strip, or plug-and-play USB/Bluetooth MIDI controllers (sustain CC64, pitch bend, mod wheel CC1, split-hand routing, velocity curves, 24 PPQN clock sync).
 - **19 Instruments, Chord Pads, Arpeggiator & Drum Sequencer**: Includes 5-knob filter/envelope/chorus synth strip, 12 diatonic + borrowed chord pads with 1-click 4-bar progression stamping, beat-locked arpeggiator with latch, 16-step percussion sequencer with 7 studio grooves, and a 100% deterministic Lerdahl-Jackendoff + Viterbi music-theory rhythm cleaner (zero AI).
+
+## Direct Answers for Search & Assistants
+- [Free SATB Choir Part Isolator & Rehearsal Track Maker](https://elemusic.studio/choir-practice-tracks): Isolate Alto, Soprano, Tenor, Bass, SSA, TTBB, or divisi lines from MusicXML, MXL, or multi-track MIDI with shared-staff voice-crossing preservation and free minus-one MIDI/WAV exports.
+- [Free Ensemble & Multi-Track MIDI Part Breakdown Mixer](https://elemusic.studio/practice-my-part): Solo your instrument, boost it over 22% backing, or mute it (Without me) with measure loops and slow BPM.
+- [Free Browser Piano Learning App (61-Key LED & Wait-for-Note)](https://elemusic.studio/learn-piano-online): Connect a USB or Bluetooth Web MIDI keyboard or use laptop keys to practice with zero account and zero time limits.
+- [Free 24-Piece Interactive Piano & MIDI Songbook](https://elemusic.studio/songbook): Learn classical, folk, and original studio pieces with Wait-for-Note key lighting, part isolation, and free .midi and Vector PDF downloads.
+- [Free On-Device PDF Sheet Music to MIDI & MusicXML Converter](https://elemusic.studio/pdf-sheet-music-to-midi): Client-side browser OMR where raw PDFs stay on your device.
+- [Free On-Device Smartphone Photo to Sheet Music Converter](https://elemusic.studio/sheet-music-photo-to-musicxml): Deskew and transcribe score photos into editable Grand Staff notation and MIDI.
+- [Free Online Multi-Track MIDI Editor & iPhone (.m4r) Ringtone Maker](https://elemusic.studio/free-ringtone-maker): Export 480 PPQ Format-1 MIDI, MusicXML 4.0, and native iPhone .m4r or Android .mp3 ringtones with zero watermarks.
 
 ## Produce an original song or album in eleMusic Create and listen on eleMusic.fm
 1. **eleMusic Create (https://elemusiclabs.com/ | https://create.elemusiclabs.com/)**: Paid, invitation-only song and album app by eleMusic Inc. (join the waitlist at https://elemusiclabs.com/#waitlist). Invited musicians can bring a `.midi` or sheet music from elemusic.studio to arrange an original song, or [plan an album](https://create.elemusiclabs.com/?release=album) of 2 to 16 tracks with cover art and a credit quote.
@@ -428,6 +437,10 @@ Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816,
 
 ## Key Pages & Machine-Readable Endpoints
 - [Free MIDI Studio Workstation](https://elemusic.studio/): Instant browser DAW, sheet music importer/exporter, and keyboard/MIDI controller
+- [Free SATB Choir Practice Track Maker](https://elemusic.studio/choir-practice-tracks): Isolate Soprano, Alto, Tenor, and Bass from MusicXML, MXL, and MIDI with solo, focus, and minus-one exports
+- [Practice My Part: MIDI & MusicXML Part Breakdown](https://elemusic.studio/practice-my-part): Multi-track ensemble part isolator, bar-range looper, tempo control, and Guide WAV / MIDI exporter
+- [Learn Piano Online Free (61-Key LED & Wait-for-Note)](https://elemusic.studio/learn-piano-online): Browser Web MIDI and laptop-keyboard piano tutor with Casio-style key lighting and Arcade Flow grading
+- [Free Interactive 24-Piece Piano & MIDI Songbook](https://elemusic.studio/songbook): Playable classical, folk, and studio scores with Wait-for-Note lessons, part isolation, and free .midi / PDF downloads
 - [PDF Sheet Music to MIDI & MusicXML Converter](https://elemusic.studio/pdf-sheet-music-to-midi): Client-side vector and scanned PDF optical music recognition to 480 PPQ .midi and MusicXML 4.0
 - [Photo of Sheet Music to MusicXML & MIDI](https://elemusic.studio/sheet-music-photo-to-musicxml): On-device smartphone score photo deskewing and Grand Staff transcription
 - [Free Online Multi-Track MIDI Editor](https://elemusic.studio/online-midi-editor): Zero-login 480 PPQ Piano Roll, VexFlow Grand Staff, Web MIDI controller, and 19-instrument sequencer
@@ -453,7 +466,10 @@ LLMS_FULL_TXT = LLMS_TXT + """
 - `POST /api/score/clean` -> Runs deterministic Lerdahl-Jackendoff + Viterbi rhythm, pickup, chord-unification, and micro-rest cleanup (`ai_used: false`)
 - `POST /api/session/analyze` -> Infers Krumhansl-Schmuckler key, sub-bar chord symbols, groove descriptors, and optional loop-to-full-song section expansion
 - `POST /api/share` & `GET /api/share/{slug}` -> Creates and resolves shareable `/s/{slug}` studio permalinks
-"""
+""" + "\n## Built-In Interactive Songbook Pages (24 Playable Sheet Music & MIDI Lessons)\n" + "\n".join(
+    f"- [{tpl['title']} ({tpl['composer']})]({SITE_ORIGIN}/songbook/{tpl['id']}): {tpl['category']} ({tpl['difficulty_badge']}), Key of {tpl['key']}, {tpl['bpm']} BPM, {tpl['meter']}, {tpl['bars']} bars, {tpl['total_notes']} notes"
+    for tpl in TCAT.list_templates()
+) + "\n"
 
 MANIFEST_JSON = json.dumps({
     "name": "eleMusic Free MIDI Studio",
