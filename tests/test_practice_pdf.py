@@ -2,6 +2,7 @@
 import json
 import re
 from pathlib import Path
+from time import monotonic
 
 import pytest
 
@@ -27,18 +28,27 @@ def check_choir_exports(page, all_modes=True):
     page.click("#ms-practice-confirm")
     pw.expect(page.locator("#web-midi-notes")).to_have_text("Notes: 96")
     assert page.locator("#ms-practice-part option").all_text_contents() == list(PARTS)
+    pw.expect(page.locator(".pr-measure")).to_have_count(8)
+    pw.expect(page.locator(".pr-system canvas").first).to_be_visible()
     for i, name in enumerate(PARTS, 1):
         if not all_modes and i != 2:
             continue
         page.select_option("#ms-practice-part", f"part_{i}")
         for mode, included in (("solo", [name]), ("minus", PARTS.keys() - {name})):
             _mix(page, mode)
+            if i == 1 and mode == "solo":
+                first_export = monotonic()
             actual = _midi_notes(_download(page, "#ms-practice-midi"))
             assert actual == _expected(included), (mode, name, actual - _expected(included))
     if all_modes:
         page.select_option("#ms-practice-part", "part_2")
         _mix(page, "all")
         assert _midi_notes(_download(page, "#ms-practice-midi")) == _expected(PARTS)
+        # Chromium drops the eleventh download in a one-second burst. Keep the
+        # nine MIDI files and the WAV/project checks in separate download windows.
+        remaining = 1.05 - (monotonic() - first_export)
+        if remaining > 0:
+            page.wait_for_timeout(remaining * 1000)
         bpm = int(page.input_value("#ms-practice-bpm"))
         for mode in ("focus", "minus"):
             _mix(page, mode)

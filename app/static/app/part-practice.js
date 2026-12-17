@@ -7,6 +7,13 @@ window.ElePartPractice = function (host) {
   const panel = el("panel"), review = el("review"), select = el("part");
   const modes = Array.from(panel.querySelectorAll("[data-practice-mix]"));
   const outputs = new Map();
+  const stand = el("stand"), reader = el("reader"), expand = el("expand");
+  const score = window.ElePartScore?.({dom,el,state,choose,jump,drawTimeline:draw});
+  if (!score) {
+    reader.querySelector(".pr-tools").hidden = el("paper").hidden = true;
+    el("timeline").hidden = false;
+    el("score-info").textContent = "The score did not load. Use the timeline or refresh Studio.";
+  }
   let mix = "all", originalBpm = 0, groups = [], lastBar = 0, pending = null;
   // Rehearsal speed never changes the score, local draft or saved project.
   let rehearsalBpm = null;
@@ -66,9 +73,11 @@ window.ElePartPractice = function (host) {
       row.setAttribute("aria-pressed", String(row.dataset.track === select.value));
       row.dataset.level = String(level(row.dataset.track));
     }
+    score?.select(group.id);
     const label = {all:"All parts", solo:group.name + " only", focus:group.name + " louder", minus:"Without " + group.name};
     el("mix-label").textContent = label[mix];
     const [a,b] = range();
+    score?.loop(a/perBar,loop() ? b/perBar : 0);
     const band = el("region");
     band.setAttribute("x",String(1000*a/(total*perBar)));
     band.setAttribute("width",loop() ? String(1000*(b-a)/(total*perBar)) : "0");
@@ -89,6 +98,7 @@ window.ElePartPractice = function (host) {
       el("seek").setAttribute("aria-valuetext", el("bar").textContent);
       lastBar = bar;
     }
+    score?.tick(q);
     el("seek").value = q;
     const cursor = el("cursor");
     const pos = String(Math.max(0,Math.min(1000,1000*q/(total*perBar))));
@@ -100,7 +110,7 @@ window.ElePartPractice = function (host) {
   function draw() {
     cancelAnimationFrame(paintFrame);
     paintFrame = requestAnimationFrame(() => {
-      if (!visible) return;
+      if (!visible || el("timeline").hidden) return;
       const ratio = Math.min(2,window.devicePixelRatio || 1);
       for (const [i, group] of groups.entries()) {
         const canvas = el("lines").children[i].querySelector("canvas");
@@ -128,6 +138,14 @@ window.ElePartPractice = function (host) {
     select.value = id;
     updateMix();
     host.targetChanged();
+  }
+  function jump(q) {
+    if (loop() && (q < range()[0] || q >= range()[1])) {
+      el("loop").checked = false;
+      updateMix();
+    }
+    seek(q);
+    tick(state.playheadQ);
   }
   function refresh(force) {
     if (!visible) return;
@@ -171,14 +189,7 @@ window.ElePartPractice = function (host) {
         mark.type = "button";
         mark.title = "Start at bar " + bar;
         mark.setAttribute("aria-label",mark.title);
-        mark.onclick = () => {
-          const q = (bar-1)*perBar;
-          if (q < range()[0] || q >= range()[1]) {
-            el("loop").checked = false;
-            updateMix();
-          }
-          seek(q);
-        };
+        mark.onclick = () => { score?.resume(); jump((bar-1)*perBar); };
         const cell = document.createElement("td");
         cell.setAttribute("width",String(Math.min(every,total-bar+1)*100/total)+"%");
         cell.appendChild(mark);
@@ -198,8 +209,8 @@ window.ElePartPractice = function (host) {
       }
       select.value = hasChoice(old) ? old : (groups[0]?.id || "");
     }
+    if (score) score.refresh(groups,total); else draw();
     updateMix();
-    draw();
   }
   function open(scroll) {
     if (scroll && !visible) host.endLesson();
@@ -217,10 +228,33 @@ window.ElePartPractice = function (host) {
       tell("");
     }
     refresh(true);
-    if (scroll) panel.scrollIntoView({block:"start"});
+    if (scroll) scrollToPractice(panel);
   }
+  function scrollToPractice(element) {
+    const header = document.querySelector(".site-header");
+    const sticky = header && getComputedStyle(header).position === "sticky";
+    const margin = 10 + (sticky ? header.offsetHeight : 0);
+    element.style.scrollMarginTop = margin + "px";
+    element.scrollIntoView({block:"start",behavior:"instant"});
+  }
+  function setStand(open) {
+    if (open) {
+      stand.appendChild(reader);
+      stand.showModal();
+    } else {
+      stand.close();
+      el("work").prepend(reader);
+      expand.focus({preventScroll:true});
+    }
+    expand.title = open ? "Exit music stand" : "Expand music stand";
+    expand.setAttribute("aria-label",expand.title);
+  }
+  expand.onclick = () => setStand(!stand.open);
+  stand.addEventListener("cancel",event => { event.preventDefault(); setStand(false); });
   function close() {
     if (!visible) return;
+    if (stand.open) setStand(false);
+    score?.close();
     cancelRead();
     stopPreview();
     if (review.open) review.close();
@@ -353,11 +387,11 @@ window.ElePartPractice = function (host) {
     review.close();
     if (session) {
       host.commit(session);
-      open(true);
+      if (!visible) open(false);
+      scrollToPractice(reader);
       if (groups.length === 1) tell("This project contains one playable group. Use Edit parts to review its lines.");
     } else {
       host.changed();
-      refresh(true);
     }
     pending = null;
   }
@@ -381,7 +415,7 @@ window.ElePartPractice = function (host) {
     const controller = request = new AbortController();
     const {signal} = controller;
     el("cancel-read").hidden = false;
-    panel.scrollIntoView({block:"start",behavior:"instant"});
+    scrollToPractice(panel);
     tell("Reading the parts…");
     try {
       // Check the header before any network call, even for a PDF renamed to .mid.
@@ -551,7 +585,7 @@ window.ElePartPractice = function (host) {
   function loopChanged() {
     el("from").value = bound(el("from").value,1,total);
     el("to").value = bound(el("to").value,Number(el("from").value),total);
-    if (loop()) seek(range()[0]);
+    if (loop()) { score?.resume(); seek(range()[0]); }
     else if (state.playingBack) seek(state.playheadQ);
     updateMix();
   }
@@ -589,16 +623,8 @@ window.ElePartPractice = function (host) {
     if (state.playingBack) stop(); else play();
     tick(state.playheadQ);
   };
-  el("rewind").onclick = () => { seek(range()[0]); tick(state.playheadQ); };
-  el("seek").oninput = () => {
-    const q = Number(el("seek").value);
-    if (loop() && (q < range()[0] || q >= range()[1])) {
-      el("loop").checked = false;
-      updateMix();
-    }
-    seek(q);
-    tick(state.playheadQ);
-  };
+  el("rewind").onclick = () => { score?.resume(); jump(range()[0]); };
+  el("seek").oninput = () => { score?.resume(); jump(Number(el("seek").value)); };
   el("bpm").onchange = () => tempo(el("bpm").value || tempoBpm());
   el("slower").onclick = () => tempo(originalBpm*.75);
   el("normal").onclick = () => tempo(originalBpm);

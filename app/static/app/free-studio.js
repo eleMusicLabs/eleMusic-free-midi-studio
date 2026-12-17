@@ -8731,7 +8731,7 @@
 
     function keyboardReservedForControl(ev) {
       var el = ev.target;
-      return Boolean(el && (el.isContentEditable || (el.closest && el.closest("input, textarea, select, dialog[open]"))));
+      return Boolean(el && (el.isContentEditable || (el.closest && el.closest("input, textarea, select, dialog[open], #ms-practice-panel button, #ms-practice-paper"))));
     }
 
     function handleCapsLock(ev) {

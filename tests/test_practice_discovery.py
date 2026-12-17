@@ -63,7 +63,7 @@ def test_practice_release_consistency():
     assert tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"] == __version__
     assert f'\nversion: "{__version__}"' in (ROOT / "CITATION.cff").read_text()
     home = client.get("/").text
-    for asset in ("free-studio.js", "part-practice.js", "part-practice.css"):
+    for asset in ("free-studio.js", "sheetmusic.js", "part-score.js", "part-practice.js", "part-practice.css"):
         digest = hashlib.sha256((ROOT / "app/static/app" / asset).read_bytes()).hexdigest()
         assert asset + "?v=" + digest[:12] in home
 

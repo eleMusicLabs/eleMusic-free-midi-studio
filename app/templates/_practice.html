@@ -18,46 +18,71 @@
   </div>
   <p class="pr-sub" id="ms-practice-empty">Import a piece or try four voices to get started.</p>
   <div id="ms-practice-work">
-    <div class="pr-line pr-track">
-      <label>Your part <select id="ms-practice-part"></select></label>
-      <button class="pr-quiet" type="button" id="ms-practice-edit">Edit parts</button>
-      <span id="ms-practice-title" class="pr-sub"></span>
-    </div>
-    <div class="pr-modes" role="group" aria-label="Practice mix">
-      <button type="button" data-practice-mix="solo">My part only</button>
-      <button type="button" data-practice-mix="focus">My part louder</button>
-      <button type="button" data-practice-mix="all">All parts</button>
-      <button type="button" data-practice-mix="minus">Without me</button>
-    </div>
-    <div class="pr-score">
-      <table class="pr-ruler" aria-label="Jump to bar"><tbody><tr id="ms-practice-ruler"></tr></tbody></table>
-      <div class="pr-timeline">
-        <div id="ms-practice-lines" aria-label="Select a part by its notes"></div>
-        <svg class="pr-progress" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-          <rect id="ms-practice-region" x="0" width="0" height="100" fill="var(--gold)" opacity=".11"/>
-          <line id="ms-practice-cursor" x1="0" x2="0" y1="0" y2="100" stroke="white" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
-        </svg>
+    <div class="pr-reader" id="ms-practice-reader">
+      <div class="pr-choices">
+        <div class="pr-line pr-track">
+          <label>Your part <select id="ms-practice-part"></select></label>
+          <button class="pr-quiet" type="button" id="ms-practice-edit">Edit parts</button>
+        </div>
+        <div class="pr-modes" role="group" aria-label="Practice mix">
+          <button type="button" data-practice-mix="solo">My part only</button>
+          <button type="button" data-practice-mix="focus">My part louder</button>
+          <button type="button" data-practice-mix="all">All parts</button>
+          <button type="button" data-practice-mix="minus">Without me</button>
+        </div>
       </div>
-      <input type="range" id="ms-practice-seek" min="0" max="32" step="0.01" value="0" aria-label="Practice position">
-    </div>
-    <div class="pr-line pr-transport">
-      <button type="button" class="button small-btn" id="ms-practice-play">Play</button>
-      <button type="button" class="pr-quiet" id="ms-practice-rewind">Restart</button>
-      <span id="ms-practice-bar"></span>
-      <div class="pr-line pr-speed">
-        <label>BPM <input id="ms-practice-bpm" type="number" min="36" max="260" step="1" inputmode="numeric"></label>
-        <button type="button" class="pr-quiet" id="ms-practice-slower">75%</button>
-        <button type="button" class="pr-quiet" id="ms-practice-normal">Original</button>
+      <div class="pr-transport">
+        <div class="pr-line">
+          <button type="button" class="button small-btn" id="ms-practice-play">Play</button>
+          <button type="button" class="pr-quiet" id="ms-practice-rewind">Restart</button>
+          <span id="ms-practice-bar"></span>
+        </div>
+        <input type="range" id="ms-practice-seek" min="0" max="32" step="0.01" value="0" aria-label="Practice position">
+        <table class="pr-ruler" aria-label="Jump to bar"><tbody><tr id="ms-practice-ruler"></tr></tbody></table>
       </div>
-      <div class="pr-line pr-repeat">
-        <label><input type="checkbox" id="ms-practice-loop"> Loop bars</label>
-        <input id="ms-practice-from" type="number" min="1" value="1" inputmode="numeric" aria-label="First bar">
-        <span>to</span>
-        <input id="ms-practice-to" type="number" min="1" value="8" inputmode="numeric" aria-label="Last bar">
+      <div class="pr-stage">
+        <div class="pr-tools">
+          <div role="group" aria-label="Sheet music view" class="pr-switch">
+            <button type="button" data-practice-view="score" aria-pressed="true">Full score</button>
+            <button type="button" data-practice-view="part" aria-pressed="false">My part</button>
+            <button type="button" data-practice-view="timeline" aria-pressed="false">Timeline</button>
+          </div>
+          <button type="button" id="ms-practice-follow" aria-pressed="true" aria-controls="ms-practice-paper">Follow</button>
+          <button type="button" id="ms-practice-expand" aria-label="Expand music stand" title="Expand music stand" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+              <path d="M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15"/>
+              <path d="M9 3V9H3 M21 9H15V3 M15 21V15H21 M3 15H9V21"/>
+            </svg>
+          </button>
+        </div>
+        <div id="ms-practice-paper" class="pr-paper" role="region" aria-label="Sheet music. Select a staff name to change your part or a bar to seek. Use left and right arrows to browse bars and Enter to seek."></div>
+        <div id="ms-practice-timeline" class="pr-score" hidden>
+          <div class="pr-timeline">
+            <div id="ms-practice-lines" aria-label="Select a part by its notes"></div>
+            <svg class="pr-progress" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+              <rect id="ms-practice-region" x="0" width="0" height="100" fill="var(--gold)" opacity=".11"/>
+              <line id="ms-practice-cursor" x1="0" x2="0" y1="0" y2="100" stroke="white" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+            </svg>
+          </div>
+        </div>
+        <p class="pr-sub" id="ms-practice-score-info">Tap a bar to jump or a name to switch parts. The score rounds rhythms for reading. Playback keeps your timing.</p>
+      </div>
+      <div class="pr-settings">
+        <div class="pr-line pr-speed">
+          <label>BPM <input id="ms-practice-bpm" type="number" min="36" max="260" step="1" inputmode="numeric"></label>
+          <button type="button" class="pr-quiet" id="ms-practice-slower">75%</button>
+          <button type="button" class="pr-quiet" id="ms-practice-normal">Original</button>
+        </div>
+        <div class="pr-line pr-repeat">
+          <label><input type="checkbox" id="ms-practice-loop"> Loop bars</label>
+          <input id="ms-practice-from" type="number" min="1" value="1" inputmode="numeric" aria-label="First bar">
+          <span>to</span>
+          <input id="ms-practice-to" type="number" min="1" value="8" inputmode="numeric" aria-label="Last bar">
+        </div>
       </div>
     </div>
     <div class="pr-line pr-bottom">
-      <div><strong id="ms-practice-mix-label" aria-live="polite"></strong><p class="pr-sub" id="ms-practice-span"></p></div>
+      <div><p class="pr-sub" id="ms-practice-title"></p><strong id="ms-practice-mix-label" aria-live="polite"></strong><p class="pr-sub" id="ms-practice-span"></p></div>
       <div class="pr-line">
         <button type="button" class="button small-btn" id="ms-practice-midi">Download MIDI</button>
         <button type="button" class="button small-btn quiet" id="ms-practice-wav">Guide WAV</button>
@@ -69,6 +94,7 @@
     {% endif %}
   </div>
 </section>
+<dialog id="ms-practice-stand" class="practice pr-stand" aria-label="Music stand"></dialog>
 <dialog id="ms-practice-review" class="practice pr-dialog" aria-labelledby="ms-practice-review-heading" aria-describedby="ms-practice-warning">
   <form id="ms-practice-form">
     <p class="pr-tag" id="ms-practice-source"></p>

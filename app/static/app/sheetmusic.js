@@ -1077,6 +1077,57 @@
     };
   }
 
+  function collectBeamsAndTuplets(VF, built, stemDirOverride, beatTicks, ink, beamsToDraw, tupletsToDraw) {
+    if (!built) { return; }
+    var tupletSet = new Set();
+    var tKeys = Object.keys(built.tupletGroups);
+    for (var tk = 0; tk < tKeys.length; tk++) {
+      var tNotes = built.tupletGroups[tKeys[tk]];
+      for (var ti = 0; ti < tNotes.length; ti++) { tupletSet.add(tNotes[ti]); }
+      var pitchedTup = tNotes.filter(function (x) { return x.getNoteType && x.getNoteType() === "n"; });
+      if (pitchedTup.length === tNotes.length && pitchedTup.length >= 2) {
+        var tBeam = new VF.Beam(pitchedTup, stemDirOverride === 0);
+        tBeam.setStyle({ fillStyle: ink, strokeStyle: ink });
+        beamsToDraw.push(tBeam);
+      }
+      if (tNotes.length >= 2) {
+        tupletsToDraw.push(new VF.Tuplet(tNotes, { num_notes: tNotes.length, notes_occupied: 2 }));
+      }
+    }
+    var beatSpan = beatTicks || 24;
+    var curBeatGroup = -1;
+    var curRun = [];
+    function flushBeamRun() {
+      if (curRun.length >= 2) {
+        var bObj = new VF.Beam(curRun, stemDirOverride === 0);
+        bObj.setStyle({ fillStyle: ink, strokeStyle: ink });
+        beamsToDraw.push(bObj);
+      }
+      curRun = [];
+    }
+    for (var ri = 0; ri < built.records.length; ri++) {
+      var rItem = built.records[ri];
+      var evObj = rItem.item;
+      if (rItem.isRest || tupletSet.has(rItem.vfNote) || evObj.ticks >= 24) {
+        flushBeamRun();
+        curBeatGroup = -1;
+        continue;
+      }
+      var bSlot = Math.floor(evObj.startTick / beatSpan);
+      var crossesBeat = evObj.endTick > (bSlot + 1) * beatSpan;
+      if (bSlot !== curBeatGroup) {
+        flushBeamRun();
+        curBeatGroup = bSlot;
+      }
+      curRun.push(rItem.vfNote);
+      if (crossesBeat) {
+        flushBeamRun();
+        curBeatGroup = -1;
+      }
+    }
+    flushBeamRun();
+  }
+
   function measureIntrinsicVoiceWidth(VF, scoreModel, measure) {
     var vfBeatNum = scoreModel.meter.num;
     var vfBeatDen = scoreModel.meter.den;
@@ -1420,61 +1471,10 @@
         /* Generate metric beams BEFORE drawing voices so flags are suppressed automatically */
         var beamsToDraw = [];
         var tupletsToDraw = [];
-        function collectBeamsAndTuplets(built, stemDirOverride) {
-          if (!built) { return; }
-          var tupletSet = new Set();
-          var tKeys = Object.keys(built.tupletGroups);
-          for (var tk = 0; tk < tKeys.length; tk++) {
-            var tNotes = built.tupletGroups[tKeys[tk]];
-            for (var ti = 0; ti < tNotes.length; ti++) { tupletSet.add(tNotes[ti]); }
-            var pitchedTup = tNotes.filter(function (x) { return x.getNoteType && x.getNoteType() === "n"; });
-            if (pitchedTup.length === tNotes.length && pitchedTup.length >= 2) {
-              var tBeam = new VF.Beam(pitchedTup, stemDirOverride === 0);
-              tBeam.setStyle({ fillStyle: theme.ink, strokeStyle: theme.ink });
-              beamsToDraw.push(tBeam);
-            }
-            if (tNotes.length >= 2) {
-              tupletsToDraw.push(new VF.Tuplet(tNotes, { num_notes: tNotes.length, notes_occupied: 2 }));
-            }
-          }
-          var beatSpan = scoreModel.meter.beatTicks || 24;
-          var curBeatGroup = -1;
-          var curRun = [];
-          function flushBeamRun() {
-            if (curRun.length >= 2) {
-              var bObj = new VF.Beam(curRun, stemDirOverride === 0);
-              bObj.setStyle({ fillStyle: theme.ink, strokeStyle: theme.ink });
-              beamsToDraw.push(bObj);
-            }
-            curRun = [];
-          }
-          for (var ri = 0; ri < built.records.length; ri++) {
-            var rItem = built.records[ri];
-            var evObj = rItem.item;
-            if (rItem.isRest || tupletSet.has(rItem.vfNote) || evObj.ticks >= 24) {
-              flushBeamRun();
-              curBeatGroup = -1;
-              continue;
-            }
-            var bSlot = Math.floor(evObj.startTick / beatSpan);
-            var crossesBeat = evObj.endTick > (bSlot + 1) * beatSpan;
-            if (bSlot !== curBeatGroup) {
-              flushBeamRun();
-              curBeatGroup = bSlot;
-            }
-            curRun.push(rItem.vfNote);
-            if (crossesBeat) {
-              flushBeamRun();
-              curBeatGroup = -1;
-            }
-          }
-          flushBeamRun();
-        }
-
-        collectBeamsAndTuplets(t1Built, measure.treble.polyphonic ? 1 : 0);
-        collectBeamsAndTuplets(t2Built, -1);
-        collectBeamsAndTuplets(b1Built, measure.bass.polyphonic ? 1 : 0);
-        collectBeamsAndTuplets(b2Built, -1);
+        collectBeamsAndTuplets(VF, t1Built, measure.treble.polyphonic ? 1 : 0, scoreModel.meter.beatTicks, theme.ink, beamsToDraw, tupletsToDraw);
+        collectBeamsAndTuplets(VF, t2Built, -1, scoreModel.meter.beatTicks, theme.ink, beamsToDraw, tupletsToDraw);
+        collectBeamsAndTuplets(VF, b1Built, measure.bass.polyphonic ? 1 : 0, scoreModel.meter.beatTicks, theme.ink, beamsToDraw, tupletsToDraw);
+        collectBeamsAndTuplets(VF, b2Built, -1, scoreModel.meter.beatTicks, theme.ink, beamsToDraw, tupletsToDraw);
 
         var tVoices = [new VF.Voice({ num_beats: vfBeatNum, beat_value: vfBeatDen }).setStrict(false).addTickables(t1Built.tickables)];
         if (t2Built) {
@@ -3688,6 +3688,9 @@
     staffLineToMidi: staffLineToMidi,
     assignNotesToGrandStaff: assignNotesToGrandStaff,
     transcribeScoreModel: transcribeScoreModel,
+    createVfTickablesForTimeline: createVfTickablesForTimeline,
+    collectBeamsAndTuplets: collectBeamsAndTuplets,
+    interpolateXForTick: interpolateXForTick,
     engraveSystemsOnContext: engraveSystemsOnContext,
     exportVectorPdfBytes: exportVectorPdfBytes,
     exportMusicXmlString: exportMusicXmlString,

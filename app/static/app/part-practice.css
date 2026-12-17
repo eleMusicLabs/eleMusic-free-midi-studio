@@ -16,14 +16,14 @@
 .practice :is(button,select,input):focus-visible{outline:2px solid var(--gold-hi);outline-offset:2px}
 .practice button:hover{border-color:var(--accent)}
 #ms-practice-message,#ms-practice-warning{color:var(--gold-hi)}
-.pr-track{margin:18px 0 12px}
-.pr-track label{white-space:nowrap}
-.pr-track select{width:clamp(144px,23vw,330px);color:var(--accent-hi);text-overflow:ellipsis}
-#ms-practice-title{margin-left:auto}
-.pr-modes{display:grid;gap:7px;grid-template-columns:repeat(4,1fr)}
+.pr-track{margin:0 0 10px}
+.pr-track label{white-space:nowrap;flex:1;font-size:13px}
+.pr-track select{width:0;flex:1;color:var(--accent-hi);text-overflow:ellipsis}
+
+.pr-modes{display:grid;gap:6px;grid-template-columns:1fr 1fr}
 .pr-modes button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent-hi)}
-.pr-score{margin:14px 0 12px;padding:9px 12px 2px;background:var(--bg);border:1px solid var(--line);border-radius:12px;--line-label:clamp(92px,14vw,164px)}
-#ms-practice-lines{max-height:258px;overflow-y:auto;padding-block:2px}
+.pr-score{padding:6px;background:var(--bg);border:1px solid var(--line);border-radius:12px;--line-label:clamp(92px,14vw,164px)}
+#ms-practice-lines{max-height:min(55dvh,580px);overflow-y:auto;padding-block:2px}
 .practice .pr-lane{display:grid;align-items:center;text-align:left;grid-template-columns:var(--line-label) minmax(0,1fr);background:transparent;border:1px solid transparent;border-bottom-color:var(--line);width:100%;height:43px;padding:0;font-size:13px;font-weight:500;color:var(--muted)}
 .practice .pr-lane:focus-visible{outline-offset:-2px}
 .pr-lane span{padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -31,12 +31,11 @@
 .pr-lane canvas{width:100%;height:38px}
 .pr-lane[data-level="0"] canvas{opacity:.15}
 .pr-lane[data-level="0.22"] canvas{opacity:.52}
-.practice #ms-practice-seek{display:block;min-height:30px;margin:0 0 0 calc(var(--line-label) - 6px);width:calc(100% - var(--line-label) + 12px);padding:0;accent-color:var(--accent);cursor:pointer}
-.pr-speed{margin-left:auto}
-.pr-repeat{padding-left:14px;border-left:1px solid var(--line)}
+.practice #ms-practice-seek{display:block;min-height:28px;margin:4px 0 0;width:100%;padding:0;accent-color:var(--accent);cursor:pointer}
+
 .pr-repeat input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);margin:0}
 #ms-practice-play{min-width:80px}
-#ms-practice-bar{font-variant-numeric:tabular-nums;color:var(--accent-hi)}
+#ms-practice-bar{font-variant-numeric:tabular-nums;color:var(--accent-hi);margin-left:auto;font-size:13px}
 .pr-bottom,.pr-actions{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
 .pr-dialog{width:min(740px,95vw);max-height:90vh;max-height:90dvh;margin:auto;padding-bottom:0;box-shadow:var(--shadow-lg);overscroll-behavior:contain}
 .pr-dialog::backdrop{background:#030810ca}
@@ -53,21 +52,17 @@
 .pr-map label{display:grid;gap:4px;font-size:12px}
 .pr-map input{width:100%;font-size:16px}
 .pr-actions{position:sticky;bottom:0;margin:0;background:var(--panel);padding-bottom:16px}
-@media(max-width:930px){.pr-speed{margin-left:0}.pr-repeat{border:0;padding:0}}
+
 @media(max-width:620px){
-  .pr-modes{grid-template-columns:1fr 1fr}
   .practice{padding:14px 12px}
   .practice :is(select,input:not([type=range])){font-size:16px}
   .practice button{font-size:13px;min-height:43px}
   .practice .pr-quiet,.practice .button,.pr-modes button{padding-inline:9px}
   .pr-line{gap:7px}
-  .pr-track label,.pr-track select{flex:1}
   .pr-track label{font-size:12px}
-  #ms-practice-title{width:100%}
   .pr-score{padding-inline:4px}
   .pr-map{grid-template-columns:1fr 1fr;gap:7px}
   .pr-map button{grid-column:1/-1}
-  .pr-transport{row-gap:10px}
   .pr-transport .pr-line{width:100%}
   .practice input[type=number]{width:63px}
   .pr-bottom>.pr-line{display:grid;grid-template-columns:1fr 1fr;width:100%}
@@ -79,8 +74,150 @@
 
 .pr-timeline{position:relative}
 .pr-progress{position:absolute;pointer-events:none;left:var(--line-label);top:0;width:calc(100% - var(--line-label));height:100%}
-.pr-ruler{margin:0 0 0 var(--line-label);width:calc(100% - var(--line-label));table-layout:fixed;border-collapse:collapse}
+.pr-ruler{width:100%;table-layout:fixed;border-collapse:collapse}
 .pr-ruler td{padding:0}
-.practice .pr-ruler button{color:var(--muted);font-size:12px;background:none;border:none;padding:0 2px;width:100%;min-height:26px;text-align:left;font-variant-numeric:tabular-nums}
+.practice .pr-ruler button{color:var(--muted);font-size:12px;background:none;border:none;border-radius:5px;padding:0 2px;width:100%;min-height:30px;text-align:center;font-variant-numeric:tabular-nums}
 .practice .pr-ruler button:hover{color:var(--gold-hi);background:var(--panel-hi)}
 #ms-practice-panel{margin-bottom:14px}
+
+/* The reader and its controls move together into the expanded stand. */
+.pr-reader{
+  display:grid;grid-template-columns:minmax(270px,304px) minmax(0,1fr);
+  grid-template-rows:auto auto 1fr;grid-template-areas:"parts sheet" "transport sheet" "settings sheet";
+  gap:16px 22px;margin-top:16px;scroll-margin-top:78px;min-width:0
+}
+.pr-reader>*{min-width:0}
+.pr-choices{grid-area:parts}
+.pr-modes button{font-size:13px;padding-inline:5px}
+.pr-transport{grid-area:transport}
+.pr-settings{grid-area:settings;display:flex;flex-direction:column;gap:8px}
+.pr-settings .pr-line{justify-content:space-between;gap:6px}
+.pr-settings .pr-quiet{padding-inline:9px}
+.pr-transport,.pr-settings{border-top:1px solid var(--line);padding-top:14px}
+.pr-stage{grid-area:sheet;display:flex;flex-direction:column;gap:8px;min-height:0}
+.pr-tools,.pr-switch{display:flex;align-items:center;gap:6px}
+.pr-tools{justify-content:space-between}
+.pr-tools button{
+  cursor:pointer;color:var(--muted);background:transparent;border:1px solid var(--edge);
+  border-radius:8px;padding:7px 12px;font-size:13px;line-height:1.2
+}
+.pr-tools button[aria-pressed=true]{color:var(--accent-hi);background:var(--accent-glow);border-color:var(--accent)}
+#ms-practice-follow{margin-left:auto}
+#ms-practice-follow[aria-pressed=false]{color:var(--gold-hi);border-color:var(--gold)}
+#ms-practice-expand{padding-inline:10px;display:grid;place-items:center}
+.pr-paper{
+  position:relative;isolation:isolate;background:#fbf9f3;border-radius:12px;color:#131e23;
+  overflow:auto;overflow-anchor:none;min-height:0;max-height:min(66dvh,820px);scrollbar-gutter:stable;
+  -webkit-user-select:none;user-select:none;touch-action:pan-y pinch-zoom
+}
+.pr-paper:focus-visible{outline:2px solid var(--gold-hi);outline-offset:2px}
+.pr-system{position:relative;overflow:hidden;margin-bottom:9px}
+.pr-system:last-child{margin-bottom:0}
+.pr-system+.pr-system{border-top:1px solid #d7d6cf}
+.pr-system canvas{display:block;width:100%;height:100%;pointer-events:none}
+.practice .pr-system button{
+  position:absolute;inset:0 auto auto 0;background:none;border:none;border-radius:4px;
+  padding:0;min-height:0;line-height:1.15;font-size:12px;color:#465359;overflow:hidden
+}
+.practice .pr-system button:focus-visible{outline:2px solid #0c6759;outline-offset:-2px}
+.practice .pr-system .pr-voice{padding-inline:4px;font-weight:600;overflow:visible}
+.pr-voice span{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.practice .pr-voice[aria-pressed=true]{color:#095e52;font-weight:800;background:#1a8b7422}
+.pr-voice[aria-pressed=true]::before{content:"";position:absolute;inset:10% auto 10% 0;border-left:3px solid #1b8270}
+.pr-voice[aria-pressed=true]::after{content:"";position:absolute;inset:0 auto 0 100%;width:100vw;background:#1a8b7414;pointer-events:none}
+.pr-measure{height:100%;text-align:left}
+.pr-measure span{position:absolute;top:2px;left:2px;border-radius:8px;padding:1px 6px;color:#536166;font-size:11px}
+.pr-measure.in-loop{box-shadow:inset 0 -3px 0 #8e692b}
+.practice .pr-measure[aria-current]{background:#e2ae3524;box-shadow:inset 0 0 0 2px #be902e}
+.pr-measure[aria-current] span{background:#675118;color:#fff}
+.pr-playhead{position:absolute;inset:18px auto 5px 0;width:2px;background:#a25d07;opacity:.8;pointer-events:none}
+@media(hover:hover){
+  .practice .pr-system button:hover{box-shadow:inset 0 0 0 2px #1b8270}
+}
+.pr-stand{
+  width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;margin:0;
+  --stand-top:max(12px,env(safe-area-inset-top));--stand-left:max(12px,env(safe-area-inset-left));
+  padding:var(--stand-top) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) var(--stand-left);
+  overscroll-behavior:contain
+}
+html:has(.pr-stand[open]){overflow:hidden}
+.pr-stand .pr-reader{margin:0;height:100%;min-height:0}
+.pr-stand .pr-stage{min-height:180px}
+.pr-stand .pr-paper{max-height:none;flex:1}
+.pr-stand #ms-practice-score-info{display:none}
+#ms-practice-expand path+path,.pr-stand #ms-practice-expand path:first-child{display:none}
+.pr-stand #ms-practice-expand path+path{display:block}
+@media(max-width:860px) and (min-height:521px),(max-width:620px){
+  .pr-reader{
+    grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;
+    grid-template-areas:"parts" "transport" "sheet" "settings";gap:9px;scroll-margin-top:80px
+  }
+  .pr-transport,.pr-settings{border:0;padding:0}
+  .pr-modes{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .practice .pr-modes button{font-size:12px;line-height:1.2;padding:4px}
+  .pr-track{margin-bottom:7px}
+  .pr-reader #ms-practice-seek{margin:0}
+  .pr-reader .pr-ruler button{min-height:26px}
+  .pr-reader .pr-settings{flex-flow:row wrap;gap:8px 18px}
+  .pr-settings .pr-line{flex:1 1 270px}
+  .pr-reader .pr-paper{max-height:56dvh}
+  .pr-stand .pr-paper{max-height:none}
+}
+@media(max-width:640px){
+  .pr-reader{scroll-margin-top:8px}
+  .practice .pr-transport .pr-line{gap:5px}
+  #ms-practice-play{min-width:68px}
+  #ms-practice-bar{font-size:12px}
+  .practice .pr-settings label{font-size:12px}
+  .pr-settings .pr-quiet{font-size:12px;padding-inline:6px}
+}
+@media(max-width:830px){
+  .practice .pr-system .pr-voice{font-size:11px}
+  .pr-tools,.pr-switch{gap:4px}
+  .pr-tools button,#ms-practice-expand{padding:5px 7px;font-size:12px}
+  .pr-switch{flex:1}
+  .pr-switch button{flex:1}
+}
+@media(max-width:390px){
+  .pr-tools button,#ms-practice-expand{padding-inline:4px;font-size:11px}
+  .pr-tools,.pr-switch{gap:3px}
+  .practice input[type=number]{width:53px}
+}
+@media(min-width:621px) and (max-height:520px){
+  .pr-reader{grid-template-columns:260px minmax(0,1fr);gap:6px 12px;scroll-margin-top:66px}
+  .pr-reader .pr-line{gap:5px}
+  .pr-reader .pr-track{margin-bottom:6px}
+  .practice .pr-reader :is(button,input,select):not(.pr-voice,.pr-measure){min-height:0;font-size:12px;padding-block:5px}
+  .pr-reader .pr-settings,.pr-reader .pr-transport{padding-top:6px}
+  .pr-reader .pr-paper{max-height:72dvh}
+  .pr-stand .pr-paper{max-height:none}
+  .pr-stand .pr-reader .pr-ruler{display:none}
+  .pr-stand #ms-practice-seek{min-height:20px}
+  .pr-stand .pr-stage{position:sticky;top:0;max-height:calc(100dvh - 24px)}
+}
+@media(max-width:620px) and (max-height:660px){
+  .pr-stand .pr-reader{gap:5px}
+  .pr-stand .pr-ruler{display:none}
+  .pr-stand .pr-reader :is(.button,.pr-quiet,.pr-tools button,.pr-modes button,select,input[type=number]){
+    padding-block:4px;min-height:33px
+  }
+  .pr-stand .pr-reader #ms-practice-seek{min-height:20px}
+}
+/* The hinge is not necessarily in the middle. Allow one gutter on each side. */
+@media(horizontal-viewport-segments:2){
+  .pr-stand .pr-reader{
+    grid-template-columns:calc(env(viewport-segment-right 0 0,50vw) - var(--stand-left) - 12px) minmax(0,1fr);
+    grid-template-rows:auto auto 1fr;grid-template-areas:"parts sheet" "transport sheet" "settings sheet";
+    column-gap:calc(env(viewport-segment-left 1 0,50vw) - env(viewport-segment-right 0 0,50vw) + 24px)
+  }
+  .pr-stand .pr-settings{align-self:start}
+}
+@media(vertical-viewport-segments:2){
+  .pr-stand .pr-reader{
+    grid-template-columns:minmax(0,1fr);gap:8px;
+    grid-template-rows:calc(env(viewport-segment-bottom 0 0,50dvh) - var(--stand-top) - 12px) auto auto auto;
+    grid-template-areas:"sheet" "parts" "transport" "settings";align-content:start
+  }
+  .pr-stand .pr-stage{min-height:0}
+  .pr-stand .pr-choices{margin-top:calc(env(viewport-segment-top 0 1,50dvh) - env(viewport-segment-bottom 0 0,50dvh) + 16px)}
+}

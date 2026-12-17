@@ -311,7 +311,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             },
             {
                 "name": "Find your entrance",
-                "text": "Select your line under Your part. Press My part only, then Play. Tap a bar number to jump there. Set Loop bars and try 75% speed to work on a difficult phrase.",
+                "text": "Select your line under Your part. Tap a bar in Full score or My part, then press My part only and Play. Scroll ahead and choose Resume to follow playback again. Try Loop bars at 75% speed for a difficult phrase.",
             },
             {
                 "name": "Sing with the ensemble",
@@ -443,6 +443,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "specs": [
             ("Multi-Instrument & Ensemble Scope", "Isolate band, orchestral, chamber, quartet, worship, and choral parts across Format-1 multi-track MIDI, Type-0 multi-channel MIDI, and MusicXML / MXL"),
             ("Audition & Section Grouping", "5-second instant line audition before import, editable part names, and optional section grouping (for example pairing Violin I + II or Tenor + Bass)"),
+            ("Music stand", "Read the full score or your selected part. Tap a bar to seek, scroll ahead or switch to Timeline without changing the mix."),
             ("Live Rehearsal Controls", "Click-free real-time gain switching across My part only, My part louder (22% backing), All parts, and Without me (minus-one), plus bar ruler jump"),
             ("Speed & Loop Precision", "One-click 75% Slower and Normal BPM buttons, custom 36 to 260 BPM tempo clock with zero audio detuning, and exact measure-range loop bounds"),
             ("Clean Practice Exports", "Solo and minus-one Format-1 .midi (preserving unison channel separation) and stereo 16-bit Guide .wav downloads"),

@@ -15,7 +15,7 @@ from app.seo_content import SITE_ORIGIN
 STATIC = Path(__file__).resolve().parents[1] / "app" / "static"
 # Explicit allowlist so a local user file can never become a public asset.
 ASSETS = (
-    "app/free-studio.js", "app/part-practice.js", "app/part-practice.css", "app/practice-pdf.mjs",
+    "app/free-studio.js", "app/part-practice.js", "app/part-score.js", "app/part-practice.css", "app/practice-pdf.mjs",
     "app/sheetmusic.js", "app/studio.css", "app/vexflow.js",
     "app/retro-ringtone-notes.js", "app/retro-ringtones.js",
     "app/local-pdf-glyphs-license.txt", "app/local-photo.mjs",
