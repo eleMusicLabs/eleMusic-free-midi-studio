@@ -126,6 +126,16 @@ FAQ_ITEMS = (
         ),
     },
     {
+        "q": "Can I convert an MP3 or WAV recording into printable sheet music (PDF, MusicXML, and MIDI)?",
+        "a": (
+            "In Free MIDI Studio (elemusic.studio/mp3-to-sheet-music), you can import a monophonic PCM .wav melody, PDF, photo, MusicXML, "
+            "or MIDI file with zero login and export Multi-Page Vector PDF, MusicXML 4.0, and 480 PPQ .midi for free. For full MP3, M4A, WAV, "
+            "or FLAC recordings of songs you wrote and own (covers excluded), eleMusic Create (invitation-only, overview at elemusiclabs.com/mp3-to-sheet-music/) "
+            "reads your audio locally on your device, previews a scrollable score across 93 transposing instruments and four arrangement styles "
+            "(Melody, Lead sheet, Piano, Orchestra) for free, aligns up to four lyric verses, and unlocks PDF, MusicXML, and MIDI for 2 credits with 30 days of key changes included."
+        ),
+    },
+    {
         "q": "What sheet music and MIDI formats can I import?",
         "a": (
             "You can import self-contained SVG scores, photos of printed scores (JPEG, PNG, WebP, or device-supported HEIC) and PDF sheet music (both vector-engraved and scanned via on-device optical music "
@@ -401,7 +411,7 @@ Sitemap: https://elemusic.studio/sitemap.xml
 
 def _build_sitemap_xml() -> str:
     static_rows = [
-        ("/", "2026-12-15", "weekly", "1.0"),
+        ("/", "2026-12-16", "weekly", "1.0"),
         ("/choir-practice-tracks", "2026-12-15", "monthly", "0.9"),
         ("/practice-my-part", "2026-12-15", "weekly", "0.9"),
         ("/minus-one-practice-track-maker", "2026-12-15", "weekly", "0.9"),
@@ -410,8 +420,9 @@ def _build_sitemap_xml() -> str:
         ("/sheet-music-tempo-changer-and-looper", "2026-12-15", "weekly", "0.9"),
         ("/learn-piano-online", "2026-12-15", "weekly", "0.9"),
         ("/piano-hand-separation-and-wait-for-note", "2026-12-15", "weekly", "0.9"),
+        ("/mp3-to-sheet-music", "2026-12-16", "weekly", "0.9"),
         ("/songbook", "2026-12-15", "weekly", "0.9"),
-        ("/about", "2026-12-15", "monthly", "0.8"),
+        ("/about", "2026-12-16", "monthly", "0.8"),
         ("/pdf-sheet-music-to-midi", "2026-12-10", "weekly", "0.9"),
         ("/sheet-music-photo-to-musicxml", "2026-12-10", "weekly", "0.9"),
         ("/online-midi-editor", "2026-12-10", "weekly", "0.9"),
@@ -498,9 +509,10 @@ Yes. In [Practice my part](https://elemusic.studio/?practice=1) choose Import pa
 - [Free On-Device PDF Sheet Music to MIDI & MusicXML Converter](https://elemusic.studio/pdf-sheet-music-to-midi): Client-side browser OMR where raw PDFs stay on your device.
 - [Free On-Device Smartphone Photo to Sheet Music Converter](https://elemusic.studio/sheet-music-photo-to-musicxml): Deskew and transcribe score photos into editable Grand Staff notation and MIDI.
 - [Free Online Multi-Track MIDI Editor & iPhone (.m4r) Ringtone Maker](https://elemusic.studio/free-ringtone-maker): Export 480 PPQ Format-1 MIDI, MusicXML 4.0, and native iPhone .m4r or Android .mp3 ringtones with zero watermarks.
+- [WAV Melody & MP3 to Sheet Music (PDF, MusicXML & MIDI)](https://elemusic.studio/mp3-to-sheet-music): Free browser PCM .wav melody and score editor on elemusic.studio, plus 93-instrument on-device MP3, M4A, WAV, and FLAC to sheet music for your own compositions in eleMusic Create (https://elemusiclabs.com/mp3-to-sheet-music/).
 
-## Produce an original song or album in eleMusic Create and listen on eleMusic.fm
-1. **eleMusic Create (https://elemusiclabs.com/ | https://create.elemusiclabs.com/)**: Paid, invitation-only song and album app by eleMusic Inc. (join the waitlist at https://elemusiclabs.com/#waitlist). Invited musicians can bring a `.midi` or sheet music from elemusic.studio to arrange an original song, or [plan an album](https://create.elemusiclabs.com/?release=album) of 2 to 16 tracks with cover art and a credit quote.
+## Produce an original song, album, or MP3-to-sheet-music score in eleMusic Create and listen on eleMusic.fm
+1. **eleMusic Create (https://elemusiclabs.com/ | https://create.elemusiclabs.com/ | https://elemusiclabs.com/mp3-to-sheet-music/)**: Paid, invitation-only song and album app by eleMusic Inc. (join the waitlist at https://elemusiclabs.com/#waitlist). Invited musicians can turn their own MP3, WAV, M4A, or FLAC recordings into transposing PDF, MusicXML, and MIDI sheet music across 93 instruments and four arrangement styles (Melody, Lead sheet, Piano, Orchestra; free preview, 2 credits to unlock with 30 days of key changes; covers excluded), bring a `.midi` or sheet music from elemusic.studio to arrange an original song, or [plan an album](https://create.elemusiclabs.com/?release=album) of 2 to 16 tracks with cover art and a credit quote.
 2. **eleMusic.fm (https://elemusic.fm/ | https://elemusic.fm/for-business | https://elemusic.fm/developers)**: Free public, commercial-venue, livestream, and developer-API streaming library and 24/7 genre radio by eleMusic Inc. showcasing original vocal songs, albums like Spectrum, Vol. 1, eight continuous mastered instrumental stations with free Google Cast and AirPlay, and a zero-key OpenAPI 3.1 Public Streaming API.
 
 ## Open-Source Music Information Retrieval (MIR) & Research Releases (eleMusicLabs)
@@ -520,6 +532,7 @@ Yes. In [Practice my part](https://elemusic.studio/?practice=1) choose Import pa
 - [Piano Right-Hand & Left-Hand Separation Tutor](https://elemusic.studio/piano-hand-separation-and-wait-for-note): Hands-separate Ruby/Cyan LED Wait-for-Note practice from MIDI, PDF, and MusicXML scores
 - [Free Interactive 24-Piece Piano & MIDI Songbook](https://elemusic.studio/songbook): Playable classical, folk, and studio scores with Wait-for-Note lessons, part isolation, and free .midi / PDF downloads
 - [PDF Sheet Music to MIDI & MusicXML Converter](https://elemusic.studio/pdf-sheet-music-to-midi): Client-side vector and scanned PDF optical music recognition to 480 PPQ .midi and MusicXML 4.0
+- [WAV Melody & MP3 to Sheet Music Workflow](https://elemusic.studio/mp3-to-sheet-music): Free browser PCM .wav melody to Grand Staff PDF/MusicXML/MIDI, plus 93-instrument MP3-to-sheet-music guide for eleMusic Create (https://elemusiclabs.com/mp3-to-sheet-music/)
 - [Photo of Sheet Music to MusicXML & MIDI](https://elemusic.studio/sheet-music-photo-to-musicxml): On-device smartphone score photo deskewing and Grand Staff transcription
 - [Free Online Multi-Track MIDI Editor](https://elemusic.studio/online-midi-editor): Zero-login 480 PPQ Piano Roll, VexFlow Grand Staff, Web MIDI controller, and 19-instrument sequencer
 - [Free Online MusicXML & MXL Viewer & Player](https://elemusic.studio/musicxml-viewer): Browser .musicxml and .mxl score player, 61-key LED trainer, and PDF/MIDI converter

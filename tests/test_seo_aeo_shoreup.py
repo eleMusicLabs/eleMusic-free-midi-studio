@@ -43,7 +43,7 @@ def test_new_practice_and_piano_learning_workflows_indexed_and_clean() -> None:
     tree = ET.fromstring(sitemap)
     ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
     locs = {el.text for el in tree.findall("sm:url/sm:loc", ns)}
-    assert len(locs) >= 43
+    assert len(locs) >= 44
 
     for core_path in ("/", "/about"):
         core_html = client.get(core_path).text
@@ -61,6 +61,7 @@ def test_new_practice_and_piano_learning_workflows_indexed_and_clean() -> None:
         ("/sheet-music-tempo-changer-and-looper", 'data-handoff-practice="1"'),
         ("/learn-piano-online", 'data-handoff-learn="1"'),
         ("/piano-hand-separation-and-wait-for-note", 'data-handoff-learn="1"'),
+        ("/mp3-to-sheet-music", 'data-handoff-view="sheet"'),
     ]:
         assert f"https://elemusic.studio{path}" in locs
         res = client.get(path)
@@ -137,6 +138,8 @@ def test_llms_txt_covers_part_practice_piano_learning_and_songbook() -> None:
         "https://elemusic.studio/sheet-music-tempo-changer-and-looper",
         "https://elemusic.studio/learn-piano-online",
         "https://elemusic.studio/piano-hand-separation-and-wait-for-note",
+        "https://elemusic.studio/mp3-to-sheet-music",
+        "https://elemusiclabs.com/mp3-to-sheet-music/",
         "https://elemusic.studio/songbook",
         "## Direct Answers for Search & Assistants",
     ):

@@ -94,6 +94,12 @@
 
     {% if not workflow.handoff_practice %}
     <h2>Produce Full Studio Songs &amp; Albums or Stream 24/7 Originals</h2>
+    {% if workflow.create_guide_url %}
+    <p>
+      Working from a finished MP3, M4A, WAV, or FLAC recording of a song you wrote and own?
+      <a href="{{ workflow.create_guide_url }}" target="_blank" rel="noopener"><strong>{{ workflow.create_guide_label }} &#8599;</strong></a>
+    </p>
+    {% endif %}
     <p>
       <a href="{{ paid_services[0].waitlist_url }}&amp;utm_content=workflow_{{ workflow.slug|replace('-', '_') }}_create#waitlist" target="_blank" rel="noopener"><strong>eleMusic Create</strong></a>,
       our paid app for turning MIDI or sheet music into a finished song or a 2 to 16-track album, is invitation-only for now: join the waitlist at
