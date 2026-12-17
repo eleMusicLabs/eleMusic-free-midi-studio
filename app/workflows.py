@@ -17,10 +17,9 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "nav_label": "PDF to MIDI",
         "kicker": "100% Free · Local Browser PDF OMR · Zero AI",
         "h1": "Convert PDF Sheet Music to MIDI & MusicXML Online Free",
-        "page_title": "Convert PDF Sheet Music to MIDI & MusicXML Online Free | eleMusic Free MIDI Studio",
+        "page_title": "PDF Sheet Music to MIDI & MusicXML Online Free | eleMusic",
         "page_description": (
-            "Convert vector or scanned PDF sheet music into editable multi-track Format-1 480 PPQ .midi, .mid, "
-            "and MusicXML 4.0 files free in your browser. Zero login, zero cloud PDF storage, and zero watermarks."
+            "Convert vector or scanned PDF sheet music into multi-track 480 PPQ .midi and MusicXML 4.0 free in your browser. Zero login, on-device OMR, no watermarks."
         ),
         "lead": (
             "Drop any vector-engraved or scanned printed PDF score below to read its staves, clefs, key signature, "
@@ -82,10 +81,9 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "nav_label": "Photo to MusicXML",
         "kicker": "100% Free · Smartphone Score Photo OMR · Zero Login",
         "h1": "Convert a Photo of Sheet Music to MusicXML & MIDI Free",
-        "page_title": "Convert a Photo of Sheet Music to MusicXML & MIDI Free | eleMusic Free MIDI Studio",
+        "page_title": "Photo of Sheet Music to MusicXML & MIDI Free | eleMusic",
         "page_description": (
-            "Snap or upload a smartphone photo of printed sheet music (JPEG, PNG, WebP, HEIC, or SVG) and convert it "
-            "into editable MusicXML 4.0 (.musicxml / .mxl) and 480 PPQ MIDI free in your browser."
+            "Upload a smartphone photo of printed sheet music (JPG, PNG, WebP, HEIC, SVG) to deskew and export MusicXML 4.0 and 480 PPQ MIDI free in your browser."
         ),
         "lead": (
             "Upload a smartphone photo or scan of printed sheet music to deskew camera tilt, flatten curved staves, "
@@ -147,10 +145,9 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "nav_label": "Online MIDI Editor",
         "kicker": "100% Free · 480 PPQ Multi-Track Browser Sequencer · Web MIDI",
         "h1": "Free Online Multi-Track MIDI Editor, Piano Roll & Grand Staff Sequencer",
-        "page_title": "Free Online Multi-Track MIDI Editor, Piano Roll & Sequencer (Zero Login) | eleMusic",
+        "page_title": "Free Online Multi-Track MIDI Editor & Sequencer | eleMusic",
         "page_description": (
-            "Compose, edit, and export multi-track 480 PPQ .midi and .mid files in your browser with zero login. "
-            "Includes Piano Roll, VexFlow Grand Staff, laptop keyboard & USB Web MIDI play, 19 instruments, and drum sequencer."
+            "Compose, edit, and export 480 PPQ .midi files free in your browser with zero login. Includes Piano Roll, VexFlow Grand Staff, Web MIDI, and 19 instruments."
         ),
         "lead": (
             "Open an existing .mid or .midi file or start a clean multi-track 480 PPQ arrangement right in your browser. "
@@ -212,10 +209,9 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "nav_label": "MusicXML Viewer",
         "kicker": "100% Free · Browser .MusicXML & .MXL Player & Converter",
         "h1": "Free Online MusicXML & MXL Viewer, Player & MIDI Converter",
-        "page_title": "Free Online MusicXML & MXL Viewer, Player & MIDI Converter | eleMusic Free MIDI Studio",
+        "page_title": "Free Online MusicXML & MXL Viewer & MIDI Player | eleMusic",
         "page_description": (
-            "Open, play, practice, edit, and convert uncompressed MusicXML (.musicxml / .xml) and compressed .mxl files "
-            "online in your browser with zero software install or login. Export to .midi, Vector PDF, or WAV."
+            "Open, play, edit, and convert MusicXML (.musicxml / .xml) and compressed .mxl scores free in your browser with zero install. Export .midi, PDF, or WAV."
         ),
         "lead": (
             "Open any uncompressed MusicXML (.musicxml, .xml) or compressed .mxl archive directly in your browser without "
@@ -277,7 +273,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "nav_label": "Choir Practice Tracks",
         "kicker": "Practice my part · Free MIDI rehearsal",
         "h1": "Free choir practice tracks from PDF, MIDI and MusicXML",
-        "page_title": "Free Choir Practice Tracks from PDF, MIDI and MusicXML | eleMusic",
+        "page_title": "Free Choir Practice Tracks (PDF, MIDI, MusicXML) | eleMusic",
         "page_description": (
             "Open a choir PDF, MIDI or MusicXML score. Hear your part alone, louder or muted. "
             "Loop tricky bars and download MIDI or WAV practice tracks free. No login."
@@ -355,10 +351,9 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "nav_label": "Free Ringtone Maker",
         "kicker": "100% Free · Native iPhone .M4R & Android .MP3 · Retro & Studio",
         "h1": "Free Online iPhone (.m4r) & Android (.mp3) Ringtone Maker from MIDI & Sheet Music",
-        "page_title": "Free Online iPhone (.m4r) & Android (.mp3) Ringtone Maker | eleMusic Free MIDI Studio",
+        "page_title": "Free iPhone (.m4r) & Android Ringtone Maker | eleMusic",
         "page_description": (
-            "Make free iPhone (.m4r) and Android (.mp3 / .wav) ringtones in your browser from MIDI files, sheet music PDFs, "
-            "Nokia RTTTL codes, or built-in classics. Includes 2000s Nokia beep, flip-phone FM, 8-bit chiptune, and loop crop."
+            "Make free iPhone (.m4r) and Android (.mp3 / .wav) ringtones in your browser from MIDI, PDF scores, or Nokia RTTTL, with retro synth modes and loop crop."
         ),
         "lead": (
             "Turn any MIDI arrangement, sheet-music PDF, Nokia RTTTL ringtone string, or original melody into a crisp, "
@@ -423,8 +418,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "h1": "Practice my part from PDF, MIDI or MusicXML",
         "page_title": "Practice My Part | Free PDF, MIDI & MusicXML Part Isolator",
         "page_description": (
-            "Rehearse an instrument or vocal part from PDF, MIDI or MusicXML. "
-            "Solo your part, play over a minus-one mix, loop measures, slow BPM, and export practice MIDI or WAV."
+            "Rehearse any vocal or instrument part from PDF, MIDI, or MusicXML. Solo your line, play over a minus-one mix, loop bars, slow BPM, and export MIDI or WAV."
         ),
         "lead": (
             "Open a PDF score, MusicXML or multi-track MIDI and review the suggested "
@@ -488,10 +482,9 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "nav_label": "Learn Piano Online",
         "kicker": "100% Free · 61-Key LED Key-Lighting · Wait-for-Note & Web MIDI · Zero AI",
         "h1": "Learn Piano Online Free in Your Browser: 61-Key LED Key-Lighting & Wait-for-Note",
-        "page_title": "Learn Piano Online Free: Browser 61-Key LED Key-Lighting & Wait-for-Note MIDI Tutor | eleMusic Free MIDI Studio",
+        "page_title": "Learn Piano Online Free: 61-Key LED MIDI Tutor | eleMusic",
         "page_description": (
-            "Learn piano free in your browser with Casio-style 61-key LED key lighting, Wait-for-Note step lessons, "
-            "Arcade Flow grading, 24 built-in Songbook pieces, laptop keyboard keycaps, USB/Bluetooth Web MIDI, and custom MIDI/PDF upload."
+            "Learn piano free in your browser with 61-key LED key lighting, Wait-for-Note lessons, 24 Songbook pieces, laptop keycaps, Web MIDI, and PDF/MIDI import."
         ),
         "lead": (
             "Plug in any USB or Bluetooth MIDI keyboard (or play immediately on your laptop keyboard with visible note and shortcut keycaps) "
@@ -554,10 +547,9 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "nav_label": "Minus-One Practice Track Maker",
         "kicker": "100% Free · Without-Me Accompaniment · Band, Orchestra & Choir · Zero AI",
         "h1": "Free Minus-One Practice Track Maker for Band, Orchestra, Quartet & Choir",
-        "page_title": "Free Minus-One Practice Track Maker from PDF, MIDI & MusicXML | eleMusic Free MIDI Studio",
+        "page_title": "Free Minus-One Practice Track Maker (PDF & MIDI) | eleMusic",
         "page_description": (
-            "Mute your instrument or vocal line in any PDF, MIDI, or MusicXML score to rehearse over a custom minus-one accompaniment. "
-            "Loop bars, slow BPM, and export WAV or MIDI free."
+            "Mute your instrument or vocal line in any PDF, MIDI, or MusicXML score for minus-one accompaniment. Loop bars, slow BPM, and export WAV or MIDI free."
         ),
         "lead": (
             "Create custom minus-one rehearsal mixes in seconds from multi-track MIDI, MusicXML / MXL, or printed PDF scores. "
@@ -620,10 +612,9 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "nav_label": "SATB Vocal Part Isolator",
         "kicker": "100% Free · Soprano, Alto, Tenor & Bass · Voice-Crossing Safe · Zero AI",
         "h1": "Free SATB, SSA, TTBB & Barbershop Vocal Part Isolator from Sheet Music & MIDI",
-        "page_title": "Free SATB Vocal Part Isolator (Soprano, Alto, Tenor, Bass) | eleMusic Free MIDI Studio",
+        "page_title": "Free SATB Vocal Part Isolator (Soprano to Bass) | eleMusic",
         "page_description": (
-            "Isolate Soprano, Alto, Tenor, Bass, SSA, TTBB, or divisi harmony lines from MusicXML, MXL, MIDI, and PDF scores. "
-            "Preserves shared-staff voice crossings with free MIDI and WAV exports."
+            "Isolate Soprano, Alto, Tenor, Bass, SSA, or TTBB lines from MusicXML, MXL, MIDI, and PDF scores with voice-crossing fidelity and free MIDI/WAV exports."
         ),
         "lead": (
             "Built for choral singers, section leaders, barbershop quartets, and choir directors who need accurate harmony "
@@ -686,10 +677,9 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "nav_label": "PDF Score Part Rehearsal",
         "kicker": "Studio 1.3 · On-Device PDF Reader · Staves & Opposing Stems · Private in Browser",
         "h1": "Practice Choir & Ensemble Parts Directly from a Printed or Scanned PDF Score",
-        "page_title": "Practice Choir & Ensemble Parts from PDF Sheet Music Free | eleMusic Free MIDI Studio",
+        "page_title": "Practice Choir & Ensemble Parts from PDF Scores | eleMusic",
         "page_description": (
-            "Open a printed or scanned PDF score in your browser to preview and rehearse individual staves and opposing-stem voices "
-            "locally on your device. Free, no login, zero AI."
+            "Open a printed or scanned PDF score in your browser to preview and rehearse individual staves and opposing stems on-device. Free, no login, zero AI."
         ),
         "lead": (
             "Only have a PDF packet or scanned octavo from rehearsal? Drop your PDF below. Studio 1.3 reads vector and scanned "
@@ -752,10 +742,9 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "nav_label": "Sheet Music Tempo & Bar Looper",
         "kicker": "100% Free · 36-260 BPM Pitch-True Clock · Exact Measure A/B Loops · Zero AI",
         "h1": "Free Sheet Music & MIDI Tempo Changer and Measure Looper (Zero Pitch Shift)",
-        "page_title": "Free Sheet Music & MIDI Tempo Slowdown + Measure Looper | eleMusic Free MIDI Studio",
+        "page_title": "Free Sheet Music Tempo Changer & Measure Looper | eleMusic",
         "page_description": (
-            "Slow down difficult measures in PDF sheet music, MusicXML, or MIDI from 36 to 260 BPM without changing pitch. "
-            "Loop exact bar ranges and download slow-practice WAV or MIDI guides free."
+            "Slow down measures in PDF sheet music, MusicXML, or MIDI from 36 to 260 BPM with zero pitch shift. Loop exact bar ranges and export WAV or MIDI free."
         ),
         "lead": (
             "Stop scrubbing back and forth in audio players that warble when slowed down. Open any PDF score, MusicXML / MXL, "
@@ -818,10 +807,9 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "nav_label": "Piano Hand Separation & Wait-for-Note",
         "kicker": "100% Free · Right-Hand Ruby & Left-Hand Cyan LEDs · Web MIDI Tutor · Zero AI",
         "h1": "Practice Right-Hand & Left-Hand Piano Parts Separately with Wait-for-Note Key Lighting",
-        "page_title": "Piano Hand Separation & Wait-for-Note Browser MIDI Tutor | eleMusic Free MIDI Studio",
+        "page_title": "Piano Hand Separation & Wait-for-Note MIDI Tutor | eleMusic",
         "page_description": (
-            "Isolate Right-Hand (Ruby LED) and Left-Hand (Cyan LED) piano lines from any MIDI, MusicXML, or PDF score. "
-            "Practice step-by-step with Wait-for-Note and USB/Bluetooth Web MIDI free."
+            "Isolate Right-Hand (Ruby LED) and Left-Hand (Cyan LED) piano lines from MIDI, MusicXML, or PDF scores with Wait-for-Note and USB/Bluetooth Web MIDI."
         ),
         "lead": (
             "Master two-hand coordination the way conservatory teachers teach it: drill the Right-Hand melody (Ruby LEDs) "
@@ -884,10 +872,9 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "nav_label": "WAV & MP3 to Sheet Music",
         "kicker": "Free Browser WAV Melody Importer · Plus 93-Instrument MP3 to Sheet Music in Create",
         "h1": "WAV Melody & MP3 to Sheet Music (PDF, MusicXML & MIDI)",
-        "page_title": "WAV Melody & MP3 to Sheet Music (PDF, MusicXML & MIDI) | eleMusic Free MIDI Studio",
+        "page_title": "WAV Melody & MP3 to Sheet Music (PDF & MIDI) | eleMusic",
         "page_description": (
-            "Import a PCM WAV melody, MIDI, MusicXML, or PDF score free in your browser to export Vector PDF, "
-            "MusicXML 4.0, and 480 PPQ MIDI, or arrange your own MP3 across 93 instruments in eleMusic Create."
+            "Import a WAV melody, MIDI, MusicXML, or PDF free in your browser to export PDF, MusicXML, and MIDI, or arrange your own MP3 across 93 instruments in Create."
         ),
         "lead": (
             "Drop a monophonic PCM .wav melody, .mid, .musicxml, or .pdf score below to edit notes on the VexFlow "

@@ -149,3 +149,53 @@ def test_llms_txt_covers_part_practice_piano_learning_and_songbook() -> None:
     assert "\u2014" not in llms_full and "\u2013" not in llms_full
     for phrase in RETIRED_CREATE_PHRASES:
         assert phrase not in llms_full
+
+
+def test_all_sitemap_urls_have_bounded_unique_serp_metadata_and_robots_parity() -> None:
+    import html as htmllib
+
+    robots = client.get("/robots.txt").text
+    assert "Content-Signal: search=yes, ai-input=yes, ai-train=yes" in robots
+    assert "Disallow: /api/" in robots
+    for bot in (
+        "Googlebot",
+        "bingbot",
+        "GPTBot",
+        "OAI-SearchBot",
+        "ChatGPT-User",
+        "ClaudeBot",
+        "Claude-SearchBot",
+        "Claude-User",
+        "PerplexityBot",
+        "Perplexity-User",
+        "DuckAssistBot",
+        "Meta-WebIndexer",
+        "MistralAI-User",
+        "YouBot",
+        "GrokBot",
+        "Google-Extended",
+        "Applebot-Extended",
+        "CCBot",
+    ):
+        assert f"User-agent: {bot}" in robots, bot
+
+    sitemap = client.get("/sitemap.xml").text
+    tree = ET.fromstring(sitemap)
+    ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+    locs = [el.text for el in tree.findall("sm:url/sm:loc", ns)]
+    assert len(locs) == 44
+
+    seen_titles: set[str] = set()
+    seen_descs: set[str] = set()
+    for loc in locs:
+        path = loc.replace("https://elemusic.studio", "") or "/"
+        res = client.get(path)
+        assert res.status_code == 200, path
+        title = htmllib.unescape(re.search(r"<title>(.*?)</title>", res.text, re.S).group(1)).strip()
+        desc = htmllib.unescape(re.search(r'<meta name="description" content="([^"]+)"', res.text).group(1)).strip()
+        assert 20 <= len(title) <= 65, (path, len(title), title)
+        assert 70 <= len(desc) <= 160, (path, len(desc), desc)
+        assert title not in seen_titles, (path, title)
+        assert desc not in seen_descs, (path, desc)
+        seen_titles.add(title)
+        seen_descs.add(desc)

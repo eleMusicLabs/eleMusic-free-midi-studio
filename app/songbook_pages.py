@@ -120,10 +120,10 @@ def build_songbook_index_jsonld(entries: list[dict]) -> str:
             "@type": "CollectionPage",
             "@id": f"{full_url}#page",
             "url": full_url,
-            "name": "Free Interactive Piano & MIDI Songbook (24 Playable Sheet Music & Wait-for-Note Lessons)",
+            "name": "Free 24-Piece Piano & MIDI Songbook | eleMusic Studio",
             "description": (
-                "Play, learn with 61-key LED Wait-for-Note piano guidance, isolate parts, and download free "
-                "480 PPQ .midi and Vector PDF sheet music across 24 public-domain and original studio pieces."
+                "Play 24 public-domain and studio scores free in your browser with 61-key LED Wait-for-Note piano "
+                "lessons, part isolation, and .midi / PDF downloads."
             ),
             "isPartOf": {"@id": f"{SEO.SITE_ORIGIN}/#website"},
             "about": {"@id": f"{SEO.SITE_ORIGIN}/#app"},
@@ -218,10 +218,10 @@ def build_songbook_detail_jsonld(entry: dict) -> str:
             "@type": "WebPage",
             "@id": f"{full_url}#page",
             "url": full_url,
-            "name": f"Learn & Play {entry['title']} Free Online: Sheet Music, Lit Keys & .MIDI | {SEO.SITE_NAME}",
+            "name": f"{entry['title']}: Free Sheet Music & MIDI",
             "description": (
-                f"Play and learn {entry['title']} ({entry['composer']}) free in your browser with 61-key LED "
-                f"Wait-for-Note piano lessons, part isolation, VexFlow sheet music, and 480 PPQ .midi / PDF download."
+                f"Play {entry['title']} ({entry['key']}, {entry['bpm']} BPM) free in your browser with 61-key LED piano "
+                f"guidance, part isolation, and 480 PPQ .midi & PDF export."
             ),
             "isPartOf": {"@id": f"{SEO.SITE_ORIGIN}/#website"},
             "about": {"@id": f"{full_url}#composition"},

@@ -353,21 +353,37 @@ def build_home_jsonld() -> str:
 
 
 def build_about_jsonld() -> str:
-    return build_page_jsonld(path="/about", name=f"About {SITE_NAME} & eleMusic Inc.", breadcrumb_label="About", page_type="AboutPage")
+    return build_page_jsonld(
+        path="/about",
+        name=f"About {SITE_NAME} & eleMusic Inc. Services",
+        description="Learn how eleMusic Free MIDI Studio delivers free zero-AI multi-track MIDI and sheet music editing, and explore eleMusic Create and eleMusic.fm.",
+        breadcrumb_label="About",
+        page_type="AboutPage",
+    )
 
 
-def build_page_jsonld(*, path: str, name: str, breadcrumb_label: str, page_type: str = "WebPage") -> str:
+def build_page_jsonld(
+    *,
+    path: str,
+    name: str,
+    breadcrumb_label: str,
+    page_type: str = "WebPage",
+    description: str | None = None,
+) -> str:
     full_url = f"{SITE_ORIGIN}{path}"
+    page_node: dict = {
+        "@type": page_type,
+        "@id": f"{full_url}#page",
+        "url": full_url,
+        "name": name,
+        "isPartOf": {"@id": f"{SITE_ORIGIN}/#website"},
+        "about": {"@id": f"{SITE_ORIGIN}/#app"},
+        "publisher": {"@id": "https://elemusic.fm/#org"},
+    }
+    if description:
+        page_node["description"] = description
     graph = [
-        {
-            "@type": page_type,
-            "@id": f"{full_url}#page",
-            "url": full_url,
-            "name": name,
-            "isPartOf": {"@id": f"{SITE_ORIGIN}/#website"},
-            "about": {"@id": f"{SITE_ORIGIN}/#app"},
-            "publisher": {"@id": "https://elemusic.fm/#org"},
-        },
+        page_node,
         {
             "@type": "BreadcrumbList",
             "itemListElement": [
@@ -379,61 +395,63 @@ def build_page_jsonld(*, path: str, name: str, breadcrumb_label: str, page_type:
     return safe_json_for_script({"@context": "https://schema.org", "@graph": graph})
 
 
-ROBOTS_TXT = """User-agent: *
-Allow: /
-
-User-agent: GPTBot
-Allow: /
-
+ROBOTS_TXT = """# elemusic.studio - eleMusic Free MIDI Studio (eleMusic Inc.)
+User-agent: *
+User-agent: Googlebot
+User-agent: bingbot
+User-agent: Applebot
+User-agent: DuckAssistBot
 User-agent: OAI-SearchBot
-Allow: /
-
 User-agent: ChatGPT-User
-Allow: /
-
-User-agent: ClaudeBot
-Allow: /
-
+User-agent: GPTBot
 User-agent: Claude-SearchBot
-Allow: /
-
+User-agent: Claude-User
+User-agent: ClaudeBot
+User-agent: anthropic-ai
+User-agent: Claude-Web
 User-agent: PerplexityBot
-Allow: /
-
+User-agent: Perplexity-User
+User-agent: Meta-WebIndexer
+User-agent: meta-externalagent
+User-agent: Amazonbot
+User-agent: YouBot
+User-agent: MistralAI-User
+User-agent: GrokBot
+User-agent: CCBot
 User-agent: Google-Extended
-Allow: /
-
 User-agent: Applebot-Extended
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
 Allow: /
+Disallow: /api/
 
 Sitemap: https://elemusic.studio/sitemap.xml
 """
 
 def _build_sitemap_xml() -> str:
     static_rows = [
-        ("/", "2026-12-16", "weekly", "1.0"),
-        ("/choir-practice-tracks", "2026-12-15", "monthly", "0.9"),
-        ("/practice-my-part", "2026-12-15", "weekly", "0.9"),
-        ("/minus-one-practice-track-maker", "2026-12-15", "weekly", "0.9"),
-        ("/satb-vocal-part-isolator", "2026-12-15", "weekly", "0.9"),
-        ("/pdf-choir-and-ensemble-rehearsal", "2026-12-15", "weekly", "0.9"),
-        ("/sheet-music-tempo-changer-and-looper", "2026-12-15", "weekly", "0.9"),
-        ("/learn-piano-online", "2026-12-15", "weekly", "0.9"),
-        ("/piano-hand-separation-and-wait-for-note", "2026-12-15", "weekly", "0.9"),
-        ("/mp3-to-sheet-music", "2026-12-16", "weekly", "0.9"),
-        ("/songbook", "2026-12-15", "weekly", "0.9"),
-        ("/about", "2026-12-16", "monthly", "0.8"),
-        ("/pdf-sheet-music-to-midi", "2026-12-10", "weekly", "0.9"),
-        ("/sheet-music-photo-to-musicxml", "2026-12-10", "weekly", "0.9"),
-        ("/online-midi-editor", "2026-12-10", "weekly", "0.9"),
-        ("/musicxml-viewer", "2026-12-10", "weekly", "0.9"),
-        ("/free-ringtone-maker", "2026-12-10", "weekly", "0.8"),
+        ("/", "2026-12-17", "weekly", "1.0"),
+        ("/choir-practice-tracks", "2026-12-17", "monthly", "0.9"),
+        ("/practice-my-part", "2026-12-17", "weekly", "0.9"),
+        ("/minus-one-practice-track-maker", "2026-12-17", "weekly", "0.9"),
+        ("/satb-vocal-part-isolator", "2026-12-17", "weekly", "0.9"),
+        ("/pdf-choir-and-ensemble-rehearsal", "2026-12-17", "weekly", "0.9"),
+        ("/sheet-music-tempo-changer-and-looper", "2026-12-17", "weekly", "0.9"),
+        ("/learn-piano-online", "2026-12-17", "weekly", "0.9"),
+        ("/piano-hand-separation-and-wait-for-note", "2026-12-17", "weekly", "0.9"),
+        ("/mp3-to-sheet-music", "2026-12-17", "weekly", "0.9"),
+        ("/songbook", "2026-12-17", "weekly", "0.9"),
+        ("/about", "2026-12-17", "monthly", "0.8"),
+        ("/pdf-sheet-music-to-midi", "2026-12-17", "weekly", "0.9"),
+        ("/sheet-music-photo-to-musicxml", "2026-12-17", "weekly", "0.9"),
+        ("/online-midi-editor", "2026-12-17", "weekly", "0.9"),
+        ("/musicxml-viewer", "2026-12-17", "weekly", "0.9"),
+        ("/free-ringtone-maker", "2026-12-17", "weekly", "0.8"),
         ("/privacy", "2026-11-27", "monthly", "0.4"),
         ("/terms", "2026-11-27", "monthly", "0.4"),
         ("/notices", "2026-11-27", "monthly", "0.4"),
     ]
     song_rows = [
-        (f"/songbook/{tpl['id']}", "2026-12-15", "monthly", "0.7")
+        (f"/songbook/{tpl['id']}", "2026-12-17", "monthly", "0.7")
         for tpl in TCAT.list_templates()
     ]
     lines = [

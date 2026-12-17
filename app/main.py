@@ -140,7 +140,7 @@ async def google_search_console_verify() -> PlainTextResponse:
 async def home_page(request: Request) -> Response:
     ctx = _page_context(request, path="/")
     ctx["jsonld"] = SEO.build_home_jsonld()
-    ctx["page_title"] = "eleMusic Free MIDI Studio: Free Browser MIDI Editor, Sheet Music & .MIDI Export"
+    ctx["page_title"] = "eleMusic Free MIDI Studio: Browser MIDI & Sheet Music Editor"
     ctx["page_description"] = (
         "Edit MIDI and sheet music. Make choir practice tracks from PDF, MIDI or MusicXML. "
         "Play and export free in your browser. No login or AI."
@@ -187,8 +187,8 @@ async def about_page(request: Request) -> Response:
     ctx["jsonld"] = SEO.build_about_jsonld()
     ctx["page_title"] = "About eleMusic Free MIDI Studio & eleMusic Inc. Services"
     ctx["page_description"] = (
-        "Learn how eleMusic Free MIDI Studio delivers free zero-AI multi-track MIDI and sheet music engraving, "
-        "and explore eleMusic Create (create.elemusiclabs.com) and eleMusic.fm."
+        "Learn how eleMusic Free MIDI Studio delivers free zero-AI multi-track MIDI and sheet music editing, "
+        "and explore eleMusic Create and eleMusic.fm."
     )
     return templates.TemplateResponse(request, "about.html", ctx)
 
@@ -273,10 +273,10 @@ async def songbook_index_page(request: Request) -> Response:
     ctx["grouped_entries"] = SBP.group_songbook_by_category(entries)
     ctx["songbook_faqs"] = SBP.SONGBOOK_FAQS
     ctx["jsonld"] = SBP.build_songbook_index_jsonld(entries)
-    ctx["page_title"] = "Free Piano & MIDI Songbook: 24 Playable Sheet Music & Lit-Key Lessons | eleMusic Free MIDI Studio"
+    ctx["page_title"] = "Free 24-Piece Piano & MIDI Songbook | eleMusic Studio"
     ctx["page_description"] = (
-        "Play and learn 21 public-domain classical and folk pieces plus 3 original studio grooves free in your browser "
-        "with 61-key LED Wait-for-Note piano lessons, part isolation, and 480 PPQ .midi / PDF downloads."
+        "Play 24 public-domain and studio scores free in your browser with 61-key LED Wait-for-Note piano "
+        "lessons, part isolation, and .midi / PDF downloads."
     )
     return templates.TemplateResponse(request, "songbook_index.html", ctx)
 
@@ -296,10 +296,10 @@ async def songbook_detail_page(song_id: str, request: Request) -> Response:
     ctx["song_faqs"] = SBP.build_song_faqs(entry)
     ctx["related_songs"] = peers
     ctx["jsonld"] = SBP.build_songbook_detail_jsonld(entry)
-    ctx["page_title"] = f"Learn & Play {entry['title']} Free Online: Sheet Music, Lit Keys & .MIDI | eleMusic Free MIDI Studio"
+    ctx["page_title"] = f"{entry['title']}: Free Sheet Music & MIDI"
     ctx["page_description"] = (
-        f"Learn {entry['title']} ({entry['composer']}) free in your browser with 61-key LED Wait-for-Note piano "
-        f"guidance, minus-one part isolation, VexFlow sheet music, and free 480 PPQ .midi & Vector PDF download."
+        f"Play {entry['title']} ({entry['key']}, {entry['bpm']} BPM) free in your browser with 61-key LED piano "
+        f"guidance, part isolation, and 480 PPQ .midi & PDF export."
     )
     return templates.TemplateResponse(request, "songbook_detail.html", ctx)
 

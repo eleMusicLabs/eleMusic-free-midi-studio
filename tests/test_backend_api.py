@@ -644,7 +644,7 @@ def test_song_deep_link_names_the_song_and_keeps_the_canonical() -> None:
     assert '<meta property="og:url" content="https://elemusic.studio/?song=jingle-bells">' in linked
     unknown = client.get("/?song=not-a-song").text
     assert '<meta property="og:url" content="https://elemusic.studio/">' in unknown
-    assert "<title>eleMusic Free MIDI Studio: Free Browser MIDI Editor, Sheet Music &amp; .MIDI Export</title>" in unknown
+    assert "<title>eleMusic Free MIDI Studio: Browser MIDI &amp; Sheet Music Editor</title>" in unknown
 
 
 def test_unknown_pages_get_an_html_404_with_a_way_back() -> None:
