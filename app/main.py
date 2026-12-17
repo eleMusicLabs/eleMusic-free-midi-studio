@@ -107,6 +107,7 @@ def _page_context(request: Request, *, path: str = "/", shared_slug: str = "") -
         "canonical_url": f"{SEO.SITE_ORIGIN}{path}",
         "site_name": SEO.SITE_NAME,
         "company_legal": SEO.COMPANY_LEGAL,
+        "company_description": SEO.COMPANY_DESCRIPTION,
         "company_address": SEO.COMPANY_ADDRESS,
         "company_email": SEO.COMPANY_EMAIL,
         "github_repo_url": SEO.GITHUB_REPO_URL,
@@ -186,10 +187,7 @@ async def about_page(request: Request) -> Response:
     ctx = _page_context(request, path="/about")
     ctx["jsonld"] = SEO.build_about_jsonld()
     ctx["page_title"] = "About eleMusic Free MIDI Studio & eleMusic Inc. Services"
-    ctx["page_description"] = (
-        "Learn how eleMusic Free MIDI Studio delivers free zero-AI multi-track MIDI and sheet music editing, "
-        "and explore eleMusic Create and eleMusic.fm."
-    )
+    ctx["page_description"] = SEO.ABOUT_DESCRIPTION
     return templates.TemplateResponse(request, "about.html", ctx)
 
 

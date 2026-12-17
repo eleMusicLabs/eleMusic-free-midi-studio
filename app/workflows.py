@@ -71,7 +71,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             },
             {
                 "q": "Can I turn my converted PDF score into a full studio song recording afterward?",
-                "a": "Export your .midi or MusicXML free here. eleMusic Create, our paid app for arranging a song from MIDI or sheet music, is invitation-only for now: join the waitlist at https://elemusiclabs.com/#waitlist.",
+                "a": "Export your .midi or MusicXML free here. To arrange a song in our paid app, eleMusic Create, sign in at https://create.elemusiclabs.com/login or join the waitlist at https://elemusiclabs.com/#waitlist.",
             },
         ],
     },
@@ -199,7 +199,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             },
             {
                 "q": "Can I automate multi-track MIDI compilation over Model Context Protocol (MCP)?",
-                "a": "Not on elemusic.studio, which needs no account. Invited eleMusic Create accounts can connect our OAuth 2.1 remote MCP server (com.elemusiclabs/mcp at create.elemusiclabs.com/mcp-setup) to compile 5-track 480 PPQ DAW .mid files inside MCP-compatible coding editors and assistants. Create is invitation-only for now (waitlist: https://elemusiclabs.com/#waitlist).",
+                "a": "Free MIDI Studio works without an account and has no MCP server. With an authorized eleMusic Create account, connect our OAuth 2.1 remote MCP server (com.elemusiclabs/mcp at create.elemusiclabs.com/mcp-setup) to compile 5-track 480 PPQ DAW .mid files inside MCP-compatible coding editors and assistants. Sign in at https://create.elemusiclabs.com/login or join the waitlist at https://elemusiclabs.com/#waitlist.",
             },
         ],
     },
@@ -402,7 +402,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             },
             {
                 "q": "How is this different from ringtones made in eleMusic Create?",
-                "a": "elemusic.studio synthesizes deterministic, zero-AI instrumental and retro chip/FM ringtones completely free from scores and MIDI. eleMusic Create, a separate paid app, is invitation-only for now: join the waitlist at https://elemusiclabs.com/#waitlist.",
+                "a": "elemusic.studio synthesizes deterministic, zero-AI instrumental and retro chip/FM ringtones completely free from scores and MIDI. eleMusic Create is a separate paid app. Sign in at https://create.elemusiclabs.com/login or join the waitlist at https://elemusiclabs.com/#waitlist.",
             },
             {
                 "q": "Are exported ringtones watermarked or rate-limited behind an email gate?",
@@ -894,7 +894,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "specs_heading": "Audio & Score to Sheet Music: Free MIDI Studio vs. eleMusic Create",
         "specs": [
             ("Free at elemusic.studio (Zero Login, Zero AI)", "PCM .wav melody import, on-device PDF & photo score OMR, MusicXML/MIDI Grand Staff editor, 61-key LED piano lessons, Practice my part, and free Vector PDF / MusicXML 4.0 / 480 PPQ .midi export"),
-            ("MP3, M4A, WAV & FLAC in eleMusic Create (By Invitation)", "Sheet Music -> Arrange a recording reads your own compositions locally on your device (covers excluded) and previews a scrollable score with piano guides for free"),
+            ("MP3, M4A, WAV & FLAC in eleMusic Create", "Sheet Music -> Arrange a recording reads your own compositions locally on your device (covers excluded) and previews a scrollable score with piano guides for free"),
             ("93 Transposing & Concert Instruments (Create)", "Automatic written keys, clefs, and MusicXML transpose tags for B-flat trumpet, alto & tenor sax, clarinet, horn in F, viola (alto clef), cello, violin, flute, guitar, and grand-staff piano"),
             ("Four Arrangement Styles & Lyrics (Create)", "Single-line Melody, Lead sheet with estimated chord symbols, two-hand Piano accompaniment, or up to a 10-part Orchestra sketch, plus up to 4 verses of engraved lyrics"),
             ("Pricing & 30-Day Key Changes", "elemusic.studio is 100% free ($0); in eleMusic Create, preview and practice audio are free, and 2 credits unlock PDF, MusicXML, and MIDI for one arrangement with 30 days of key changes included"),
@@ -921,7 +921,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             },
             {
                 "q": "How do I convert a full MP3, M4A, or FLAC song I wrote into transposing sheet music?",
-                "a": "Full MP3, M4A, WAV, and FLAC song-to-sheet-music arrangement lives in eleMusic Create (invitation-only, guide at https://elemusiclabs.com/mp3-to-sheet-music/). In Sheet Music -> Arrange a recording, your raw audio stays locally on your device while you preview a scrollable score across 93 instruments and four arrangement styles (Melody, Lead sheet, Piano, Orchestra) for free, align up to four verses of lyrics, and unlock PDF, MusicXML, and MIDI for 2 credits with 30 days of key changes included.",
+                "a": "Full MP3, M4A, WAV, and FLAC song-to-sheet-music arrangement lives in eleMusic Create (see https://elemusiclabs.com/mp3-to-sheet-music/). In Sheet Music -> Arrange a recording, your raw audio stays locally on your device while you preview a scrollable score across 93 instruments and four arrangement styles (Melody, Lead sheet, Piano, Orchestra) for free, align up to four verses of lyrics, and unlock PDF, MusicXML, and MIDI for 2 credits with 30 days of key changes included.",
             },
             {
                 "q": "Does either tool split or transcribe copyrighted cover MP3 recordings?",

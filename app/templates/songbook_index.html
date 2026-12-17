@@ -54,13 +54,7 @@
     </div>
 
     <h2>Produce Full Studio Songs &amp; Albums or Stream 24/7 Originals</h2>
-    <p>
-      <a href="{{ paid_services[0].waitlist_url }}&amp;utm_content=songbook_hub_create#waitlist" target="_blank" rel="noopener"><strong>eleMusic Create</strong></a>,
-      our paid app for turning MIDI or sheet music into a finished song or a 2 to 16-track album, is invitation-only for now: join the waitlist at
-      <a href="https://elemusiclabs.com/?utm_source=elemusic.studio&amp;utm_medium=referral&amp;utm_campaign=free_midi_studio&amp;utm_content=songbook_hub" target="_blank" rel="noopener">elemusiclabs.com</a>.
-      Or stream original songs and 8 continuous 24/7 genre radio stations free on
-      <a href="{{ paid_services[1].url }}" target="_blank" rel="noopener"><strong>eleMusic.fm</strong></a>.
-    </p>
+    {{ related_services("songbook_hub") }}
   </article>
 </main>
 {% endblock %}

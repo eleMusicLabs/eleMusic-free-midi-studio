@@ -538,6 +538,7 @@ OFFICIAL_PROFILES = (
     ("YouTube", "https://www.youtube.com/@elemusiclabs"),
     ("LinkedIn", "https://www.linkedin.com/company/elemusic"),
     ("Reddit", "https://www.reddit.com/user/eleMusic/"),
+    ("Threads", "https://www.threads.com/@elemusiclabs"),
 )
 
 
@@ -556,12 +557,12 @@ def _home_organization() -> dict:
     return next(node for node in json.loads(m.group(1))["@graph"] if node.get("@type") == "Organization")
 
 
-def test_seven_official_profiles_in_house_order() -> None:
+def test_official_profiles_in_house_order() -> None:
     urls = [url for _, url in OFFICIAL_PROFILES]
 
     same_as = _home_organization()["sameAs"]
     positions = [same_as.index(url) for url in urls]
-    assert positions == list(range(positions[0], positions[0] + 7)), same_as
+    assert positions == list(range(positions[0], positions[0] + len(urls))), same_as
 
     llms_lines = [
         f"Official {label}{' Channel' if label == 'YouTube' else ''}: {url}\n" for label, url in OFFICIAL_PROFILES
@@ -581,6 +582,30 @@ def test_seven_official_profiles_in_house_order() -> None:
     for url in urls:
         assert about_main.count(f'href="{url}"') == 1, f"{url} is listed more than once on /about"
     assert "Reddit (u/eleMusic)" in about
+
+
+def test_company_identity_matches_home_about_and_crawler_text() -> None:
+    org = _home_organization()
+    assert org["@id"] == "https://elemusic.fm/#org"
+    assert org["legalName"] == "eleMusic Inc."
+    assert {brand["name"]: brand["url"] for brand in org["brand"]} == {
+        "eleMusic.fm": "https://elemusic.fm/",
+        "eleMusic Create": "https://create.elemusiclabs.com/login",
+        "eleMusic Free MIDI Studio": "https://elemusic.studio/",
+        "eleMusic Labs": "https://elemusiclabs.com/",
+    }
+    about = client.get("/about").text
+    graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', about, re.S).group(1))["@graph"]
+    assert [node for node in graph if node["@type"] == "Organization"] == [org]
+    page = next(node for node in graph if node["@type"] == "AboutPage")
+    assert page["publisher"] == {"@id": org["@id"]}
+    assert page["publisher"] in page["about"]
+    for path in ("/", "/about", "/llms.txt", "/llms-full.txt"):
+        body = client.get(path).text
+        assert org["description"] in body.split("</head>")[-1], path
+        assert "https://create.elemusiclabs.com/login" in body and "#waitlist" in body, path
+        assert "free original songs and 24/7 genre radio" in body, path
+        assert "eleMusic Labs, its music research lab" in body, path
 
 
 def test_spoken_name_and_alternate_name() -> None:
@@ -688,7 +713,7 @@ def test_home_has_a_follow_row_in_house_order() -> None:
     row = home[home.index('<nav id="follow-elemusic" class="follow-row" aria-label="Follow eleMusic">'):]
     row = row[: row.index("</nav>")]
     _assert_in_order(row, [f'<li><a href="{url}" target="_blank" rel="me noopener">{label}</a></li>' for label, url in OFFICIAL_PROFILES], "follow row list")
-    assert row.count("<li>") == 7 and "·" not in row
+    assert row.count("<li>") == len(OFFICIAL_PROFILES) and "·" not in row
     _assert_in_order(row, [f'<a href="{url}" target="_blank" rel="me noopener">{label}</a>' for label, url in OFFICIAL_PROFILES], "follow row")
 
 
@@ -704,16 +729,16 @@ def test_links_to_elemusiclabs_carry_utm_content_per_placement() -> None:
     assert hrefs and all("utm_content=" in h for h in hrefs), hrefs
 
 
-def test_create_links_lead_to_the_waitlist_and_sign_in_is_for_invited_accounts() -> None:
+def test_create_links_preserve_both_sign_in_and_waitlist() -> None:
     waitlist = "https://elemusiclabs.com/?utm_source=elemusic.studio&amp;utm_medium=referral&amp;utm_campaign=free_midi_studio&amp;utm_content="
     home = client.get("/").text
     assert 'class="nav-pill-studio" href="' + waitlist + 'header#waitlist"' in home
     assert '<a href="' + waitlist + 'footer#waitlist" target="_blank" rel="noopener">Join the eleMusic Create waitlist</a>' in home
-    assert 'rel="noopener">Invited? Sign in to Create</a>' in home
-    assert "Invited? Sign in to Create &#8599;" in home and "Invited? Open the album composer" in home
-    assert waitlist + 'home_hint#waitlist"' in home and "eleMusic Create is invitation-only for now" in home
+    assert 'rel="noopener">Sign in to Create</a>' in home
+    assert "Sign in to Create &#8599;" in home and "Open the album composer" in home
+    assert waitlist + 'home_hint#waitlist"' in home and "Sign in below or" in home
     about = client.get("/about").text
-    assert waitlist + 'about#waitlist"' in about and "Invitation-only (waitlist); paid credits" in about
+    assert waitlist + 'about#waitlist"' in about and "<td>Paid credits</td>" in about
     assert "Paid Plans &amp; Create Credits" not in about
     for path in ("/", "/about", "/privacy", "/free-ringtone-maker"):
         html = client.get(path).text
@@ -721,7 +746,7 @@ def test_create_links_lead_to_the_waitlist_and_sign_in_is_for_invited_accounts()
         assert "create.elemusiclabs.com/login?utm_source=elemusic.studio" in html, path
 
 
-def test_create_claims_say_invitation_only_and_drop_retired_lanes() -> None:
+def test_create_claims_keep_account_requirements_and_drop_retired_lanes() -> None:
     retired = ("brand jingles", "brand jingle", "parodies", "licensed cover", "music videos", "24 fps", "Create Credits", "studio AI ringtones")
     pages = ["/", "/about", "/llms.txt", "/llms-full.txt", "/pdf-sheet-music-to-midi", "/free-ringtone-maker", "/online-midi-editor"]
     for path in pages:
@@ -729,24 +754,24 @@ def test_create_claims_say_invitation_only_and_drop_retired_lanes() -> None:
         for phrase in retired:
             assert phrase not in body, (path, phrase)
     llms = client.get("/llms.txt").text
-    assert "Paid, invitation-only song and album app by eleMusic Inc. (join the waitlist at https://elemusiclabs.com/#waitlist)" in llms
-    assert "(`com.elemusiclabs/mcp`) for invited eleMusic Create accounts." in llms
+    assert "[Sign in to Create](https://create.elemusiclabs.com/login) or [join the waitlist](https://elemusiclabs.com/#waitlist)" in llms
+    assert "(`com.elemusiclabs/mcp`) for authorized eleMusic Create accounts." in llms
     brands = {b["name"]: b["description"] for b in _home_organization()["brand"]}
-    assert brands["eleMusic Create"] == "Paid, invitation-only app for original songs and albums by eleMusic Inc."
+    assert brands["eleMusic Create"] == "Paid app for creating original songs and albums."
     home = client.get("/").text
     graph = json.loads(re.search(r'<script type="application/ld\+json">\s*(\{.*?\})\s*</script>', home, re.S).group(1))["@graph"]
     connector = next(n for n in graph if n.get("@id") == "https://elemusic.studio/#create-mcp-connector")
-    assert connector["description"].endswith("for invited eleMusic Create accounts.")
+    assert connector["description"].endswith("for authorized eleMusic Create accounts.")
     ringtone = client.get("/free-ringtone-maker").text
     assert "How is this different from ringtones made in eleMusic Create?" in ringtone
-    assert "is invitation-only for now: join the waitlist at" in ringtone
+    assert "eleMusic Create is a separate paid app." in ringtone
     assert "_create#waitlist" in ringtone
 
 
-def test_mcp_faq_says_the_connector_is_for_invited_create_accounts() -> None:
+def test_mcp_faq_says_the_connector_requires_an_authorized_create_account() -> None:
     page = client.get("/online-midi-editor").text
-    assert "Invited eleMusic Create accounts can connect our OAuth 2.1 remote MCP server" in page
-    assert "Create is invitation-only for now (waitlist: https://elemusiclabs.com/#waitlist)." in page
+    assert "With an authorized eleMusic Create account, connect our OAuth 2.1 remote MCP server" in page
+    assert "Sign in at https://create.elemusiclabs.com/login or join the waitlist at https://elemusiclabs.com/#waitlist." in page
     assert "Developers and producers using eleMusic Create can also connect" not in page
 
 

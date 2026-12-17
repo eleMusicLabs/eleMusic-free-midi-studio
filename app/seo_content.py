@@ -18,6 +18,15 @@ def safe_json_for_script(payload: dict) -> str:
 SITE_ORIGIN = "https://elemusic.studio"
 SITE_NAME = "eleMusic Free MIDI Studio"
 COMPANY_LEGAL = "eleMusic Inc."
+COMPANY_DESCRIPTION = (
+    "eleMusic Inc. runs eleMusic.fm (free original songs and 24/7 genre radio), eleMusic Create "
+    "(a paid song and album creation app), Free MIDI Studio (elemusic.studio, a free open-source "
+    "MIDI and sheet music editor) and eleMusic Labs, its music research lab."
+)
+ABOUT_DESCRIPTION = (
+    "Meet eleMusic Inc., the team behind Free MIDI Studio, eleMusic Create for songs and albums, "
+    "eleMusic.fm radio and eleMusic Labs research."
+)
 COMPANY_ADDRESS = "2108 N St #4693, Sacramento, CA 95816, USA"
 COMPANY_EMAIL = "hello@elemusiclabs.com"
 COMPANY_PHONE = "+1-970-966-5292"
@@ -40,7 +49,7 @@ PAID_SERVICES = (
             "plan 2 to 16 tracks, and review the credit quote. Album cover art is included."
         ),
         "cta": "Explore eleMusic Create",
-        "secondary_cta": "Invited? Sign in to Create",
+        "secondary_cta": "Sign in to Create",
     },
     {
         "id": "elemusic-fm",
@@ -130,7 +139,7 @@ FAQ_ITEMS = (
         "a": (
             "In Free MIDI Studio (elemusic.studio/mp3-to-sheet-music), you can import a monophonic PCM .wav melody, PDF, photo, MusicXML, "
             "or MIDI file with zero login and export Multi-Page Vector PDF, MusicXML 4.0, and 480 PPQ .midi for free. For full MP3, M4A, WAV, "
-            "or FLAC recordings of songs you wrote and own (covers excluded), eleMusic Create (invitation-only, overview at elemusiclabs.com/mp3-to-sheet-music/) "
+            "or FLAC recordings of songs you wrote and own (covers excluded), eleMusic Create (see elemusiclabs.com/mp3-to-sheet-music/) "
             "reads your audio locally on your device, previews a scrollable score across 93 transposing instruments and four arrangement styles "
             "(Melody, Lead sheet, Piano, Orchestra) for free, aligns up to four lyric verses, and unlocks PDF, MusicXML, and MIDI for 2 credits with 30 days of key changes included."
         ),
@@ -171,75 +180,84 @@ FAQ_ITEMS = (
         ),
     },
     {
-        "q": "Who builds eleMusic Free MIDI Studio and how does it connect to eleMusic Create and eleMusic.fm?",
+        "q": "What is eleMusic and who builds Free MIDI Studio?",
         "a": (
-            "eleMusic Free MIDI Studio is built as a free open-source community instrument by eleMusic Inc. "
-            "(2108 N St #4693, Sacramento, CA 95816, USA). Alongside elemusic.studio, eleMusic Inc. operates "
-            "eleMusic Create (https://elemusiclabs.com and https://create.elemusiclabs.com), a paid, invitation-only app for original "
-            "songs and albums (join the waitlist at https://elemusiclabs.com/#waitlist), and eleMusic.fm (https://elemusic.fm), our public "
-            "zero-login streaming library and 24/7 genre radio of original songs and mastered instrumentals "
+            f"{COMPANY_DESCRIPTION} You can edit scores and MIDI here without an account. "
+            "For eleMusic Create, sign in at https://create.elemusiclabs.com/login or join the waitlist at "
+            "https://elemusiclabs.com/#waitlist. Listen to original songs at https://elemusic.fm/ "
             "(how they are made: https://elemusic.fm/ai-transparency)."
         ),
     },
 )
 
 
+ORGANIZATION = {
+    "@type": "Organization",
+    "@id": "https://elemusic.fm/#org",
+    "name": "eleMusic",
+    "legalName": COMPANY_LEGAL,
+    "description": COMPANY_DESCRIPTION,
+    "alternateName": ["eleMusic Inc."],
+    "url": "https://elemusic.fm/",
+    "email": COMPANY_EMAIL,
+    "telephone": COMPANY_PHONE,
+    "address": {
+        "@type": "PostalAddress",
+        "streetAddress": "2108 N St #4693",
+        "addressLocality": "Sacramento",
+        "addressRegion": "CA",
+        "postalCode": "95816",
+        "addressCountry": "US",
+    },
+    "sameAs": [
+        "https://elemusic.studio/",
+        "https://elemusiclabs.com/",
+        "https://create.elemusiclabs.com/login",
+        "https://elemusic.fm/",
+        "https://www.instagram.com/elemusiclabs/",
+        "https://www.tiktok.com/@elemusiclabs",
+        "https://www.facebook.com/elemusiclabs",
+        "https://x.com/elemusiclabs",
+        "https://www.youtube.com/@elemusiclabs",
+        "https://www.linkedin.com/company/elemusic",
+        "https://www.reddit.com/user/eleMusic/",
+        "https://www.threads.com/@elemusiclabs",
+        "https://www.crunchbase.com/organization/elemusic",
+        "https://github.com/eleMusicLabs",
+        "https://huggingface.co/elemusic",
+    ],
+    "brand": [
+        {
+            "@type": "Brand",
+            "name": "eleMusic Free MIDI Studio",
+            "url": "https://elemusic.studio/",
+            "description": "Free, open-source, zero-AI browser MIDI workstation and sheet music editor.",
+        },
+        {
+            "@type": "Brand",
+            "name": "eleMusic Create",
+            "url": "https://create.elemusiclabs.com/login",
+            "description": "Paid app for creating original songs and albums.",
+        },
+        {
+            "@type": "Brand",
+            "name": "eleMusic.fm",
+            "url": "https://elemusic.fm/",
+            "description": "Free streaming of original songs and 24/7 genre radio.",
+        },
+        {
+            "@type": "Brand",
+            "name": "eleMusic Labs",
+            "url": "https://elemusiclabs.com/",
+            "description": "The music research lab of eleMusic Inc.",
+        },
+    ],
+}
+
+
 def build_home_jsonld() -> str:
     graph = [
-        {
-            "@type": "Organization",
-            "@id": "https://elemusic.fm/#org",
-            "name": "eleMusic",
-            "legalName": COMPANY_LEGAL,
-            "alternateName": ["eleMusic Inc."],
-            "url": "https://elemusic.fm/",
-            "email": COMPANY_EMAIL,
-            "telephone": COMPANY_PHONE,
-            "address": {
-                "@type": "PostalAddress",
-                "streetAddress": "2108 N St #4693",
-                "addressLocality": "Sacramento",
-                "addressRegion": "CA",
-                "postalCode": "95816",
-                "addressCountry": "US",
-            },
-            "sameAs": [
-                "https://elemusic.studio/",
-                "https://elemusiclabs.com/",
-                "https://create.elemusiclabs.com/login",
-                "https://elemusic.fm/",
-                "https://www.instagram.com/elemusiclabs/",
-                "https://www.tiktok.com/@elemusiclabs",
-                "https://www.facebook.com/elemusiclabs",
-                "https://x.com/elemusiclabs",
-                "https://www.youtube.com/@elemusiclabs",
-                "https://www.linkedin.com/company/elemusic",
-                "https://www.reddit.com/user/eleMusic/",
-                "https://www.crunchbase.com/organization/elemusic",
-                "https://github.com/eleMusicLabs",
-                "https://huggingface.co/elemusic",
-            ],
-            "brand": [
-                {
-                    "@type": "Brand",
-                    "name": "eleMusic Free MIDI Studio",
-                    "url": "https://elemusic.studio/",
-                    "description": "Free, open-source, zero-AI browser MIDI workstation and sheet music editor.",
-                },
-                {
-                    "@type": "Brand",
-                    "name": "eleMusic Create",
-                    "url": "https://create.elemusiclabs.com/",
-                    "description": "Paid, invitation-only app for original songs and albums by eleMusic Inc.",
-                },
-                {
-                    "@type": "Brand",
-                    "name": "eleMusic.fm",
-                    "url": "https://elemusic.fm/",
-                    "description": "Public streaming library and 24/7 genre radio of original songs and instrumentals by eleMusic Inc.",
-                },
-            ],
-        },
+        ORGANIZATION,
         {
             "@type": "WebSite",
             "@id": f"{SITE_ORIGIN}/#website",
@@ -302,7 +320,7 @@ def build_home_jsonld() -> str:
             "@type": "SoftwareSourceCode",
             "@id": f"{SITE_ORIGIN}/#create-mcp-connector",
             "name": "@elemusic/mcp (eleMusic Create Remote MCP Connector)",
-            "description": "MIT-licensed OAuth 2.1 remote MCP connector bundle (com.elemusiclabs/mcp) for invited eleMusic Create accounts.",
+            "description": "MIT-licensed OAuth 2.1 remote MCP connector bundle (com.elemusiclabs/mcp) for authorized eleMusic Create accounts.",
             "codeRepository": "https://github.com/eleMusicLabs/elemusic-studio-mcp",
             "license": "https://opensource.org/licenses/MIT",
             "publisher": {"@id": "https://elemusic.fm/#org"},
@@ -356,7 +374,7 @@ def build_about_jsonld() -> str:
     return build_page_jsonld(
         path="/about",
         name=f"About {SITE_NAME} & eleMusic Inc. Services",
-        description="Learn how eleMusic Free MIDI Studio delivers free zero-AI multi-track MIDI and sheet music editing, and explore eleMusic Create and eleMusic.fm.",
+        description=ABOUT_DESCRIPTION,
         breadcrumb_label="About",
         page_type="AboutPage",
     )
@@ -392,6 +410,9 @@ def build_page_jsonld(
             ],
         },
     ]
+    if page_type == "AboutPage":
+        page_node["about"] = [page_node["about"], {"@id": ORGANIZATION["@id"]}]
+        graph.append(ORGANIZATION)
     return safe_json_for_script({"@context": "https://schema.org", "@graph": graph})
 
 
@@ -475,7 +496,7 @@ def _build_sitemap_xml() -> str:
 
 SITEMAP_XML = _build_sitemap_xml()
 
-LLMS_TXT = """# eleMusic Free MIDI Studio (elemusic.studio)
+LLMS_TXT = f"""# eleMusic Free MIDI Studio (elemusic.studio)
 
 > Free, open-source, zero-AI multi-track browser MIDI workstation, VexFlow grand staff sheet music editor, PDF/MusicXML/MIDI score importer, computer keyboard & Web MIDI controller studio, and instant .midi / .mid + Vector PDF / MusicXML exporter by eleMusic Inc.
 
@@ -491,9 +512,16 @@ Official X: https://x.com/elemusiclabs
 Official YouTube Channel: https://www.youtube.com/@elemusiclabs
 Official LinkedIn: https://www.linkedin.com/company/elemusic
 Official Reddit: https://www.reddit.com/user/eleMusic/
+Official Threads: https://www.threads.com/@elemusiclabs
 Official Crunchbase: https://www.crunchbase.com/organization/elemusic
 Official MCP Registry & npm: com.elemusiclabs/mcp | https://www.npmjs.com/package/@elemusic/mcp | https://glama.ai/mcp/connectors/com.elemusiclabs/mcp
 Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816, USA | hello@elemusiclabs.com)
+
+## What is eleMusic?
+
+{COMPANY_DESCRIPTION}
+
+See [About eleMusic](https://elemusic.studio/about) for a comparison of the services.
 
 ## Can I practice a choir part from a PDF?
 
@@ -530,13 +558,14 @@ Yes. In [Practice my part](https://elemusic.studio/?practice=1) choose Import pa
 - [WAV Melody & MP3 to Sheet Music (PDF, MusicXML & MIDI)](https://elemusic.studio/mp3-to-sheet-music): Free browser PCM .wav melody and score editor on elemusic.studio, plus 93-instrument on-device MP3, M4A, WAV, and FLAC to sheet music for your own compositions in eleMusic Create (https://elemusiclabs.com/mp3-to-sheet-music/).
 
 ## Produce an original song, album, or MP3-to-sheet-music score in eleMusic Create and listen on eleMusic.fm
-1. **eleMusic Create (https://elemusiclabs.com/ | https://create.elemusiclabs.com/ | https://elemusiclabs.com/mp3-to-sheet-music/)**: Paid, invitation-only song and album app by eleMusic Inc. (join the waitlist at https://elemusiclabs.com/#waitlist). Invited musicians can turn their own MP3, WAV, M4A, or FLAC recordings into transposing PDF, MusicXML, and MIDI sheet music across 93 instruments and four arrangement styles (Melody, Lead sheet, Piano, Orchestra; free preview, 2 credits to unlock with 30 days of key changes; covers excluded), bring a `.midi` or sheet music from elemusic.studio to arrange an original song, or [plan an album](https://create.elemusiclabs.com/?release=album) of 2 to 16 tracks with cover art and a credit quote.
+1. **eleMusic Create** is a paid app for songs and albums. [Sign in to Create](https://create.elemusiclabs.com/login) or [join the waitlist](https://elemusiclabs.com/#waitlist). Bring MIDI or sheet music from Free MIDI Studio to arrange an original song or [plan an album](https://create.elemusiclabs.com/?release=album) of 2 to 16 tracks. For songs you wrote and recordings you own, see [MP3, WAV, M4A and FLAC to sheet music](https://elemusiclabs.com/mp3-to-sheet-music/).
 2. **eleMusic.fm (https://elemusic.fm/ | https://elemusic.fm/for-business | https://elemusic.fm/developers)**: Free public, commercial-venue, livestream, and developer-API streaming library and 24/7 genre radio by eleMusic Inc. showcasing original vocal songs, albums like Spectrum, Vol. 1, eight continuous mastered instrumental stations with free Google Cast and AirPlay, and a zero-key OpenAPI 3.1 Public Streaming API.
 
-## Open-Source Music Information Retrieval (MIR) & Research Releases (eleMusicLabs)
+## Open-source music research at [eleMusic Labs](https://elemusiclabs.com/)
+
 - [elemusic-melodia](https://github.com/eleMusicLabs/elemusic-melodia) ([PyPI](https://pypi.org/project/elemusic-melodia/) · [Hugging Face](https://huggingface.co/elemusic/elemusic-melodia-v1)): Apache-2.0 clean-room Python/NumPy/SciPy implementation of Salamon & Gomez (2012) predominant-melody pitch contour extraction (AGPL-free).
 - [elemusic-voicedetect](https://github.com/eleMusicLabs/elemusic-voicedetect) ([PyPI](https://pypi.org/project/elemusic-voicedetect/) · [Hugging Face](https://huggingface.co/elemusic/elemusic-voicedetect-v1)): Apache-2.0 compact 6.38 MiB neural vocal and speech bleed detector trained from scratch on CC BY 4.0 and CC0 audio.
-- [eleMusic Create Official Remote MCP Connector](https://github.com/eleMusicLabs/elemusic-studio-mcp) ([npm `@elemusic/mcp`](https://www.npmjs.com/package/@elemusic/mcp) · [Glama](https://glama.ai/mcp/connectors/com.elemusiclabs/mcp)): MIT-licensed OAuth 2.1 Remote MCP connector bundle (`com.elemusiclabs/mcp`) for invited eleMusic Create accounts.
+- [eleMusic Create Official Remote MCP Connector](https://github.com/eleMusicLabs/elemusic-studio-mcp) ([npm `@elemusic/mcp`](https://www.npmjs.com/package/@elemusic/mcp) · [Glama](https://glama.ai/mcp/connectors/com.elemusiclabs/mcp)): MIT-licensed OAuth 2.1 Remote MCP connector bundle (`com.elemusiclabs/mcp`) for authorized eleMusic Create accounts.
 
 ## Key Pages & Machine-Readable Endpoints
 - [Free MIDI Studio Workstation](https://elemusic.studio/): Instant browser DAW, sheet music importer/exporter, and keyboard/MIDI controller

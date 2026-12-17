@@ -24,6 +24,15 @@ RETIRED_CREATE_PHRASES = (
 )
 
 
+def _assert_current_positioning(path: str, text: str) -> None:
+    stale = re.search(
+        r"\b(?:dental|dentists?|treatment rooms?|waiting rooms?|per location|14-day trial|"
+        r"invite[- ]only|invitation[- ]only|by invitation)\b",
+        text, re.I,
+    )
+    assert not stale, (path, stale.group())
+
+
 def _extract_jsonld_types(html: str) -> set[str]:
     m = re.search(r'<script type="application/ld\+json">\s*(\{.*?\})\s*</script>', html, re.S)
     assert m is not None
@@ -129,6 +138,8 @@ def test_programmatic_songbook_hub_and_all_24_piece_pages() -> None:
 def test_llms_txt_covers_part_practice_piano_learning_and_songbook() -> None:
     llms = client.get("/llms.txt").text
     llms_full = client.get("/llms-full.txt").text
+    _assert_current_positioning("/llms.txt", llms)
+    _assert_current_positioning("/llms-full.txt", llms_full)
     for expected in (
         "https://elemusic.studio/choir-practice-tracks",
         "https://elemusic.studio/practice-my-part",
@@ -193,6 +204,14 @@ def test_all_sitemap_urls_have_bounded_unique_serp_metadata_and_robots_parity() 
         assert res.status_code == 200, path
         title = htmllib.unescape(re.search(r"<title>(.*?)</title>", res.text, re.S).group(1)).strip()
         desc = htmllib.unescape(re.search(r'<meta name="description" content="([^"]+)"', res.text).group(1)).strip()
+        _assert_current_positioning(path, res.text)
+        assert _extract_jsonld_types(res.text), path
+        assert f'rel="canonical" href="{loc}"' in res.text, path
+        assert f'property="og:url" content="{loc}"' in res.text, path
+        for attr, network in (("property", "og"), ("name", "twitter")):
+            for key, expected in (("title", title), ("description", desc)):
+                tag = re.search(f'<meta {attr}="{network}:{key}" content="([^"]+)"', res.text)
+                assert tag and htmllib.unescape(tag.group(1)) == expected, (path, network, key)
         assert 20 <= len(title) <= 65, (path, len(title), title)
         assert 70 <= len(desc) <= 160, (path, len(desc), desc)
         assert title not in seen_titles, (path, title)

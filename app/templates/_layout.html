@@ -1,3 +1,13 @@
+{% macro related_services(placement) -%}
+    <p>
+      <a href="{{ paid_services[0].url }}&amp;utm_content={{ placement }}" target="_blank" rel="noopener"><strong>eleMusic Create</strong></a>
+      is a paid app for turning MIDI or sheet music into an original song or planning a 2 to 16-track album.
+      <a href="{{ paid_services[0].app_url }}" target="_blank" rel="noopener">Sign in to Create</a> or
+      <a href="{{ paid_services[0].waitlist_url }}&amp;utm_content={{ placement }}_create#waitlist" target="_blank" rel="noopener">join the waitlist</a>.
+      Listen to original songs and 24/7 genre radio free on
+      <a href="{{ paid_services[1].url }}" target="_blank" rel="noopener"><strong>eleMusic.fm</strong></a>.
+    </p>
+{%- endmacro -%}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -64,7 +74,7 @@
         <a class="nav-link" href="/choir-practice-tracks">Choir</a>
         <a class="nav-link" href="/about">About</a>
         <a class="nav-link" href="{{ github_repo_url }}" target="_blank" rel="noopener">GitHub</a>
-        <a class="nav-pill-studio" href="{{ paid_services[0].waitlist_url }}&amp;utm_content=header#waitlist" target="_blank" rel="noopener" title="eleMusic Create is invitation-only: join the waitlist">eleMusic Create (Songs &amp; Albums) &#8599;</a>
+        <a class="nav-pill-studio" href="{{ paid_services[0].waitlist_url }}&amp;utm_content=header#waitlist" target="_blank" rel="noopener" title="Join the eleMusic Create waitlist">eleMusic Create (Songs &amp; Albums) &#8599;</a>
         <a class="nav-pill-fm" href="{{ paid_services[1].url }}" target="_blank" rel="noopener" title="Stream original songs, albums &amp; 24/7 genre radio on eleMusic.fm">eleMusic.fm (Originals &amp; Radio) &#8599;</a>
       </nav>
     </div>
@@ -96,7 +106,7 @@
         <a href="/musicxml-viewer">MusicXML Viewer</a>
         <a href="/free-ringtone-maker">Free Ringtone Maker</a>
         <a href="{{ paid_services[0].waitlist_url }}&amp;utm_content=footer#waitlist" target="_blank" rel="noopener">Join the eleMusic Create waitlist</a>
-        <a href="{{ paid_services[0].app_url }}" target="_blank" rel="noopener">Invited? Sign in to Create</a>
+        <a href="{{ paid_services[0].app_url }}" target="_blank" rel="noopener">{{ paid_services[0].secondary_cta }}</a>
         <a href="{{ paid_services[1].url }}" target="_blank" rel="noopener">eleMusic.fm (Originals &amp; Radio)</a>
         <a href="/about">About</a>
         <a href="/privacy">Privacy</a>
@@ -112,6 +122,7 @@
         <a href="https://www.youtube.com/@elemusiclabs" target="_blank" rel="me noopener">YouTube</a>
         <a href="https://www.linkedin.com/company/elemusic" target="_blank" rel="me noopener">LinkedIn</a>
         <a href="https://www.reddit.com/user/eleMusic/" target="_blank" rel="me noopener">Reddit</a>
+        <a href="https://www.threads.com/@elemusiclabs" target="_blank" rel="me noopener">Threads</a>
         <a href="https://www.crunchbase.com/organization/elemusic" target="_blank" rel="me noopener">Crunchbase</a>
         <a href="https://huggingface.co/elemusic" target="_blank" rel="me noopener">Hugging Face</a>
       </nav>
