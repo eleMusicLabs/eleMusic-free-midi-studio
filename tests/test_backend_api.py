@@ -592,6 +592,7 @@ def test_company_identity_matches_home_about_and_crawler_text() -> None:
         "eleMusic.fm": "https://elemusic.fm/",
         "eleMusic Create": "https://create.elemusiclabs.com/login",
         "eleMusic Free MIDI Studio": "https://elemusic.studio/",
+        "eleMusic Kids": "https://elemusickids.org/",
         "eleMusic Labs": "https://elemusiclabs.com/",
     }
     about = client.get("/about").text

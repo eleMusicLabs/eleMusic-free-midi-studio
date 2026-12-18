@@ -152,6 +152,7 @@ def test_llms_txt_covers_part_practice_piano_learning_and_songbook() -> None:
         "https://elemusic.studio/mp3-to-sheet-music",
         "https://elemusiclabs.com/mp3-to-sheet-music/",
         "https://elemusic.studio/songbook",
+        "https://elemusickids.org/",
         "## Direct Answers for Search & Assistants",
     ):
         assert expected in llms

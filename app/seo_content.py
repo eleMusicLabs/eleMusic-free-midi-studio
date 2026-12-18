@@ -21,7 +21,9 @@ COMPANY_LEGAL = "eleMusic Inc."
 COMPANY_DESCRIPTION = (
     "eleMusic Inc. runs eleMusic.fm (free original songs and 24/7 genre radio), eleMusic Create "
     "(a paid song and album creation app), Free MIDI Studio (elemusic.studio, a free open-source "
-    "MIDI and sheet music editor) and eleMusic Labs, its music research lab."
+    "MIDI and sheet music editor), eleMusic Kids (elemusickids.org, the first place for kids ages 4 to 13 "
+    "to be a musician through piano duets and play-by-ear songwriting, currently in private adult preview) "
+    "and eleMusic Labs, its music research lab."
 )
 ABOUT_DESCRIPTION = (
     "Meet eleMusic Inc., the team behind Free MIDI Studio, eleMusic Create for songs and albums, "
@@ -211,6 +213,7 @@ ORGANIZATION = {
     },
     "sameAs": [
         "https://elemusic.studio/",
+        "https://elemusickids.org/",
         "https://elemusiclabs.com/",
         "https://create.elemusiclabs.com/login",
         "https://elemusic.fm/",
@@ -232,6 +235,12 @@ ORGANIZATION = {
             "name": "eleMusic Free MIDI Studio",
             "url": "https://elemusic.studio/",
             "description": "Free, open-source, zero-AI browser MIDI workstation and sheet music editor.",
+        },
+        {
+            "@type": "Brand",
+            "name": "eleMusic Kids",
+            "url": "https://elemusickids.org/",
+            "description": "The first place for kids ages 4 to 13 to be a musician through call-and-response piano duets, play-by-ear songwriting and world music (private adult preview and U.S. parent and educator waitlist).",
         },
         {
             "@type": "Brand",
@@ -551,6 +560,7 @@ Yes. In [Practice my part](https://elemusic.studio/?practice=1) choose Import pa
 - [Free Sheet Music & MIDI Tempo Changer + Measure Looper](https://elemusic.studio/sheet-music-tempo-changer-and-looper): Slow down difficult bars from 36 to 260 BPM with zero pitch shift and export looped practice WAV or MIDI files.
 - [Free Browser Piano Learning App (61-Key LED & Wait-for-Note)](https://elemusic.studio/learn-piano-online): Connect a USB or Bluetooth Web MIDI keyboard or use laptop keys to practice with zero account and zero time limits.
 - [Piano Right-Hand & Left-Hand Separation + Wait-for-Note Tutor](https://elemusic.studio/piano-hand-separation-and-wait-for-note): Drill Right-Hand (Ruby LED) and Left-Hand (Cyan LED) staves separately from any MIDI, PDF, or MusicXML score.
+- [First Place for Kids Ages 4 to 13 to Be a Musician (eleMusic Kids)](https://elemusickids.org/): [One-minute call-and-response piano duets](https://elemusickids.org/first-minute-as-a-musician), spoken non-reader controls, First try vs. New try ending comparisons, two solo piano turns in the band, 8 world rhythm studies, [parent home routines](https://elemusickids.org/for-parents), [PK-8 teacher guides](https://elemusickids.org/for-educators), and [free U.S. adult waitlist](https://elemusickids.org/waitlist) (private adult preview).
 - [Free 24-Piece Interactive Piano & MIDI Songbook](https://elemusic.studio/songbook): Learn classical, folk, and original studio pieces with Wait-for-Note key lighting, part isolation, and free .midi and Vector PDF downloads.
 - [Free On-Device PDF Sheet Music to MIDI & MusicXML Converter](https://elemusic.studio/pdf-sheet-music-to-midi): Client-side browser OMR where raw PDFs stay on your device.
 - [Free On-Device Smartphone Photo to Sheet Music Converter](https://elemusic.studio/sheet-music-photo-to-musicxml): Deskew and transcribe score photos into editable Grand Staff notation and MIDI.
