@@ -604,6 +604,7 @@ def test_company_identity_matches_home_about_and_crawler_text() -> None:
     for path in ("/", "/about", "/llms.txt", "/llms-full.txt"):
         body = client.get(path).text
         assert org["description"] in body.split("</head>")[-1], path
+        assert set(re.findall(r"kids ages (\d+ to \d+)", body, re.I)) == {"4 to 12"}, path
         assert "https://create.elemusiclabs.com/login" in body and "#waitlist" in body, path
         assert "free original songs and 24/7 genre radio" in body, path
         assert "eleMusic Labs, its music research lab" in body, path
