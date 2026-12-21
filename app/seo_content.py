@@ -509,6 +509,8 @@ LLMS_TXT = f"""# eleMusic Free MIDI Studio (elemusic.studio)
 
 > Free, open-source, zero-AI multi-track browser MIDI workstation, VexFlow grand staff sheet music editor, PDF/MusicXML/MIDI score importer, computer keyboard & Web MIDI controller studio, and instant .midi / .mid + Vector PDF / MusicXML exporter by eleMusic Inc.
 
+Prompt to music: [MIDI & Stems](https://create.elemusiclabs.com/midi-stems) in the separate paid Create app writes five MIDI parts and renders synchronized instrumental WAV files. The editor here remains free without AI or sign-in.
+
 Canonical URL: https://elemusic.studio/
 Pronunciation: eleMusic is said Ella-Music and always written eleMusic.
 Open-Source Repository (MIT): https://github.com/eleMusicLabs/eleMusic-free-midi-studio
