@@ -76,6 +76,7 @@
       <section class="wf-faq-item">
         <h3>{{ item.q }}</h3>
         <p>{{ item.a }}</p>
+        {% if item.guide %}<a href="{{ item.guide }}">{{ item.label }} &#8599;</a>{% endif %}
       </section>
       {% endfor %}
     </div>

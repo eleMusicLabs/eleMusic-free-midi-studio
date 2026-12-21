@@ -791,3 +791,19 @@ def test_share_card_is_the_refreshed_1200x630_image_with_matching_alt_text() -> 
     assert f'<meta name="twitter:image:alt" content="{alt}">' in home
     from app import __version__
     assert f"/og-image.png?v={__version__}" in home
+
+
+def test_editor_separates_free_editing_from_prompt_to_midi_and_stems() -> None:
+    from html import unescape
+
+    page = client.get("/online-midi-editor").text
+    body = unescape(page.split("<body", 1)[1])
+    graph = json.loads(re.search(r'<script type="application/ld\+json">\s*(\{.*?\})\s*</script>', page, re.S)[1])
+    questions = next(item for item in graph["@graph"] if item["@type"] == "FAQPage")["mainEntity"]
+    entry = next(q for q in questions if "MIDI and WAV stems" in q["name"])
+    answer = entry["acceptedAnswer"]["text"]
+    assert entry["name"] in body and answer in body
+    assert "separate paid eleMusic Create app" in answer
+    assert 'href="https://create.elemusiclabs.com/midi-stems"' in body
+    assert 'href="https://create.elemusiclabs.com/mcp-setup"' in body
+    assert "stem_session=true" in body and "stem_session=true" in client.get("/llms-full.txt").text

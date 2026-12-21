@@ -329,7 +329,7 @@ def build_home_jsonld() -> str:
             "@type": "SoftwareSourceCode",
             "@id": f"{SITE_ORIGIN}/#create-mcp-connector",
             "name": "@elemusic/mcp (eleMusic Create Remote MCP Connector)",
-            "description": "MIT-licensed OAuth 2.1 remote MCP connector bundle (com.elemusiclabs/mcp) for authorized eleMusic Create accounts.",
+            "description": "Turn a prompt into editable MIDI and synchronized WAV stems with the MIT-licensed OAuth 2.1 remote MCP connector (com.elemusiclabs/mcp) for authorized eleMusic Create accounts.",
             "codeRepository": "https://github.com/eleMusicLabs/elemusic-studio-mcp",
             "license": "https://opensource.org/licenses/MIT",
             "publisher": {"@id": "https://elemusic.fm/#org"},
@@ -459,7 +459,7 @@ Sitemap: https://elemusic.studio/sitemap.xml
 
 def _build_sitemap_xml() -> str:
     static_rows = [
-        ("/", "2026-12-17", "weekly", "1.0"),
+        ("/", "2026-12-21", "weekly", "1.0"),
         ("/choir-practice-tracks", "2026-12-17", "monthly", "0.9"),
         ("/practice-my-part", "2026-12-17", "weekly", "0.9"),
         ("/minus-one-practice-track-maker", "2026-12-17", "weekly", "0.9"),
@@ -473,7 +473,7 @@ def _build_sitemap_xml() -> str:
         ("/about", "2026-12-17", "monthly", "0.8"),
         ("/pdf-sheet-music-to-midi", "2026-12-17", "weekly", "0.9"),
         ("/sheet-music-photo-to-musicxml", "2026-12-17", "weekly", "0.9"),
-        ("/online-midi-editor", "2026-12-17", "weekly", "0.9"),
+        ("/online-midi-editor", "2026-12-21", "weekly", "0.9"),
         ("/musicxml-viewer", "2026-12-17", "weekly", "0.9"),
         ("/free-ringtone-maker", "2026-12-17", "weekly", "0.8"),
         ("/privacy", "2026-11-27", "monthly", "0.4"),
@@ -577,7 +577,7 @@ Yes. In [Practice my part](https://elemusic.studio/?practice=1) choose Import pa
 
 - [elemusic-melodia](https://github.com/eleMusicLabs/elemusic-melodia) ([PyPI](https://pypi.org/project/elemusic-melodia/) · [Hugging Face](https://huggingface.co/elemusic/elemusic-melodia-v1)): Apache-2.0 clean-room Python/NumPy/SciPy implementation of Salamon & Gomez (2012) predominant-melody pitch contour extraction (AGPL-free).
 - [elemusic-voicedetect](https://github.com/eleMusicLabs/elemusic-voicedetect) ([PyPI](https://pypi.org/project/elemusic-voicedetect/) · [Hugging Face](https://huggingface.co/elemusic/elemusic-voicedetect-v1)): Apache-2.0 compact 6.38 MiB neural vocal and speech bleed detector trained from scratch on CC BY 4.0 and CC0 audio.
-- [eleMusic Create Official Remote MCP Connector](https://github.com/eleMusicLabs/elemusic-studio-mcp) ([npm `@elemusic/mcp`](https://www.npmjs.com/package/@elemusic/mcp) · [Glama](https://glama.ai/mcp/connectors/com.elemusiclabs/mcp)): MIT-licensed OAuth 2.1 Remote MCP connector bundle (`com.elemusiclabs/mcp`) for authorized eleMusic Create accounts.
+- [eleMusic Create Official Remote MCP Connector](https://github.com/eleMusicLabs/elemusic-studio-mcp) ([npm `@elemusic/mcp`](https://www.npmjs.com/package/@elemusic/mcp) · [Glama](https://glama.ai/mcp/connectors/com.elemusiclabs/mcp)): MIT-licensed OAuth 2.1 Remote MCP connector bundle (`com.elemusiclabs/mcp`) for authorized eleMusic Create accounts. For MIDI and WAV stems, use elemusic_compose_midi_studio with a five-part score and stem_session=true. Open the private workspace to download the files.
 
 ## Key Pages & Machine-Readable Endpoints
 - [Free MIDI Studio Workstation](https://elemusic.studio/): Instant browser DAW, sheet music importer/exporter, and keyboard/MIDI controller

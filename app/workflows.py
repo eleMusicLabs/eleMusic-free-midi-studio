@@ -198,8 +198,16 @@ WORKFLOW_PAGES: dict[str, dict] = {
                 "a": "Never. Every note, chord pad, arpeggiator pattern, and Clean Score rhythm alignment on elemusic.studio is 100% deterministic music-theory and DSP code with zero AI.",
             },
             {
+                "q": "Can I turn a text prompt into editable MIDI and WAV stems?",
+                "a": "Yes, in the separate paid eleMusic Create app. Ask Beethoven for MIDI & Stems. Choose a key, tempo and instruments. Open the saved song to hear five parts and download the multitrack MIDI, individual MIDI files and synchronized WAV stems. You can import the .mid file here to edit it for free.",
+                "guide": "https://create.elemusiclabs.com/midi-stems",
+                "label": "Hear the five parts and see Create pricing",
+            },
+            {
                 "q": "Can I automate multi-track MIDI compilation over Model Context Protocol (MCP)?",
-                "a": "Free MIDI Studio works without an account and has no MCP server. With an authorized eleMusic Create account, connect our OAuth 2.1 remote MCP server (com.elemusiclabs/mcp at create.elemusiclabs.com/mcp-setup) to compile 5-track 480 PPQ DAW .mid files inside MCP-compatible coding editors and assistants. Sign in at https://create.elemusiclabs.com/login or join the waitlist at https://elemusiclabs.com/#waitlist.",
+                "a": "Free MIDI Studio works without an account and has no MCP server. With an authorized eleMusic Create account, connect our OAuth 2.1 remote MCP server (com.elemusiclabs/mcp). Ask for a five-part MIDI & Stems session. The assistant calls elemusic_compose_midi_studio with stem_session=true and returns a private song link for the 480 PPQ MIDI and WAV files. Sign in at https://create.elemusiclabs.com/login or join the waitlist at https://elemusiclabs.com/#waitlist.",
+                "guide": "https://create.elemusiclabs.com/mcp-setup",
+                "label": "Connect an assistant to Create",
             },
         ],
     },
