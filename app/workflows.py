@@ -6,8 +6,6 @@ All outward strings maintain zero em/en dashes.
 """
 from __future__ import annotations
 
-import json
-
 from . import seo_content as SEO
 
 WORKFLOW_PAGES: dict[str, dict] = {
@@ -202,6 +200,17 @@ WORKFLOW_PAGES: dict[str, dict] = {
                 "a": "Yes, in the separate paid eleMusic Create app. Ask Beethoven for MIDI & Stems. Choose a key, tempo and instruments. Open the saved song to hear five parts and download the multitrack MIDI, individual MIDI files and synchronized WAV stems. You can import the .mid file here to edit it for free.",
                 "guide": "https://create.elemusiclabs.com/midi-stems",
                 "label": "Hear the five parts and see Create pricing",
+            },
+            {
+                "q": "Can I keep the melody of a public domain song and change the backing?",
+                "a": (
+                    "You can edit the backing tracks yourself in Free MIDI Studio. In the US, the separate paid "
+                    "eleMusic Create app can arrange selected songs from reviewed editions. Tell Beethoven or an "
+                    "authorized MCP assistant the title, instruments and rhythm you want. Create keeps the melody "
+                    "and saves a private instrumental MIDI arrangement."
+                ),
+                "guide": SEO.CREATE_ARRANGEMENTS_URL,
+                "label": "See the current US song list in Create",
             },
             {
                 "q": "Can I automate multi-track MIDI compilation over Model Context Protocol (MCP)?",

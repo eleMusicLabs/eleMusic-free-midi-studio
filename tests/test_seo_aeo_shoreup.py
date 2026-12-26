@@ -135,6 +135,39 @@ def test_programmatic_songbook_hub_and_all_24_piece_pages() -> None:
     assert missing.headers.get("x-robots-tag") == "noindex"
 
 
+def test_free_lessons_distinguish_create_arrangements_in_visible_and_structured_answers() -> None:
+    from html import unescape
+
+    from tools.export_space import render_page
+
+    guide = "https://create.elemusiclabs.com/midi-stems#public-domain"
+    examples = {"jingle-bells": "cyberpunk version of Jingle Bells", "amazing-grace": "Arrange Amazing Grace"}
+    for path in ("/songbook", "/online-midi-editor", *(f"/songbook/{slug}" for slug in examples)):
+        page = client.get(path).raise_for_status().text
+        body = unescape(page.split("<body", 1)[1])
+        assert body.count(f'href="{guide}"') == 1
+        raw = re.search(r'<script type="application/ld\+json">\s*(.*?)</script>', page, re.S)
+        graph = json.loads(raw[1])["@graph"]
+        faq = next(item for item in graph if item["@type"] == "FAQPage")
+        question, = [q for q in faq["mainEntity"] if "reviewed edition" in q["acceptedAnswer"]["text"]]
+        answer = question["acceptedAnswer"]["text"]
+        assert question["name"] in body and answer in body
+        assert all(s in answer for s in ("US", "paid", "eleMusic Create", "Beethoven", "authorized MCP", "private"))
+        if path.startswith("/songbook/"):
+            assert examples[path.rsplit("/", 1)[1]] in answer
+            assert "8-bar lesson free" in answer
+            assert next(n for n in graph if n["@type"] == "LearningResource")["isAccessibleForFree"] is True
+    for entry in TCAT.list_templates():
+        if entry["id"] not in examples:
+            assert guide not in client.get("/songbook/" + entry["id"]).text
+    for path in ("/llms.txt", "/llms-full.txt"):
+        summary = client.get(path).text
+        assert guide in summary and "paid eleMusic Create" in summary
+        assert all(f"https://elemusic.studio/songbook/{slug}" in summary for slug in examples)
+    space = render_page(client.get("/").text)
+    assert "noindex, follow" in space and guide not in space
+
+
 def test_llms_txt_covers_part_practice_piano_learning_and_songbook() -> None:
     llms = client.get("/llms.txt").text
     llms_full = client.get("/llms-full.txt").text

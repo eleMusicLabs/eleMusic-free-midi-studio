@@ -46,6 +46,16 @@ SONGBOOK_FAQS = (
             "at zero cost with no login required."
         ),
     },
+    {
+        "q": "Can I ask Beethoven to arrange a song from the free Songbook?",
+        "a": (
+            "You can practice and edit all 24 lessons here for free. In the US, the separate paid app "
+            "eleMusic Create offers private instrumental arrangements of selected public domain songs, "
+            "including Jingle Bells and Amazing Grace. Give Beethoven or an authorized MCP assistant the "
+            "title and describe the sound you want. Create uses its own reviewed edition of the melody."
+        ),
+        "guide": SEO.CREATE_ARRANGEMENTS_URL,
+    },
 )
 
 
@@ -176,7 +186,7 @@ def build_song_faqs(entry: dict) -> list[dict]:
     meter = entry["meter"]
     bars = entry["bars"]
     notes = entry["total_notes"]
-    return [
+    faqs = [
         {
             "q": f"How can I learn {title} online free with lit-up piano keys?",
             "a": (
@@ -202,6 +212,19 @@ def build_song_faqs(entry: dict) -> list[dict]:
             ),
         },
     ]
+    if entry["id"] in SEO.CREATE_SONGBOOK_EXAMPLES:
+        song, example = SEO.CREATE_SONGBOOK_EXAMPLES[entry["id"]]
+        faqs.append({
+            "q": f"How can I make a custom instrumental version of {song}?",
+            "a": (
+                f"You can edit this {bars}-bar lesson free in your browser. In the US, sign in to the separate "
+                f"paid eleMusic Create app and ask Beethoven or an authorized MCP assistant, “{example}” "
+                "Create keeps the melody from its own reviewed edition and saves a private MIDI arrangement. "
+                "Your lesson stays unchanged."
+            ),
+            "guide": SEO.CREATE_ARRANGEMENTS_URL,
+        })
+    return faqs
 
 
 def build_songbook_detail_jsonld(entry: dict) -> str:

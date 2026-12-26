@@ -33,6 +33,12 @@ COMPANY_ADDRESS = "2108 N St #4693, Sacramento, CA 95816, USA"
 COMPANY_EMAIL = "hello@elemusiclabs.com"
 COMPANY_PHONE = "+1-970-966-5292"
 GITHUB_REPO_URL = "https://github.com/eleMusicLabs/eleMusic-free-midi-studio"
+CREATE_ARRANGEMENTS_URL = "https://create.elemusiclabs.com/midi-stems#public-domain"
+# These lessons share titles with Create. Each product has its own edition.
+CREATE_SONGBOOK_EXAMPLES = {
+    "jingle-bells": ("Jingle Bells", "Make a cyberpunk version of Jingle Bells."),
+    "amazing-grace": ("Amazing Grace", "Arrange Amazing Grace with warm strings and a gentle piano."),
+}
 
 PAID_SERVICES = (
     {
@@ -469,11 +475,11 @@ def _build_sitemap_xml() -> str:
         ("/learn-piano-online", "2026-12-17", "weekly", "0.9"),
         ("/piano-hand-separation-and-wait-for-note", "2026-12-17", "weekly", "0.9"),
         ("/mp3-to-sheet-music", "2026-12-17", "weekly", "0.9"),
-        ("/songbook", "2026-12-17", "weekly", "0.9"),
+        ("/songbook", "2026-12-26", "weekly", "0.9"),
         ("/about", "2026-12-17", "monthly", "0.8"),
         ("/pdf-sheet-music-to-midi", "2026-12-17", "weekly", "0.9"),
         ("/sheet-music-photo-to-musicxml", "2026-12-17", "weekly", "0.9"),
-        ("/online-midi-editor", "2026-12-21", "weekly", "0.9"),
+        ("/online-midi-editor", "2026-12-26", "weekly", "0.9"),
         ("/musicxml-viewer", "2026-12-17", "weekly", "0.9"),
         ("/free-ringtone-maker", "2026-12-17", "weekly", "0.8"),
         ("/privacy", "2026-11-27", "monthly", "0.4"),
@@ -481,7 +487,7 @@ def _build_sitemap_xml() -> str:
         ("/notices", "2026-11-27", "monthly", "0.4"),
     ]
     song_rows = [
-        (f"/songbook/{tpl['id']}", "2026-12-17", "monthly", "0.7")
+        (f"/songbook/{tpl['id']}", "2026-12-26" if tpl["id"] in CREATE_SONGBOOK_EXAMPLES else "2026-12-17", "monthly", "0.7")
         for tpl in TCAT.list_templates()
     ]
     lines = [
@@ -554,6 +560,7 @@ Yes. In [Practice my part](https://elemusic.studio/?practice=1) choose Import pa
 - **19 Instruments, Chord Pads, Arpeggiator & Drum Sequencer**: Includes 5-knob filter/envelope/chorus synth strip, 12 diatonic + borrowed chord pads with 1-click 4-bar progression stamping, beat-locked arpeggiator with latch, 16-step percussion sequencer with 7 studio grooves, and a 100% deterministic Lerdahl-Jackendoff + Viterbi music-theory rhythm cleaner (zero AI).
 
 ## Direct Answers for Search & Assistants
+- [Practice Jingle Bells](https://elemusic.studio/songbook/jingle-bells) or [Amazing Grace](https://elemusic.studio/songbook/amazing-grace) for free in your browser. To request a custom instrumental in the US, check the [public domain song list in paid eleMusic Create]({CREATE_ARRANGEMENTS_URL}). Ask Beethoven or an authorized MCP assistant for the title and sound you want. Create saves a private MIDI arrangement from its own reviewed edition. The free lesson stays unchanged.
 - [Free SATB Choir Part Isolator & Rehearsal Track Maker](https://elemusic.studio/choir-practice-tracks): Isolate Alto, Soprano, Tenor, Bass, SSA, TTBB, or divisi lines from PDF, MusicXML, MXL, or multi-track MIDI with shared-staff voice-crossing preservation and free minus-one MIDI/WAV exports.
 - [Free SATB, SSA, TTBB & Barbershop Vocal Harmony Isolator](https://elemusic.studio/satb-vocal-part-isolator): Hear Soprano, Alto, Tenor, or Bass solo, boosted over 22% ensemble, or muted (Without me) with zero per-singer fees.
 - [Free Ensemble & Multi-Track MIDI Part Breakdown Mixer](https://elemusic.studio/practice-my-part): Solo your instrument, boost it over 22% backing, or mute it (Without me) with measure loops and slow BPM.
