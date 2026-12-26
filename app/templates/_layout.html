@@ -1,9 +1,8 @@
 {% macro related_services(placement) -%}
     <p>
-      <a href="{{ paid_services[0].url }}&amp;utm_content={{ placement }}" target="_blank" rel="noopener"><strong>eleMusic Create</strong></a>
-      is a paid app for turning MIDI or sheet music into an original song or planning a 2 to 16-track album.
-      <a href="{{ paid_services[0].app_url }}" target="_blank" rel="noopener">Sign in to Create</a> or
-      <a href="{{ paid_services[0].waitlist_url }}&amp;utm_content={{ placement }}_create#waitlist" target="_blank" rel="noopener">join the waitlist</a>.
+      <strong>eleMusic Create is live.</strong> Arrange your own music with eleSheet or plan a 2 to 16-track album.
+      Paid tools use credits.
+      <a href="{{ paid_services[0].app_url }}&amp;utm_content={{ placement }}_create" target="_blank" rel="noopener">Sign up or sign in to Create</a>.
       Listen to original songs and 24/7 genre radio free on
       <a href="{{ paid_services[1].url }}" target="_blank" rel="noopener"><strong>eleMusic.fm</strong></a>.
     </p>
@@ -74,7 +73,7 @@
         <a class="nav-link" href="/choir-practice-tracks">Choir</a>
         <a class="nav-link" href="/about">About</a>
         <a class="nav-link" href="{{ github_repo_url }}" target="_blank" rel="noopener">GitHub</a>
-        <a class="nav-pill-studio" href="{{ paid_services[0].waitlist_url }}&amp;utm_content=header#waitlist" target="_blank" rel="noopener" title="Join the eleMusic Create waitlist">eleMusic Create (Songs &amp; Albums) &#8599;</a>
+        <a class="nav-pill-studio" href="{{ paid_services[0].app_url }}&amp;utm_content=header" target="_blank" rel="noopener" title="Sign up or sign in to eleMusic Create">eleMusic Create (Songs &amp; Albums) &#8599;</a>
         <a class="nav-pill-fm" href="{{ paid_services[1].url }}" target="_blank" rel="noopener" title="Stream original songs, albums &amp; 24/7 genre radio on eleMusic.fm">eleMusic.fm (Originals &amp; Radio) &#8599;</a>
       </nav>
     </div>
@@ -105,8 +104,7 @@
         <a href="/online-midi-editor">Online MIDI Editor</a>
         <a href="/musicxml-viewer">MusicXML Viewer</a>
         <a href="/free-ringtone-maker">Free Ringtone Maker</a>
-        <a href="{{ paid_services[0].waitlist_url }}&amp;utm_content=footer#waitlist" target="_blank" rel="noopener">Join the eleMusic Create waitlist</a>
-        <a href="{{ paid_services[0].app_url }}" target="_blank" rel="noopener">{{ paid_services[0].secondary_cta }}</a>
+        <a href="{{ paid_services[0].app_url }}&amp;utm_content=footer" target="_blank" rel="noopener">Open eleMusic Create</a>
         <a href="{{ paid_services[1].url }}" target="_blank" rel="noopener">eleMusic.fm (Originals &amp; Radio)</a>
         <a href="/about">About</a>
         <a href="/privacy">Privacy</a>

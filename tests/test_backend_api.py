@@ -605,7 +605,7 @@ def test_company_identity_matches_home_about_and_crawler_text() -> None:
         body = client.get(path).text
         assert org["description"] in body.split("</head>")[-1], path
         assert set(re.findall(r"kids ages (\d+ to \d+)", body, re.I)) == {"4 to 12"}, path
-        assert "https://create.elemusiclabs.com/login" in body and "#waitlist" in body, path
+        assert "https://create.elemusiclabs.com/login" in body and "#waitlist" not in body, path
         assert "free original songs and 24/7 genre radio" in body, path
         assert "eleMusic Labs, its music research lab" in body, path
 
@@ -722,30 +722,37 @@ def test_home_has_a_follow_row_in_house_order() -> None:
 def test_links_to_elemusiclabs_carry_utm_content_per_placement() -> None:
     home = client.get("/").text
     base = "utm_source=elemusic.studio&amp;utm_medium=referral&amp;utm_campaign=free_midi_studio&amp;utm_content="
-    assert 'href="https://elemusiclabs.com/?' + base + 'home_card"' in home
+    assert 'href="https://create.elemusiclabs.com/login?' + base + 'home_card"' in home
     assert 'href="https://elemusiclabs.com/midi-studio/?' + base + 'midi_export"' in home
     assert 'href="https://elemusiclabs.com/midi-studio/?' + base + 'home_card_guide"' in home
+    assert 'href="https://elemusiclabs.com/create/?' + base + 'home_guide"' in home
     ringtone = client.get("/free-ringtone-maker").text
-    assert 'href="https://elemusiclabs.com/?' + base + 'workflow_free_ringtone_maker"' in ringtone
+    assert 'href="https://create.elemusiclabs.com/login?' + base + 'workflow_free_ringtone_maker_create"' in ringtone
     hrefs = re.findall(r'href="(https://elemusiclabs\.com/[^"]*)"', home + ringtone)
     assert hrefs and all("utm_content=" in h for h in hrefs), hrefs
 
 
-def test_create_links_preserve_both_sign_in_and_waitlist() -> None:
-    waitlist = "https://elemusiclabs.com/?utm_source=elemusic.studio&amp;utm_medium=referral&amp;utm_campaign=free_midi_studio&amp;utm_content="
+def test_create_links_offer_direct_signup_across_pages_and_crawler_text() -> None:
+    signup = "https://create.elemusiclabs.com/login?utm_source=elemusic.studio&amp;utm_medium=referral&amp;utm_campaign=free_midi_studio&amp;utm_content="
     home = client.get("/").text
-    assert 'class="nav-pill-studio" href="' + waitlist + 'header#waitlist"' in home
-    assert '<a href="' + waitlist + 'footer#waitlist" target="_blank" rel="noopener">Join the eleMusic Create waitlist</a>' in home
-    assert 'rel="noopener">Sign in to Create</a>' in home
-    assert "Sign in to Create &#8599;" in home and "Open the album composer" in home
-    assert waitlist + 'home_hint#waitlist"' in home and "Sign in below or" in home
+    assert 'class="nav-pill-studio" href="' + signup + 'header"' in home
+    assert signup + 'footer" target="_blank" rel="noopener">Open eleMusic Create</a>' in home
+    assert signup + 'home_card"' in home and "Open the album composer" in home
+    assert signup + 'home_hint"' in home and "Sign up or sign in with Google" in home
     about = client.get("/about").text
-    assert waitlist + 'about#waitlist"' in about and "<td>Paid credits</td>" in about
+    assert signup + 'about"' in about and "<td>Paid credits</td>" in about
     assert "Paid Plans &amp; Create Credits" not in about
-    for path in ("/", "/about", "/privacy", "/free-ringtone-maker"):
-        html = client.get(path).text
-        assert ">eleMusic Create (Paid Songs &amp; Albums)<" not in html, path
-        assert "create.elemusiclabs.com/login?utm_source=elemusic.studio" in html, path
+    assert "Free U.S. adult waitlist" in about  # Separate Kids program.
+    locations = re.findall(r"<loc>https://elemusic.studio([^<]+)</loc>", client.get("/sitemap.xml").text)
+    assert "/" in locations and "/songbook/jingle-bells" in locations
+    for path in [*locations, "/llms.txt", "/llms-full.txt"]:
+        page = client.get(path).raise_for_status().text
+        for old in ("#waitlist", "join the waitlist", "create waitlist", "invited?", "waitlist_url"):
+            assert old not in page.lower(), (path, old)
+        assert "https://create.elemusiclabs.com/login" in page, path
+        if path in locations:
+            assert signup + 'header"' in page and signup + 'footer"' in page, path
+    assert "waitlist" not in (ROOT_DIR / "app/static/app/free-studio.js").read_text().lower()
 
 
 def test_create_claims_keep_account_requirements_and_drop_retired_lanes() -> None:
@@ -756,24 +763,24 @@ def test_create_claims_keep_account_requirements_and_drop_retired_lanes() -> Non
         for phrase in retired:
             assert phrase not in body, (path, phrase)
     llms = client.get("/llms.txt").text
-    assert "[Sign in to Create](https://create.elemusiclabs.com/login) or [join the waitlist](https://elemusiclabs.com/#waitlist)" in llms
-    assert "(`com.elemusiclabs/mcp`) for authorized eleMusic Create accounts." in llms
+    assert "[Sign up or sign in with Google](https://create.elemusiclabs.com/login)" in llms
+    assert "(`com.elemusiclabs/mcp`) with your permission in eleMusic Create." in llms
     brands = {b["name"]: b["description"] for b in _home_organization()["brand"]}
-    assert brands["eleMusic Create"] == "Paid app for creating original songs and albums."
+    assert brands["eleMusic Create"] == "Create original songs and albums or arrange your own music with eleSheet. Paid tools use credits."
     home = client.get("/").text
     graph = json.loads(re.search(r'<script type="application/ld\+json">\s*(\{.*?\})\s*</script>', home, re.S).group(1))["@graph"]
     connector = next(n for n in graph if n.get("@id") == "https://elemusic.studio/#create-mcp-connector")
-    assert connector["description"].endswith("for authorized eleMusic Create accounts.")
+    assert connector["description"].endswith("with your permission in eleMusic Create.")
     ringtone = client.get("/free-ringtone-maker").text
     assert "How is this different from ringtones made in eleMusic Create?" in ringtone
     assert "eleMusic Create is a separate paid app." in ringtone
-    assert "_create#waitlist" in ringtone
+    assert "_create" in ringtone and "#waitlist" not in ringtone
 
 
-def test_mcp_faq_says_the_connector_requires_an_authorized_create_account() -> None:
+def test_mcp_faq_explains_direct_signup_and_authorization() -> None:
     page = client.get("/online-midi-editor").text
-    assert "With an authorized eleMusic Create account, connect our OAuth 2.1 remote MCP server" in page
-    assert "Sign in at https://create.elemusiclabs.com/login or join the waitlist at https://elemusiclabs.com/#waitlist." in page
+    assert "Sign in to eleMusic Create and approve the requested permissions to connect our OAuth 2.1 remote MCP server" in page
+    assert "Sign up or sign in with Google at https://create.elemusiclabs.com/login." in page
     assert "Developers and producers using eleMusic Create can also connect" not in page
 
 

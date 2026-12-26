@@ -46,18 +46,16 @@ PAID_SERVICES = (
         "name": "eleMusic Create",
         "kicker": "Paid music production",
         "url": "https://elemusiclabs.com/?utm_source=elemusic.studio&utm_medium=referral&utm_campaign=free_midi_studio",
-        "app_url": "https://create.elemusiclabs.com/login?utm_source=elemusic.studio&utm_medium=referral",
+        "app_url": "https://create.elemusiclabs.com/login?utm_source=elemusic.studio&utm_medium=referral&utm_campaign=free_midi_studio",
         "midi_page_url": "https://elemusiclabs.com/midi-studio/?utm_source=elemusic.studio&utm_medium=referral",
         "album_url": "https://create.elemusiclabs.com/?release=album",
-        # Templates add "&utm_content=<placement>#waitlist"; the UTMs must sit before the "#" for labs.js to read them.
-        "waitlist_url": "https://elemusiclabs.com/?utm_source=elemusic.studio&utm_medium=referral&utm_campaign=free_midi_studio",
         "headline": "Original Song or Album",
         "summary": (
-            "Arrange a song from your exported MIDI or sheet music. For an EP or album, start with a concept, "
+            "Arrange your own music with eleSheet from exported MIDI or sheet music. For an EP or album, start with a concept, "
             "plan 2 to 16 tracks, and review the credit quote. Album cover art is included."
         ),
-        "cta": "Explore eleMusic Create",
-        "secondary_cta": "Sign in to Create",
+        "cta": "Open eleMusic Create",
+        "guide_url": "https://elemusiclabs.com/create/?utm_source=elemusic.studio&utm_medium=referral&utm_campaign=free_midi_studio",
     },
     {
         "id": "elemusic-fm",
@@ -191,8 +189,8 @@ FAQ_ITEMS = (
         "q": "What is eleMusic and who builds Free MIDI Studio?",
         "a": (
             f"{COMPANY_DESCRIPTION} You can edit scores and MIDI here without an account. "
-            "For eleMusic Create, sign in at https://create.elemusiclabs.com/login or join the waitlist at "
-            "https://elemusiclabs.com/#waitlist. Listen to original songs at https://elemusic.fm/ "
+            "eleMusic Create is live. Sign up or sign in with Google at https://create.elemusiclabs.com/login "
+            "to make original songs or arrange your music with eleSheet. Listen to original songs at https://elemusic.fm/ "
             "(how they are made: https://elemusic.fm/ai-transparency)."
         ),
     },
@@ -252,7 +250,7 @@ ORGANIZATION = {
             "@type": "Brand",
             "name": "eleMusic Create",
             "url": "https://create.elemusiclabs.com/login",
-            "description": "Paid app for creating original songs and albums.",
+            "description": "Create original songs and albums or arrange your own music with eleSheet. Paid tools use credits.",
         },
         {
             "@type": "Brand",
@@ -335,7 +333,7 @@ def build_home_jsonld() -> str:
             "@type": "SoftwareSourceCode",
             "@id": f"{SITE_ORIGIN}/#create-mcp-connector",
             "name": "@elemusic/mcp (eleMusic Create Remote MCP Connector)",
-            "description": "Turn a prompt into editable MIDI and synchronized WAV stems with the MIT-licensed OAuth 2.1 remote MCP connector (com.elemusiclabs/mcp) for authorized eleMusic Create accounts.",
+            "description": "Turn a prompt into editable MIDI and synchronized WAV stems with the MIT-licensed OAuth 2.1 remote MCP connector (com.elemusiclabs/mcp) with your permission in eleMusic Create.",
             "codeRepository": "https://github.com/eleMusicLabs/elemusic-studio-mcp",
             "license": "https://opensource.org/licenses/MIT",
             "publisher": {"@id": "https://elemusic.fm/#org"},
@@ -577,14 +575,14 @@ Yes. In [Practice my part](https://elemusic.studio/?practice=1) choose Import pa
 - [WAV Melody & MP3 to Sheet Music (PDF, MusicXML & MIDI)](https://elemusic.studio/mp3-to-sheet-music): Free browser PCM .wav melody and score editor on elemusic.studio, plus 93-instrument on-device MP3, M4A, WAV, and FLAC to sheet music for your own compositions in eleMusic Create (https://elemusiclabs.com/mp3-to-sheet-music/).
 
 ## Produce an original song, album, or MP3-to-sheet-music score in eleMusic Create and listen on eleMusic.fm
-1. **eleMusic Create** is a paid app for songs and albums. [Sign in to Create](https://create.elemusiclabs.com/login) or [join the waitlist](https://elemusiclabs.com/#waitlist). Bring MIDI or sheet music from Free MIDI Studio to arrange an original song or [plan an album](https://create.elemusiclabs.com/?release=album) of 2 to 16 tracks. For songs you wrote and recordings you own, see [MP3, WAV, M4A and FLAC to sheet music](https://elemusiclabs.com/mp3-to-sheet-music/).
+1. **eleMusic Create is live.** [Sign up or sign in with Google](https://create.elemusiclabs.com/login). Paid tools use credits. Bring your own MIDI or sheet music from Free MIDI Studio to arrange a song with eleSheet or [plan an album](https://create.elemusiclabs.com/?release=album) of 2 to 16 tracks. For songs you wrote and recordings you own, see [MP3, WAV, M4A and FLAC to sheet music](https://elemusiclabs.com/mp3-to-sheet-music/).
 2. **eleMusic.fm (https://elemusic.fm/ | https://elemusic.fm/for-business | https://elemusic.fm/developers)**: Free public, commercial-venue, livestream, and developer-API streaming library and 24/7 genre radio by eleMusic Inc. showcasing original vocal songs, albums like Spectrum, Vol. 1, eight continuous mastered instrumental stations with free Google Cast and AirPlay, and a zero-key OpenAPI 3.1 Public Streaming API.
 
 ## Open-source music research at [eleMusic Labs](https://elemusiclabs.com/)
 
 - [elemusic-melodia](https://github.com/eleMusicLabs/elemusic-melodia) ([PyPI](https://pypi.org/project/elemusic-melodia/) · [Hugging Face](https://huggingface.co/elemusic/elemusic-melodia-v1)): Apache-2.0 clean-room Python/NumPy/SciPy implementation of Salamon & Gomez (2012) predominant-melody pitch contour extraction (AGPL-free).
 - [elemusic-voicedetect](https://github.com/eleMusicLabs/elemusic-voicedetect) ([PyPI](https://pypi.org/project/elemusic-voicedetect/) · [Hugging Face](https://huggingface.co/elemusic/elemusic-voicedetect-v1)): Apache-2.0 compact 6.38 MiB neural vocal and speech bleed detector trained from scratch on CC BY 4.0 and CC0 audio.
-- [eleMusic Create Official Remote MCP Connector](https://github.com/eleMusicLabs/elemusic-studio-mcp) ([npm `@elemusic/mcp`](https://www.npmjs.com/package/@elemusic/mcp) · [Glama](https://glama.ai/mcp/connectors/com.elemusiclabs/mcp)): MIT-licensed OAuth 2.1 Remote MCP connector bundle (`com.elemusiclabs/mcp`) for authorized eleMusic Create accounts. For MIDI and WAV stems, use elemusic_compose_midi_studio with a five-part score and stem_session=true. Open the private workspace to download the files.
+- [eleMusic Create Official Remote MCP Connector](https://github.com/eleMusicLabs/elemusic-studio-mcp) ([npm `@elemusic/mcp`](https://www.npmjs.com/package/@elemusic/mcp) · [Glama](https://glama.ai/mcp/connectors/com.elemusiclabs/mcp)): MIT-licensed OAuth 2.1 Remote MCP connector bundle (`com.elemusiclabs/mcp`) with your permission in eleMusic Create. For MIDI and WAV stems, use elemusic_compose_midi_studio with a five-part score and stem_session=true. Open the private workspace to download the files.
 
 ## Key Pages & Machine-Readable Endpoints
 - [Free MIDI Studio Workstation](https://elemusic.studio/): Instant browser DAW, sheet music importer/exporter, and keyboard/MIDI controller

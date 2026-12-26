@@ -25,7 +25,7 @@ Open [free MIDI rehearsal](https://elemusic.studio/?practice=1) or choose **Prac
 - Choose **Import parts** for MIDI, MusicXML, compressed MXL or a Studio project. The selected file and filename go to the Studio conversion endpoint. Listen, name the parts and optionally group related lines. Cancel to keep the current arrangement. The ordinary **Import Sheet / MIDI** workflow remains available for arranging, PDFs and photos.
 - Rehearsal preserves written voices and distinct MIDI tracks or channels. Chords in one anonymous stream stay together. A singer's identity cannot be recovered from pitch order alone. Instrumental guides follow a steady tempo. For a changing meter or complex jumps, use a section in a single meter with repeats written out. Import up to 12 additional parts.
 - Select a part, tap a bar number to jump there or loop a range. **Download MIDI** and **Guide WAV** follow the practice mix and tempo. When looping, both download the chosen bars. For WAV guides over 15 minutes, use a range or export the whole MIDI. **Save project** keeps all tracks and labels, including parts temporarily inaudible in the practice mix.
-- The practice workflow needs no account, generation credits or external model. The optional Create invitation is disabled by default. Set `ELEMUSIC_CREATE_PUBLIC=1` only after the public Create MIDI workflow is available. The link does not transfer the score.
+- The practice workflow needs no account, generation credits or external model. Set `ELEMUSIC_CREATE_PUBLIC=1` to show an optional link from practice to the separate [eleMusic Create](https://create.elemusiclabs.com/login) workspace. It stays hidden by default. The link does not transfer the score.
 
 ## Supported Import & Export Formats
 

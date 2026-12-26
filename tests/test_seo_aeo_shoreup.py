@@ -90,7 +90,7 @@ def test_new_practice_and_piano_learning_workflows_indexed_and_clean() -> None:
         assert "style=" not in html
         for phrase in RETIRED_CREATE_PHRASES:
             assert phrase not in html, (path, phrase)
-        hrefs = re.findall(r'href="(https://elemusiclabs\.com/[^"]*)"', html)
+        hrefs = re.findall(r'href="(https://(?:elemusiclabs\.com/|create\.elemusiclabs\.com/login\?)[^"]*)"', html)
         assert hrefs and all("utm_content=" in h for h in hrefs), (path, hrefs)
         types = _extract_jsonld_types(html)
         assert {"WebPage", "BreadcrumbList", "WebApplication", "HowTo", "FAQPage"}.issubset(types)
@@ -107,7 +107,7 @@ def test_programmatic_songbook_hub_and_all_24_piece_pages() -> None:
     assert "\u2014" not in hub_html and "\u2013" not in hub_html
     assert "style=" not in hub_html
     assert {"CollectionPage", "BreadcrumbList", "ItemList", "FAQPage"}.issubset(_extract_jsonld_types(hub_html))
-    hub_hrefs = re.findall(r'href="(https://elemusiclabs\.com/[^"]*)"', hub_html)
+    hub_hrefs = re.findall(r'href="(https://(?:elemusiclabs\.com/|create\.elemusiclabs\.com/login\?)[^"]*)"', hub_html)
     assert hub_hrefs and all("utm_content=" in h for h in hub_hrefs)
 
     templates = TCAT.list_templates()
@@ -125,7 +125,7 @@ def test_programmatic_songbook_hub_and_all_24_piece_pages() -> None:
         assert "style=" not in html
         for phrase in RETIRED_CREATE_PHRASES:
             assert phrase not in html, (path, phrase)
-        hrefs = re.findall(r'href="(https://elemusiclabs\.com/[^"]*)"', html)
+        hrefs = re.findall(r'href="(https://(?:elemusiclabs\.com/|create\.elemusiclabs\.com/login\?)[^"]*)"', html)
         assert hrefs and all("utm_content=" in h for h in hrefs), (path, hrefs)
         types = _extract_jsonld_types(html)
         assert {"WebPage", "BreadcrumbList", "MusicComposition", "LearningResource", "HowTo", "FAQPage"}.issubset(types)

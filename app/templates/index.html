@@ -12,7 +12,7 @@
       <a id="ms-play-a-song" class="button gold-btn small-btn" href="#ms-keys-deck">Play a song</a>
       <button id="ms-import-open-top" aria-describedby="ms-import-privacy" type="button" class="button quiet small-btn">Import Sheet / MIDI</button>
       <button id="ms-practice-open" type="button" class="button small-btn" aria-expanded="false" aria-controls="ms-practice-panel">Practice my part</button>
-      <button id="ms-revise-song" type="button" class="button quiet small-btn" title="Download the arrangement for eleMusic Create">Invited? Revise with Beethoven</button>
+      <button id="ms-revise-song" type="button" class="button quiet small-btn" title="Download the arrangement for eleMusic Create">Revise with Beethoven</button>
       <button id="ms-export-midi-top" type="button" class="button small-btn" title="Download multi-track 480 PPQ .midi file">Export .MIDI</button>
       <button id="ms-export-mid-top" type="button" class="button quiet small-btn" title="Download multi-track 480 PPQ .mid file">Export .MID</button>
       <button id="ms-export-pdf-top" type="button" class="button gold-btn small-btn" title="Download print-ready Multi-Page Vector PDF Sheet Music">Export Sheet Music (PDF)</button>
@@ -70,8 +70,7 @@
         <button id="ms-restore-draft-btn" type="button" class="oct-pill" hidden>Restore my draft</button>
         <button id="ms-clean-undo-btn" type="button" class="oct-pill" hidden>Undo Clean</button>
         <a id="ms-banner-studio-cta" class="oct-pill ms-sheet-export-pill" href="{{ paid_services[0].midi_page_url }}&amp;utm_campaign=free_midi_studio&amp;utm_content=midi_export" target="_blank" rel="noopener" hidden>Explore MIDI production in Create &#8599;</a>
-        <a id="ms-banner-revise" class="oct-pill" href="https://create.elemusiclabs.com/daw#guide-file" target="_blank" rel="noopener noreferrer" hidden>Invited? Open Beethoven workspace &#8599;</a>
-        <a id="ms-banner-waitlist" class="oct-pill" href="{{ paid_services[0].waitlist_url }}&amp;utm_content=midi_export_waitlist#waitlist" target="_blank" rel="noopener" hidden>Join the Create waitlist &#8599;</a>
+        <a id="ms-banner-revise" class="oct-pill" href="https://create.elemusiclabs.com/daw#guide-file" target="_blank" rel="noopener noreferrer" hidden>Open Beethoven workspace &#8599;</a>
         <button id="ms-status-banner-close" type="button" class="oct-pill" aria-label="Dismiss notice">Dismiss</button>
       </div>
     </div>
@@ -775,7 +774,7 @@
     <span class="section-kicker">From eleMusic Inc. · Connected Music Ecosystem</span>
     <h2 id="paid-services-heading">Make an original song or album, or listen to music</h2>
     <p class="hint">Starting with words? <a href="https://create.elemusiclabs.com/midi-stems" target="_blank" rel="noopener">Try MIDI &amp; Stems in eleMusic Create</a> to write five parts and export WAVs. The paid generator opens separately. Editing and exporting MIDI here stays free.</p>
-    <p class="hint">Use eleMusic Create to turn MIDI into a song or plan an album. Sign in below or <a href="{{ paid_services[0].waitlist_url }}&amp;utm_content=home_hint#waitlist" target="_blank" rel="noopener">join the waitlist</a>. Listen to finished originals on eleMusic.fm.</p>
+    <p class="hint">eleMusic Create is live. <a href="{{ paid_services[0].app_url }}&amp;utm_content=home_hint" target="_blank" rel="noopener">Sign up or sign in with Google</a> to arrange your own song with eleSheet or plan an album. Listen to finished originals on eleMusic.fm.</p>
     <div class="paid-grid">
       <article class="paid-card paid-card-studio">
         <div>
@@ -784,8 +783,8 @@
           <p>{{ paid_services[0].summary }}</p>
         </div>
         <div class="paid-card-actions">
-          <a class="button gold-btn small-btn" href="{{ paid_services[0].url }}&amp;utm_content=home_card" target="_blank" rel="noopener">{{ paid_services[0].cta }} &#8599;</a>
-          <a class="button quiet small-btn" href="{{ paid_services[0].app_url }}" target="_blank" rel="noopener">{{ paid_services[0].secondary_cta }} &#8599;</a>
+          <a class="button gold-btn small-btn" href="{{ paid_services[0].app_url }}&amp;utm_content=home_card" target="_blank" rel="noopener">{{ paid_services[0].cta }} &#8599;</a>
+          <a class="button quiet small-btn" href="{{ paid_services[0].guide_url }}&amp;utm_content=home_guide" target="_blank" rel="noopener">Create guide and prices &#8599;</a>
           <a class="nav-link" href="{{ paid_services[0].album_url }}" target="_blank" rel="noopener">Open the album composer</a>
           <a class="nav-link" href="{{ paid_services[0].midi_page_url }}&amp;utm_campaign=free_midi_studio&amp;utm_content=home_card_guide" target="_blank" rel="noopener">MIDI-to-Song Guide</a>
         </div>
@@ -957,6 +956,6 @@
 <script src="/static/app/sheetmusic.js?v=b2fc1679ce18"></script>
 <script src="/static/app/part-score.js?v=8274a531b643"></script>
 <script src="/static/app/part-practice.js?v=644aedb982f1"></script>
-<script src="/static/app/free-studio.js?v=d36b3b32aa5b"></script>
+<script src="/static/app/free-studio.js?v=af539937220f"></script>
 <script src="/static/app/retro-ringtones.js?v=0e5711ebb6c8"></script>
 {% endblock %}

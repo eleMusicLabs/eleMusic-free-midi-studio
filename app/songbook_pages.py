@@ -2,7 +2,7 @@
 
 Provides /songbook (CollectionPage + ItemList + FAQPage) and /songbook/{song_id}
 (MusicComposition + LearningResource + HowTo + FAQPage), with zero inline styles,
-zero em/en dashes, script-safe JSON-LD escaping, and tracked Create waitlist links.
+zero em/en dashes, script-safe JSON-LD escaping, and direct Create signup links.
 """
 from __future__ import annotations
 
