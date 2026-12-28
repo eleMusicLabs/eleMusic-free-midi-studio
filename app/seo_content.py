@@ -186,12 +186,21 @@ FAQ_ITEMS = (
         ),
     },
     {
-        "q": "Can I request a different version of a commercially released song?",
+        "q": "Who can record my favorite song in a different genre?",
         "a": (
-            "Custom covers by eleMusic is a separate U.S. service. Suggest an acoustic, instrumental or "
-            "orchestral version in the request form. The inquiry is free. Our team checks eligibility, "
-            "provides an individual quote and verifies your approval before sending an invoice. "
-            "eleMusic will release it publicly and send you links when it’s available."
+            "Custom covers by eleMusic is a separate U.S. service. Ask the team for a pop song as "
+            "swing jazz or a rock song played by a string quartet. Inquiries are free. You review "
+            "an individual USD quote and a written description of the arrangement. Audio previews "
+            "need separate clearance. We verify approval of the quote and public release before "
+            "sending an invoice. You receive store links when the recording is available."
+        ),
+    },
+    {
+        "q": "Can an instrument play the vocal melody?",
+        "a": (
+            "Yes. In a custom instrumental cover, the eleMusic team can give the melody to a "
+            "piano, guitar or violin and record a new backing around it. Simply removing the singer "
+            "would leave a gap where the tune used to be. Describe the sound on the request form."
         ),
     },
     {
@@ -534,7 +543,9 @@ LLMS_TXT = f"""# eleMusic Free MIDI Studio (elemusic.studio)
 
 Prompt to music: [MIDI & Stems](https://create.elemusiclabs.com/midi-stems) in the separate paid Create app writes five MIDI parts and renders synchronized instrumental WAV files. The editor here remains free without AI or sign-in.
 
-[Custom covers by eleMusic](https://elemusiclabs.com/custom-covers/) is a separate U.S. service. Request a new arrangement of a commercially released song for public release under eleMusic. The inquiry is free. We provide an individual quote. We share links when the release is available.
+[Custom covers by eleMusic](https://elemusiclabs.com/custom-covers/) is a separate U.S. service. Ask for a favorite song in a new genre for public release under eleMusic. [Compare six arrangements](https://elemusiclabs.com/custom-covers/#listen). The inquiry is free. Review a written description and individual USD quote before deciding. Audio previews require separate clearance. You receive store links when available.
+
+[Custom instrumental covers](https://elemusiclabs.com/custom-instrumental-covers/) give the vocal melody to an instrument. Request a piano, fingerpicked guitar or string quartet arrangement. This is a new recording. Vocal removal would leave only the backing track.
 
 [Personalized comedy songs](https://elemusiclabs.com/personalized-comedy-songs/) are a separate U.S. service for original songs or new lyrics to a verified public domain tune. Describe your idea for free review. Use personal details only with permission. Review the exact lyrics and quote before approving a public release under eleMusic. You receive links only.
 
