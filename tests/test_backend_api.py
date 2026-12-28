@@ -319,6 +319,7 @@ def test_score_clean_analyze_and_share_permalink() -> None:
         assert all("me" not in rel.split() for rel in re.findall(r'rel="([^"]+)"', share.text))
         for _, url in OFFICIAL_PROFILES + LISTEN_LINKS:
             assert f'href="{url}" target="_blank" rel="noopener"' in share.text
+        assert f'href="{FEATURED_URL}" rel="noopener"' in share.text
 
 
 def test_edge_cases_multipart_musicxml_corrupt_inputs_and_backing_guards() -> None:
@@ -559,8 +560,10 @@ OFFICIAL_PROFILES = (
 LISTEN_LINKS = (
     ("Apple Music", "https://music.apple.com/us/artist/elemusic/6853031550"),
     ("Spotify", "https://open.spotify.com/artist/4XHWyIPiIkkdMh8pQEFPXJ"),
-    ("Amazon Music", "https://music.amazon.com/albums/B0HY3DMVLR"),
+    ("Amazon Music", "https://music.amazon.com/artists/B0HY3SJ3HR/elemusic"),
 )
+FEATURED_URL = "https://music.amazon.com/albums/B0HY3DMVLR"
+FEATURED_LABEL = "Listen to Hoy cerramos temprano by eleMusic on Amazon Music"
 
 
 def _assert_in_order(haystack: str, needles: list[str], where: str) -> None:
@@ -593,6 +596,7 @@ def test_official_profiles_in_house_order() -> None:
 
     assert len(same_as) == len(set(same_as))
     assert all(url not in same_as for _, url in LISTEN_LINKS)
+    assert FEATURED_URL not in same_as
     assert not any(re.search(r"spotify|music\.apple|music\.amazon", url, re.I) for url in same_as)
 
 
@@ -611,7 +615,7 @@ def test_social_profiles_and_listening_links_appear_once_per_public_page() -> No
         assert 'href="/static/app/ele-social.css?v=' in html
         container = "main" if path in ("/", "/about") else "footer"
         region = html.split(f"<{container}", 1)[1].split(f"</{container}>", 1)[0]
-        block = re.search(r'<div class="ele-connect".*?</ul>\s*</div>\s*</div>', region, re.S)
+        block = re.search(r'<div class="ele-connect".*?</ul>\s*<div class="ele-featured">.*?</div>\s*</div>\s*</div>', region, re.S)
         assert block, path
         tree = ET.fromstring(block[0])
         links = tree.findall(".//nav//a")
@@ -629,7 +633,13 @@ def test_social_profiles_and_listening_links_appear_once_per_public_page() -> No
             assert html.count(f'href="{url}"') == 1, path
             assert link.get("target") == "_blank" and link.get("rel") == "noopener"
             assert name in link.get("aria-label") and "".join(link.itertext()).strip() == name
-        assert services[-1].get("aria-label") == "Listen to Hoy cerramos temprano by eleMusic on Amazon Music"
+        assert services[-1].get("aria-label") == "Listen to eleMusic on Amazon Music"
+        featured = tree.find('./div[@class="ele-stream"]/div[@class="ele-featured"]')
+        assert featured is not None and featured.text.strip() == "Featured album"
+        album, = featured.findall("a")
+        assert album.get("href") == FEATURED_URL and html.count(f'href="{FEATURED_URL}"') == 1
+        assert album.get("rel") == "noopener" and album.get("aria-label") == FEATURED_LABEL
+        assert album.text == "Hoy cerramos temprano"
         for item, (name, _) in zip(links + services, OFFICIAL_PROFILES + LISTEN_LINKS):
             icon = name.lower().replace(" ", "")
             assert icon in icons
@@ -781,8 +791,9 @@ def test_social_faq_matches_visible_copy_and_crawler_references() -> None:
         text = client.get(path).text
         assert follow["name"] in text and answer in text
         assert "## Listen to eleMusic" in text
-        assert "[Listen to Hoy cerramos temprano by eleMusic on Amazon Music](https://music.amazon.com/albums/B0HY3DMVLR)" in text
-        assert "elemusic.fm/about#amazon-music" not in text and "music.amazon.com/artists/" not in text
+        assert text.count(f"[{FEATURED_LABEL}]({FEATURED_URL})") == 1
+        assert "[Listen to eleMusic on Amazon Music](https://music.amazon.com/artists/B0HY3SJ3HR/elemusic)" in text
+        assert "elemusic.fm/about#amazon-music" not in text
         for name, url in LISTEN_LINKS:
             assert text.count(f"{name}]({url})") == 1
 

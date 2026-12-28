@@ -81,3 +81,30 @@
 @container (max-width: 16rem) {
   .ele-connect .ele-links { display: flex; flex-direction: column; }
 }
+
+.ele-connect .ele-featured {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 .6rem;
+  margin: .25rem 0 0;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: .9rem;
+  line-height: 1.45;
+  color: inherit;
+}
+.ele-connect .ele-featured a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: .24em;
+}
+.ele-connect .ele-featured a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 3px;
+}

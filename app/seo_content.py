@@ -60,15 +60,16 @@ OFFICIAL_SOCIAL_PROFILES = (
     PublicLink("Threads", "https://www.threads.com/@elemusiclabs", "eleMusic on Threads"),
 )
 
-# Listening destinations are not corporate identities. Amazon's artist profile also lists another artist.
+# Keep the artist profiles and featured recording separate from the company's social accounts.
 LISTEN_LINKS = (
     PublicLink("Apple Music", "https://music.apple.com/us/artist/elemusic/6853031550", "Listen to eleMusic on Apple Music"),
     PublicLink("Spotify", "https://open.spotify.com/artist/4XHWyIPiIkkdMh8pQEFPXJ", "Listen to eleMusic on Spotify"),
-    PublicLink(
-        "Amazon Music",
-        "https://music.amazon.com/albums/B0HY3DMVLR",
-        "Listen to Hoy cerramos temprano by eleMusic on Amazon Music",
-    ),
+    PublicLink("Amazon Music", "https://music.amazon.com/artists/B0HY3SJ3HR/elemusic", "Listen to eleMusic on Amazon Music"),
+)
+FEATURED_ALBUM = PublicLink(
+    "Hoy cerramos temprano",
+    "https://music.amazon.com/albums/B0HY3DMVLR",
+    "Listen to Hoy cerramos temprano by eleMusic on Amazon Music",
 )
 
 FOLLOW_ANSWER = (
@@ -616,6 +617,7 @@ See [About eleMusic](https://elemusic.studio/about) for a comparison of the serv
 ## Listen to eleMusic
 
 {_LISTEN_LINES}
+- Featured album [{FEATURED_ALBUM.label}]({FEATURED_ALBUM.url})
 
 ## Can I practice a choir part from a PDF?
 
