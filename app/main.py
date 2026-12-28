@@ -107,6 +107,7 @@ def _page_context(request: Request, *, path: str = "/", shared_slug: str = "") -
         "canonical_url": f"{SEO.SITE_ORIGIN}{path}",
         "site_name": SEO.SITE_NAME,
         "company_legal": SEO.COMPANY_LEGAL,
+        "brand_line": SEO.BRAND_LINE,
         "company_description": SEO.COMPANY_DESCRIPTION,
         "company_address": SEO.COMPANY_ADDRESS,
         "company_email": SEO.COMPANY_EMAIL,
@@ -147,7 +148,7 @@ async def home_page(request: Request) -> Response:
     ctx["page_title"] = "eleMusic Free MIDI Studio: Browser MIDI & Sheet Music Editor"
     ctx["page_description"] = (
         "Edit MIDI and sheet music. Make choir practice tracks from PDF, MIDI or MusicXML. "
-        "Play and export free in your browser. No login or AI."
+        f"Export free in your browser. No login. {SEO.BRAND_LINE}."
     )
     if request.query_params.get("practice") == "1" and not request.query_params.get("song"):
         guide = WF.WORKFLOW_PAGES["choir-practice-tracks"]

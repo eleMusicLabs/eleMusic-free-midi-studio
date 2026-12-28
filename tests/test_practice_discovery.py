@@ -156,6 +156,8 @@ def test_open_source_space_includes_free_rehearsal(tmp_path, monkeypatch):
     page = (tmp_path / "index.html").read_text()
     assert 'name="elemusic-api-origin" content="https://elemusic.studio"' in page
     assert page.count('name="robots"') == 1 and "noindex, follow" in page
+    assert "eleMusic: Technology for Musicians" in page.split("<footer", 1)[1]
+    assert '<link rel="canonical" href="https://elemusic.studio/">' in page
     assert f'href="{SITE_ORIGIN}{GUIDE}"' in page
     assert 'id="ms-practice-open"' in page and 'id="ms-practice-create"' not in page
     for path in re.findall(r'(?:href|src)="(/static/[^"?]+)', page):

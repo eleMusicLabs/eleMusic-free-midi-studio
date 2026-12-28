@@ -240,6 +240,7 @@ def test_all_sitemap_urls_have_bounded_unique_serp_metadata_and_robots_parity() 
         desc = htmllib.unescape(re.search(r'<meta name="description" content="([^"]+)"', res.text).group(1)).strip()
         _assert_current_positioning(path, res.text)
         assert _extract_jsonld_types(res.text), path
+        assert "eleMusic: Technology for Musicians" in res.text.split("<footer", 1)[1], path
         assert f'rel="canonical" href="{loc}"' in res.text, path
         assert f'property="og:url" content="{loc}"' in res.text, path
         for attr, network in (("property", "og"), ("name", "twitter")):
@@ -254,11 +255,32 @@ def test_all_sitemap_urls_have_bounded_unique_serp_metadata_and_robots_parity() 
         seen_descs.add(desc)
 
 
+def test_parent_brand_supports_studio_without_relabeling_the_editor_or_shared_music():
+    line = "eleMusic: Technology for Musicians"
+    for path in ("/", "/about"):
+        markup = client.get(path).text
+        graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', markup, re.S)[1])["@graph"]
+        org = next(n for n in graph if n.get("@id") == "https://elemusic.fm/#org")
+        assert org["slogan"] == "Technology for Musicians"
+        assert org["name"] == "eleMusic" and org["legalName"] == "eleMusic Inc."
+        assert 'property="og:site_name" content="eleMusic Free MIDI Studio"' in markup
+        assert line in re.search(r'<meta property="og:description" content="([^"]+)"', markup)[1]
+    for path in ("/llms.txt", "/llms-full.txt"):
+        assert line in client.get(path).text
+    expired = client.get("/s/" + "0" * 24)
+    assert expired.status_code == 404 and "noindex" in expired.headers["x-robots-tag"]
+    assert line not in expired.text
+
+
 def test_custom_cover_service_is_separate_from_the_free_editor():
     page = client.get("/").text
     guide = "https://elemusiclabs.com/custom-covers/"
     assert guide + "?utm_source=elemusic.studio" in page
     assert "utm_content=home_custom_covers" in page
+    about = client.get("/about").text
+    assert "utm_content=about_custom_covers#listen" in about
+    assert "utm_content=about_instrumental_covers" in about
+    assert "separate U.S. service" in about and "public release by eleMusic" in about
     assert "utm_content=home_instrumental_covers" in page
     assert page.count("Can an instrument play the vocal melody?") >= 2
     assert "individual USD quote" in page and "Audio previews" in page

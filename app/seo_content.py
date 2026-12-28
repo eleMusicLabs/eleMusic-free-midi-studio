@@ -20,6 +20,8 @@ def safe_json_for_script(payload: dict) -> str:
 SITE_ORIGIN = "https://elemusic.studio"
 SITE_NAME = "eleMusic Free MIDI Studio"
 COMPANY_LEGAL = "eleMusic Inc."
+COMPANY_SLOGAN = "Technology for Musicians"
+BRAND_LINE = f"eleMusic: {COMPANY_SLOGAN}"
 COMPANY_DESCRIPTION = (
     "eleMusic Inc. runs eleMusic.fm (free original songs and 24/7 genre radio), eleMusic Create "
     "(a paid song and album creation app), Free MIDI Studio (elemusic.studio, a free open-source "
@@ -28,8 +30,8 @@ COMPANY_DESCRIPTION = (
     "and eleMusic Labs, its music research lab."
 )
 ABOUT_DESCRIPTION = (
-    "Meet eleMusic Inc., the team behind Free MIDI Studio, eleMusic Create for songs and albums, "
-    "eleMusic.fm radio and eleMusic Labs research."
+    "Meet the team behind Free MIDI Studio, eleMusic Create and eleMusic.fm. "
+    f"Explore our tools and compare custom covers. {BRAND_LINE}."
 )
 COMPANY_ADDRESS = "2108 N St #4693, Sacramento, CA 95816, USA"
 COMPANY_EMAIL = "hello@elemusiclabs.com"
@@ -270,6 +272,7 @@ ORGANIZATION = {
     "@id": "https://elemusic.fm/#org",
     "name": "eleMusic",
     "legalName": COMPANY_LEGAL,
+    "slogan": COMPANY_SLOGAN,
     "logo": {
         "@type": "ImageObject",
         "url": "https://elemusic.fm/logo-512.png",
@@ -603,6 +606,8 @@ Official MCP Registry & npm: com.elemusiclabs/mcp | https://www.npmjs.com/packag
 Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816, USA | hello@elemusiclabs.com)
 
 ## What is eleMusic?
+
+**{BRAND_LINE}**
 
 {COMPANY_DESCRIPTION}
 

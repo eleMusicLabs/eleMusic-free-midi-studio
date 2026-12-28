@@ -1,5 +1,9 @@
 # eleMusic Free MIDI Studio (`elemusic.studio`)
 
+**eleMusic: Technology for Musicians**
+
+Want to practice a piece? [Isolate a choir part](https://elemusic.studio/choir-practice-tracks) or [learn one hand at a time](https://elemusic.studio/learn-piano-online) in the free editor. For a new recording, [compare one melody in six styles](https://elemusiclabs.com/custom-covers/#listen). Custom covers are a separate U.S. service, quoted individually for public release by eleMusic.
+
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25079229.svg)](https://doi.org/10.5281/zenodo.25079229)
 
 [![CI](https://github.com/eleMusicLabs/eleMusic-free-midi-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/eleMusicLabs/eleMusic-free-midi-studio/actions/workflows/ci.yml)
