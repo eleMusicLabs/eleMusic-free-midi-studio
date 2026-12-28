@@ -64,13 +64,17 @@ OFFICIAL_SOCIAL_PROFILES = (
 LISTEN_LINKS = (
     PublicLink("Apple Music", "https://music.apple.com/us/artist/elemusic/6853031550", "Listen to eleMusic on Apple Music"),
     PublicLink("Spotify", "https://open.spotify.com/artist/4XHWyIPiIkkdMh8pQEFPXJ", "Listen to eleMusic on Spotify"),
-    PublicLink("Amazon Music", "https://elemusic.fm/about#amazon-music", "Browse eleMusic albums on Amazon Music"),
+    PublicLink(
+        "Amazon Music",
+        "https://music.amazon.com/albums/B0HY3DMVLR",
+        "Listen to Hoy cerramos temprano by eleMusic on Amazon Music",
+    ),
 )
 
 FOLLOW_ANSWER = (
     "Find @elemusiclabs on Instagram, TikTok, Facebook, X, YouTube and Threads, "
     "eleMusic on LinkedIn and u/eleMusic on Reddit. Listen to eleMusic on eleMusic.fm, "
-    "Apple Music or Spotify. For Amazon Music, browse the list of eleMusic albums on eleMusic.fm."
+    "Apple Music or Spotify. On Amazon Music, start with Hoy cerramos temprano by eleMusic."
 )
 
 PAID_SERVICES = (

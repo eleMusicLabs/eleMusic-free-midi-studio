@@ -559,7 +559,7 @@ OFFICIAL_PROFILES = (
 LISTEN_LINKS = (
     ("Apple Music", "https://music.apple.com/us/artist/elemusic/6853031550"),
     ("Spotify", "https://open.spotify.com/artist/4XHWyIPiIkkdMh8pQEFPXJ"),
-    ("Amazon Music", "https://elemusic.fm/about#amazon-music"),
+    ("Amazon Music", "https://music.amazon.com/albums/B0HY3DMVLR"),
 )
 
 
@@ -629,7 +629,7 @@ def test_social_profiles_and_listening_links_appear_once_per_public_page() -> No
             assert html.count(f'href="{url}"') == 1, path
             assert link.get("target") == "_blank" and link.get("rel") == "noopener"
             assert name in link.get("aria-label") and "".join(link.itertext()).strip() == name
-        assert services[-1].get("aria-label") == "Browse eleMusic albums on Amazon Music"
+        assert services[-1].get("aria-label") == "Listen to Hoy cerramos temprano by eleMusic on Amazon Music"
         for item, (name, _) in zip(links + services, OFFICIAL_PROFILES + LISTEN_LINKS):
             icon = name.lower().replace(" ", "")
             assert icon in icons
@@ -773,13 +773,16 @@ def test_social_faq_matches_visible_copy_and_crawler_references() -> None:
     answer = follow["acceptedAnswer"]["text"]
     assert all(name in answer for name, _ in OFFICIAL_PROFILES)
     assert all(name in answer for name, _ in LISTEN_LINKS)
-    assert "coming soon" not in answer.lower() and "list of eleMusic albums on eleMusic.fm" in answer
+    assert "coming soon" not in answer.lower()
+    assert "On Amazon Music, start with Hoy cerramos temprano by eleMusic." in answer
     body = home.split("</head>")[1]
     assert follow["name"] in body and answer in body
     for path in ("/llms.txt", "/llms-full.txt"):
         text = client.get(path).text
         assert follow["name"] in text and answer in text
         assert "## Listen to eleMusic" in text
+        assert "[Listen to Hoy cerramos temprano by eleMusic on Amazon Music](https://music.amazon.com/albums/B0HY3DMVLR)" in text
+        assert "elemusic.fm/about#amazon-music" not in text and "music.amazon.com/artists/" not in text
         for name, url in LISTEN_LINKS:
             assert text.count(f"{name}]({url})") == 1
 
