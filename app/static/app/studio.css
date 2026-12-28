@@ -406,26 +406,6 @@ select {
   line-height: 1.4;
 }
 
-.follow-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 10px;
-  margin-top: 16px;
-  color: var(--muted);
-  font-size: 0.82rem;
-  line-height: 1.4;
-}
-
-.follow-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .clock {
   color: var(--muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -2439,6 +2419,24 @@ input[type="range"].ms-synth-slider {
   gap: 14px 24px;
   color: var(--muted);
   font-size: 0.82rem;
+}
+
+.ele-connect {
+  scroll-margin-top: 8rem;
+}
+
+/* The Amazon Music wordmark has two lines of text. */
+.ele-connect .ele-services .ele-amazonmusic svg {
+  width: 36px;
+  height: 36px;
+}
+
+.footer-inner .ele-connect {
+  width: 100%;
+  margin-block: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+  color: var(--text);
 }
 
 .footer-links {
