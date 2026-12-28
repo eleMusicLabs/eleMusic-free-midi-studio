@@ -8,11 +8,13 @@
     </div>
   </nav>
   <div class="ele-stream">
-    <p class="ele-title" id="ele-stream-title">eleMusic artist pages <span>Coming soon</span></p>
+    <p class="ele-title" id="ele-stream-title">Listen to eleMusic</p>
     <ul class="ele-services" aria-labelledby="ele-stream-title">
-      {% for service in ("Apple Music", "Spotify", "Amazon Music") %}
-      {% set icon = service | lower | replace(' ', '') %}
-      <li class="ele-{{ icon }}"><svg aria-hidden="true" focusable="false" width="24" height="24"><use href="/static/brand/ele-social.svg?v={{ version }}#{{ icon }}"></use></svg>{{ service }}</li>
+      {% for link in listen_links %}
+      {% set icon = link.name | lower | replace(' ', '') %}
+      <li class="ele-{{ icon }}">
+        <a href="{{ link.url }}" target="_blank" rel="noopener" aria-label="{{ link.label }}"><svg aria-hidden="true" focusable="false" width="24" height="24"><use href="/static/brand/ele-social.svg?v={{ version }}#{{ icon }}"></use></svg>{{ link.name }}</a>
+      </li>
       {% endfor %}
     </ul>
   </div>

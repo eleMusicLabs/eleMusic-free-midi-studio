@@ -42,7 +42,7 @@ CREATE_SONGBOOK_EXAMPLES = {
 }
 
 
-class SocialProfile(NamedTuple):
+class PublicLink(NamedTuple):
     name: str
     url: str
     label: str
@@ -50,19 +50,27 @@ class SocialProfile(NamedTuple):
 
 # Keep the public links, Organization sameAs and both crawler references in the same order as eleMusic.fm.
 OFFICIAL_SOCIAL_PROFILES = (
-    SocialProfile("Instagram", "https://www.instagram.com/elemusiclabs/", "eleMusic on Instagram"),
-    SocialProfile("TikTok", "https://www.tiktok.com/@elemusiclabs", "eleMusic on TikTok"),
-    SocialProfile("Facebook", "https://www.facebook.com/elemusiclabs", "eleMusic on Facebook"),
-    SocialProfile("X", "https://x.com/elemusiclabs", "eleMusic on X"),
-    SocialProfile("YouTube", "https://www.youtube.com/@elemusiclabs", "eleMusic Labs on YouTube"),
-    SocialProfile("LinkedIn", "https://www.linkedin.com/company/elemusic", "eleMusic on LinkedIn"),
-    SocialProfile("Reddit", "https://www.reddit.com/user/eleMusic/", "eleMusic on Reddit (u/eleMusic)"),
-    SocialProfile("Threads", "https://www.threads.com/@elemusiclabs", "eleMusic on Threads"),
+    PublicLink("Instagram", "https://www.instagram.com/elemusiclabs/", "eleMusic on Instagram"),
+    PublicLink("TikTok", "https://www.tiktok.com/@elemusiclabs", "eleMusic on TikTok"),
+    PublicLink("Facebook", "https://www.facebook.com/elemusiclabs", "eleMusic on Facebook"),
+    PublicLink("X", "https://x.com/elemusiclabs", "eleMusic on X"),
+    PublicLink("YouTube", "https://www.youtube.com/@elemusiclabs", "eleMusic Labs on YouTube"),
+    PublicLink("LinkedIn", "https://www.linkedin.com/company/elemusic", "eleMusic on LinkedIn"),
+    PublicLink("Reddit", "https://www.reddit.com/user/eleMusic/", "eleMusic on Reddit (u/eleMusic)"),
+    PublicLink("Threads", "https://www.threads.com/@elemusiclabs", "eleMusic on Threads"),
 )
+
+# Listening destinations are not corporate identities. Amazon's artist profile also lists another artist.
+LISTEN_LINKS = (
+    PublicLink("Apple Music", "https://music.apple.com/us/artist/elemusic/6853031550", "Listen to eleMusic on Apple Music"),
+    PublicLink("Spotify", "https://open.spotify.com/artist/4XHWyIPiIkkdMh8pQEFPXJ", "Listen to eleMusic on Spotify"),
+    PublicLink("Amazon Music", "https://elemusic.fm/about#amazon-music", "Browse eleMusic albums on Amazon Music"),
+)
+
 FOLLOW_ANSWER = (
     "Find @elemusiclabs on Instagram, TikTok, Facebook, X, YouTube and Threads, "
-    "eleMusic on LinkedIn and u/eleMusic on Reddit. Listen to originals now at eleMusic.fm. "
-    "eleMusic artist pages on Apple Music, Spotify and Amazon Music are coming soon."
+    "eleMusic on LinkedIn and u/eleMusic on Reddit. Listen to eleMusic on eleMusic.fm, "
+    "Apple Music or Spotify. For Amazon Music, browse the list of eleMusic albums on eleMusic.fm."
 )
 
 PAID_SERVICES = (
@@ -566,6 +574,7 @@ _PROFILE_LINES = "\n".join(
     f"Official {profile.name}{' Channel' if profile.name == 'YouTube' else ''}: {profile.url}"
     for profile in OFFICIAL_SOCIAL_PROFILES
 )
+_LISTEN_LINES = "\n".join(f"- [{link.label}]({link.url})" for link in LISTEN_LINKS)
 LLMS_TXT = f"""# eleMusic Free MIDI Studio (elemusic.studio)
 
 > Free, open-source, zero-AI multi-track browser MIDI workstation, VexFlow grand staff sheet music editor, PDF/MusicXML/MIDI score importer, computer keyboard & Web MIDI controller studio, and instant .midi / .mid + Vector PDF / MusicXML exporter by eleMusic Inc.
@@ -599,6 +608,10 @@ See [About eleMusic](https://elemusic.studio/about) for a comparison of the serv
 ## Where can I follow eleMusic?
 
 {FOLLOW_ANSWER}
+
+## Listen to eleMusic
+
+{_LISTEN_LINES}
 
 ## Can I practice a choir part from a PDF?
 

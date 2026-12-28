@@ -317,7 +317,7 @@ def test_score_clean_analyze_and_share_permalink() -> None:
         assert 'name="author"' not in share.text and 'name="twitter:creator"' not in share.text
         assert '<meta name="twitter:site" content="@elemusiclabs">' in share.text
         assert all("me" not in rel.split() for rel in re.findall(r'rel="([^"]+)"', share.text))
-        for _, url in OFFICIAL_PROFILES:
+        for _, url in OFFICIAL_PROFILES + LISTEN_LINKS:
             assert f'href="{url}" target="_blank" rel="noopener"' in share.text
 
 
@@ -556,6 +556,13 @@ OFFICIAL_PROFILES = (
 )
 
 
+LISTEN_LINKS = (
+    ("Apple Music", "https://music.apple.com/us/artist/elemusic/6853031550"),
+    ("Spotify", "https://open.spotify.com/artist/4XHWyIPiIkkdMh8pQEFPXJ"),
+    ("Amazon Music", "https://elemusic.fm/about#amazon-music"),
+)
+
+
 def _assert_in_order(haystack: str, needles: list[str], where: str) -> None:
     pos = -1
     for needle in needles:
@@ -585,10 +592,11 @@ def test_official_profiles_in_house_order() -> None:
         _assert_in_order(client.get(path).text, llms_lines, path)
 
     assert len(same_as) == len(set(same_as))
+    assert all(url not in same_as for _, url in LISTEN_LINKS)
     assert not any(re.search(r"spotify|music\.apple|music\.amazon", url, re.I) for url in same_as)
 
 
-def test_social_profiles_and_upcoming_artists_appear_once_per_public_page() -> None:
+def test_social_profiles_and_listening_links_appear_once_per_public_page() -> None:
     from app import __version__
 
     sprite = "/static/brand/ele-social.svg"
@@ -606,19 +614,23 @@ def test_social_profiles_and_upcoming_artists_appear_once_per_public_page() -> N
         block = re.search(r'<div class="ele-connect".*?</ul>\s*</div>\s*</div>', region, re.S)
         assert block, path
         tree = ET.fromstring(block[0])
-        links = tree.findall(".//a")
+        links = tree.findall(".//nav//a")
         assert [a.get("href") for a in links] == [url for _, url in OFFICIAL_PROFILES], path
         for link, (name, url) in zip(links, OFFICIAL_PROFILES):
             assert html.count(f'href="{url}"') == 1, (path, name)
             assert link.get("target") == "_blank" and link.get("rel") == "me noopener"
             assert name in link.get("aria-label") and "".join(link.itertext()).strip() == name
         assert "Reddit (u/eleMusic)" in block[0]
-        assert "eleMusic artist pages <span>Coming soon</span>" in block[0]
-        services = tree.findall(".//li")
-        labels = ["Apple Music", "Spotify", "Amazon Music"]
-        assert ["".join(li.itertext()).strip() for li in services] == labels
-        assert not tree.findall(".//ul//a") and not tree.findall(".//ul//button")
-        for item, name in zip(links + services, [name for name, _ in OFFICIAL_PROFILES] + labels):
+        assert '<p class="ele-title" id="ele-stream-title">Listen to eleMusic</p>' in block[0]
+        assert "coming soon" not in block[0].lower()
+        services = tree.findall(".//ul/li/a")
+        assert [a.get("href") for a in services] == [url for _, url in LISTEN_LINKS]
+        for link, (name, url) in zip(services, LISTEN_LINKS):
+            assert html.count(f'href="{url}"') == 1, path
+            assert link.get("target") == "_blank" and link.get("rel") == "noopener"
+            assert name in link.get("aria-label") and "".join(link.itertext()).strip() == name
+        assert services[-1].get("aria-label") == "Browse eleMusic albums on Amazon Music"
+        for item, (name, _) in zip(links + services, OFFICIAL_PROFILES + LISTEN_LINKS):
             icon = name.lower().replace(" ", "")
             assert icon in icons
             assert item.find("svg").get("aria-hidden") == "true"
@@ -760,9 +772,16 @@ def test_social_faq_matches_visible_copy_and_crawler_references() -> None:
     follow = next(q for q in questions if q["name"] == "Where can I follow eleMusic?")
     answer = follow["acceptedAnswer"]["text"]
     assert all(name in answer for name, _ in OFFICIAL_PROFILES)
-    assert "Apple Music, Spotify and Amazon Music are coming soon" in answer
-    for text in (home.split("</head>")[1], client.get("/llms.txt").text, client.get("/llms-full.txt").text):
+    assert all(name in answer for name, _ in LISTEN_LINKS)
+    assert "coming soon" not in answer.lower() and "list of eleMusic albums on eleMusic.fm" in answer
+    body = home.split("</head>")[1]
+    assert follow["name"] in body and answer in body
+    for path in ("/llms.txt", "/llms-full.txt"):
+        text = client.get(path).text
         assert follow["name"] in text and answer in text
+        assert "## Listen to eleMusic" in text
+        for name, url in LISTEN_LINKS:
+            assert text.count(f"{name}]({url})") == 1
 
 
 def test_links_to_elemusiclabs_carry_utm_content_per_placement() -> None:

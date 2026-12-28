@@ -25,16 +25,6 @@
   letter-spacing: normal;
   color: inherit;
 }
-.ele-connect .ele-title span {
-  font-size: .75rem;
-  font-weight: 600;
-  letter-spacing: .02em;
-  background: color-mix(in srgb, currentColor 9%, transparent);
-  padding: .14rem .55rem;
-  border-radius: 1rem;
-  white-space: nowrap;
-  color: inherit;
-}
 .ele-connect .ele-stream { margin-top: 1.125rem; }
 .ele-connect .ele-links, .ele-connect .ele-services {
   display: flex;
@@ -45,7 +35,7 @@
   margin: 0;
   width: auto;
 }
-.ele-connect .ele-links a, .ele-connect .ele-services li {
+.ele-connect .ele-links a, .ele-connect .ele-services a {
   display: inline-flex;
   align-items: center;
   justify-content: flex-start;
@@ -71,12 +61,12 @@
   stroke: none;
 }
 .ele-connect .ele-services svg { width: 24px; height: 24px; }
-.ele-connect .ele-links a:hover, .ele-connect .ele-links a:focus-visible {
+.ele-connect .ele-services a, .ele-connect .ele-links a:hover, .ele-connect .ele-links a:focus-visible {
   color: inherit;
   text-decoration: underline;
   text-underline-offset: .24em;
 }
-.ele-connect .ele-links a:focus-visible {
+.ele-connect a:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 3px;
   border-radius: 3px;
