@@ -186,6 +186,25 @@ FAQ_ITEMS = (
         ),
     },
     {
+        "q": "Can I request a different version of a commercially released song?",
+        "a": (
+            "Custom covers by eleMusic is a separate U.S. service. Suggest an acoustic, instrumental or "
+            "orchestral version in the request form. The inquiry is free. Our team checks eligibility, "
+            "provides an individual quote and verifies your approval before sending an invoice. "
+            "eleMusic will release it publicly and send you links when it’s available."
+        ),
+    },
+    {
+        "q": "Can eleMusic make a personalized comedy song for someone?",
+        "a": (
+            "Yes. In the U.S., tell the eleMusic team who it’s for and what makes them laugh. "
+            "We can write a new tune or use our own arrangement of a verified public domain edition. "
+            "We review specific song ideas individually and cannot promise new words to a hit. "
+            "Inquiries are free. Review the quote and approve the exact lyrics and details for public release "
+            "under eleMusic before we send an invoice. Include names only with permission. We send release links only."
+        ),
+    },
+    {
         "q": "What is eleMusic and who builds Free MIDI Studio?",
         "a": (
             f"{COMPANY_DESCRIPTION} You can edit scores and MIDI here without an account. "
@@ -514,6 +533,12 @@ LLMS_TXT = f"""# eleMusic Free MIDI Studio (elemusic.studio)
 > Free, open-source, zero-AI multi-track browser MIDI workstation, VexFlow grand staff sheet music editor, PDF/MusicXML/MIDI score importer, computer keyboard & Web MIDI controller studio, and instant .midi / .mid + Vector PDF / MusicXML exporter by eleMusic Inc.
 
 Prompt to music: [MIDI & Stems](https://create.elemusiclabs.com/midi-stems) in the separate paid Create app writes five MIDI parts and renders synchronized instrumental WAV files. The editor here remains free without AI or sign-in.
+
+[Custom covers by eleMusic](https://elemusiclabs.com/custom-covers/) is a separate U.S. service. Request a new arrangement of a commercially released song for public release under eleMusic. The inquiry is free. We provide an individual quote. We share links when the release is available.
+
+[Personalized comedy songs](https://elemusiclabs.com/personalized-comedy-songs/) are a separate U.S. service for original songs or new lyrics to a verified public domain tune. Describe your idea for free review. Use personal details only with permission. Review the exact lyrics and quote before approving a public release under eleMusic. You receive links only.
+
+For either service, the form emails you a confirmation and copies hello@elemusiclabs.com. Replies go to our team. You can also email us directly. We aim to reply within 2 business days and send a first review within 7 business days of acceptance. Our team checks your approval of the quote and public release before sending an invoice. You can decline for free. No release date or service is guaranteed.
 
 Canonical URL: https://elemusic.studio/
 Pronunciation: eleMusic is said Ella-Music and always written eleMusic.

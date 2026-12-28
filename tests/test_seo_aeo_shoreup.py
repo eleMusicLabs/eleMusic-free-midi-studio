@@ -252,3 +252,34 @@ def test_all_sitemap_urls_have_bounded_unique_serp_metadata_and_robots_parity() 
         assert desc not in seen_descs, (path, desc)
         seen_titles.add(title)
         seen_descs.add(desc)
+
+
+def test_custom_cover_service_is_separate_from_the_free_editor():
+    page = client.get("/").text
+    guide = "https://elemusiclabs.com/custom-covers/"
+    assert guide + "?utm_source=elemusic.studio" in page
+    assert "utm_content=home_custom_covers" in page
+    assert "Request a custom cover by eleMusic" in page
+    assert page.count("Can I request a different version of a commercially released song?") >= 2
+    for path in ("/llms.txt", "/llms-full.txt"):
+        text = client.get(path).text
+        assert guide in text and "separate U.S. service" in text
+        assert "public release under eleMusic" in text
+
+
+def test_personalized_comedy_is_a_separate_service_with_public_release():
+    page = client.get("/").text
+    guide = "https://elemusiclabs.com/personalized-comedy-songs/"
+    assert guide + "?utm_source=elemusic.studio" in page
+    assert "utm_content=home_personalized_comedy" in page
+    assert "mailto:hello@elemusiclabs.com" in page
+    assert "900 credits" not in page
+    assert page.count("Can eleMusic make a personalized comedy song for someone?") >= 2
+    assert "cannot promise new words to a hit" in page
+    assert 'href="https://create.elemusiclabs.com/custom-covers?kind=comedy' not in page
+    for path in ("/llms.txt", "/llms-full.txt"):
+        text = client.get(path).text
+        assert guide in text and "individual quote" in text
+        assert "invoice" in text and "900 credits" not in text
+        assert "Replies go to our team." in text
+        assert "Use personal details only with permission." in text
