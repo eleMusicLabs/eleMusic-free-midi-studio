@@ -6,6 +6,7 @@ from typing import NamedTuple
 
 from . import __version__
 from . import templates_catalog as TCAT
+from .songbook_lessons import LESSONS
 
 
 def safe_json_for_script(payload: dict) -> str:
@@ -167,7 +168,7 @@ FAQ_ITEMS = (
         "q": "Can I loop specific measures and slow down sheet music without changing the pitch?",
         "a": (
             "Yes. In Practice my part (elemusic.studio/sheet-music-tempo-changer-and-looper), enable Loop bars across any measure range "
-            "and scale tempo from 36 to 260 BPM (or click 75% Slower) on the symbolic Web Audio clock with zero pitch shift or time-stretch warble."
+            "and set a tempo from 36 to 260 BPM. Choose 75% to play at three quarters of the original speed. Original resets the tempo without changing the notes."
         ),
     },
     {
@@ -530,28 +531,28 @@ Sitemap: https://elemusic.studio/sitemap.xml
 def _build_sitemap_xml() -> str:
     static_rows = [
         ("/", "2026-12-28", "weekly", "1.0"),
-        ("/choir-practice-tracks", "2026-12-17", "monthly", "0.9"),
-        ("/practice-my-part", "2026-12-17", "weekly", "0.9"),
-        ("/minus-one-practice-track-maker", "2026-12-17", "weekly", "0.9"),
-        ("/satb-vocal-part-isolator", "2026-12-17", "weekly", "0.9"),
-        ("/pdf-choir-and-ensemble-rehearsal", "2026-12-17", "weekly", "0.9"),
-        ("/sheet-music-tempo-changer-and-looper", "2026-12-17", "weekly", "0.9"),
-        ("/learn-piano-online", "2026-12-17", "weekly", "0.9"),
-        ("/piano-hand-separation-and-wait-for-note", "2026-12-17", "weekly", "0.9"),
-        ("/mp3-to-sheet-music", "2026-12-17", "weekly", "0.9"),
-        ("/songbook", "2026-12-26", "weekly", "0.9"),
+        ("/choir-practice-tracks", "2026-12-28", "monthly", "0.9"),
+        ("/practice-my-part", "2026-12-28", "weekly", "0.9"),
+        ("/minus-one-practice-track-maker", "2026-12-28", "weekly", "0.9"),
+        ("/satb-vocal-part-isolator", "2026-12-28", "weekly", "0.9"),
+        ("/pdf-choir-and-ensemble-rehearsal", "2026-12-28", "weekly", "0.9"),
+        ("/sheet-music-tempo-changer-and-looper", "2026-12-28", "weekly", "0.9"),
+        ("/learn-piano-online", "2026-12-28", "weekly", "0.9"),
+        ("/piano-hand-separation-and-wait-for-note", "2026-12-28", "weekly", "0.9"),
+        ("/mp3-to-sheet-music", "2026-12-28", "weekly", "0.9"),
+        ("/songbook", "2026-12-28", "weekly", "0.9"),
         ("/about", "2026-12-28", "monthly", "0.8"),
-        ("/pdf-sheet-music-to-midi", "2026-12-17", "weekly", "0.9"),
-        ("/sheet-music-photo-to-musicxml", "2026-12-17", "weekly", "0.9"),
-        ("/online-midi-editor", "2026-12-26", "weekly", "0.9"),
-        ("/musicxml-viewer", "2026-12-17", "weekly", "0.9"),
-        ("/free-ringtone-maker", "2026-12-17", "weekly", "0.8"),
+        ("/pdf-sheet-music-to-midi", "2026-12-28", "weekly", "0.9"),
+        ("/sheet-music-photo-to-musicxml", "2026-12-28", "weekly", "0.9"),
+        ("/online-midi-editor", "2026-12-28", "weekly", "0.9"),
+        ("/musicxml-viewer", "2026-12-28", "weekly", "0.9"),
+        ("/free-ringtone-maker", "2026-12-28", "weekly", "0.8"),
         ("/privacy", "2026-11-27", "monthly", "0.4"),
         ("/terms", "2026-11-27", "monthly", "0.4"),
         ("/notices", "2026-11-27", "monthly", "0.4"),
     ]
     song_rows = [
-        (f"/songbook/{tpl['id']}", "2026-12-26" if tpl["id"] in CREATE_SONGBOOK_EXAMPLES else "2026-12-17", "monthly", "0.7")
+        (f"/songbook/{tpl['id']}", "2026-12-28", "monthly", "0.7")
         for tpl in TCAT.list_templates()
     ]
     lines = [
@@ -584,15 +585,12 @@ LLMS_TXT = f"""# eleMusic Free MIDI Studio (elemusic.studio)
 
 > Free, open-source, zero-AI multi-track browser MIDI workstation, VexFlow grand staff sheet music editor, PDF/MusicXML/MIDI score importer, computer keyboard & Web MIDI controller studio, and instant .midi / .mid + Vector PDF / MusicXML exporter by eleMusic Inc.
 
-Prompt to music: [MIDI & Stems](https://create.elemusiclabs.com/midi-stems) in the separate paid Create app writes five MIDI parts and renders synchronized instrumental WAV files. The editor here remains free without AI or sign-in.
+## Which free music tool should I open?
 
-[Custom covers by eleMusic](https://elemusiclabs.com/custom-covers/) is a separate U.S. service. Ask for a favorite song in a new genre for public release under eleMusic. [Compare six arrangements](https://elemusiclabs.com/custom-covers/#listen). The inquiry is free. Review a written description and individual USD quote before deciding. Audio previews require separate clearance. You receive store links when available.
-
-[Custom instrumental covers](https://elemusiclabs.com/custom-instrumental-covers/) give the vocal melody to an instrument. Request a piano, fingerpicked guitar or string quartet arrangement. This is a new recording. Vocal removal would leave only the backing track.
-
-[Personalized comedy songs](https://elemusiclabs.com/personalized-comedy-songs/) are a separate U.S. service for original songs or new lyrics to a verified public domain tune. Describe your idea for free review. Use personal details only with permission. Review the exact lyrics and quote before approving a public release under eleMusic. You receive links only.
-
-For either service, the form emails you a confirmation and copies hello@elemusiclabs.com. Replies go to our team. You can also email us directly. We aim to reply within 2 business days and send a first review within 7 business days of acceptance. Our team checks your approval of the quote and public release before sending an invoice. You can decline for free. No release date or service is guaranteed.
+- [Edit a MIDI file](https://elemusic.studio/online-midi-editor) in a piano roll with sheet music beside it. Save Format 1 MIDI for separate tracks, a PDF to print or a WAV to hear the instruments.
+- [Convert PDF sheet music to MIDI or MusicXML](https://elemusic.studio/pdf-sheet-music-to-midi) on your device. Compare the key, meter, ties and accidentals with the page before exporting.
+- [Practice a choir part](https://elemusic.studio/choir-practice-tracks) with an instrumental guide. Use the [SATB guide](https://elemusic.studio/satb-vocal-part-isolator) to check a shared staff or voice crossing. A recording alone cannot supply these parts.
+- [Learn piano](https://elemusic.studio/songbook) with 24 free arrangements of 4 to 12 bars. Each lesson includes a listening exercise, a practice plan and matching MIDI and printable PDF downloads.
 
 Canonical URL: https://elemusic.studio/
 Pronunciation: eleMusic is said Ella-Music and always written eleMusic.
@@ -630,7 +628,7 @@ Yes. In [Practice my part](https://elemusic.studio/?practice=1) choose Import pa
 [Choir practice tracks from PDF, MIDI and MusicXML](https://elemusic.studio/choir-practice-tracks) explains how to import separate MIDI tracks or channels, MusicXML voices, compressed MXL or a Studio project. For these non-PDF formats, import sends the selected file and filename to Studio for conversion. A recording or a single chord stream cannot be separated into singers. Guide playback uses a steady tempo.
 
 ## What eleMusic Free MIDI Studio Does (100% Free, Zero Login, Zero AI)
-- **Practice My Part (SATB Choir & Ensemble Part Isolator)**: Open [Choir Practice Tracks](https://elemusic.studio/choir-practice-tracks) or [Practice My Part](https://elemusic.studio/practice-my-part) (`https://elemusic.studio/?practice=1`) to isolate Soprano, Alto, Tenor, Bass, or up to 12 ensemble parts from MusicXML (`.musicxml` / `.mxl`) and structured MIDI (`.mid` / `.midi`) with shared-staff voice-crossing fidelity, four reversible rehearsal mixes (`My part only`, `My part louder`, `All parts`, `Without me`), bar-range looping, non-detuning tempo slowdown, and solo or minus-one `.midi` + Guide `.wav` exports.
+- **Practice My Part (SATB Choir & Ensemble Part Isolator)**: Open [Choir Practice Tracks](https://elemusic.studio/choir-practice-tracks) or [Practice My Part](https://elemusic.studio/practice-my-part) (`https://elemusic.studio/?practice=1`) to isolate Soprano, Alto, Tenor, Bass, or up to 12 ensemble parts from MusicXML (`.musicxml` / `.mxl`) and structured MIDI (`.mid` / `.midi`) with written voices or distinct tracks, four reversible rehearsal mixes (`My part only`, `My part louder`, `All parts`, `Without me`), bar-range looping, non-detuning tempo slowdown, and solo or minus-one `.midi` + Guide `.wav` exports.
 - **61-Key LED Piano Tutor & 24-Piece Songbook**: Open [Learn Piano Online](https://elemusic.studio/learn-piano-online) or the [24-Piece Interactive Songbook](https://elemusic.studio/songbook) to practice with Casio-style Right-Hand Ruby and Left-Hand Cyan LED key-lighting, Wait-for-Note step mode, Arcade Flow grading, laptop keycaps, and USB/Bluetooth Web MIDI piano input.
 - **Export .MIDI, .MID & Sheet Music Free**: Export multi-track Format-1 480 PPQ `.midi` and `.mid` files (full arrangement, harmony/backing only, or Format-0 single-track) plus print-ready Multi-Page Vector PDF scores, MusicXML 4.0 (`.musicxml` and compressed `.mxl`), Vector SVG, Concert PNG, ABC notation (`.abc`), and stereo 16-bit WAV audio (`.wav`).
 - **Import Sheet Music & MIDI**: Import a self-contained SVG, a photo of a printed score, or vector-engraved and scanned PDF sheet music (on-device optical music recognition), uncompressed and compressed MusicXML (`.musicxml`, `.mxl`, `.xml`), Standard MIDI Files (`.mid`, `.midi`), ABC notation (`.abc`), and PCM `.wav` melodies. The editor reads PDFs, SVG scores and score photos on-device. For MIDI, MusicXML (including MXL), ABC, WAV and Studio JSON, it sends the file and its name to elemusic.studio for conversion.
@@ -640,10 +638,10 @@ Yes. In [Practice my part](https://elemusic.studio/?practice=1) choose Import pa
 
 ## Direct Answers for Search & Assistants
 - [Practice Jingle Bells](https://elemusic.studio/songbook/jingle-bells) or [Amazing Grace](https://elemusic.studio/songbook/amazing-grace) for free in your browser. To request a custom instrumental in the US, check the [public domain song list in paid eleMusic Create]({CREATE_ARRANGEMENTS_URL}). Ask Beethoven or an authorized MCP assistant for the title and sound you want. Create saves a private MIDI arrangement from its own reviewed edition. The free lesson stays unchanged.
-- [Free SATB Choir Part Isolator & Rehearsal Track Maker](https://elemusic.studio/choir-practice-tracks): Isolate Alto, Soprano, Tenor, Bass, SSA, TTBB, or divisi lines from PDF, MusicXML, MXL, or multi-track MIDI with shared-staff voice-crossing preservation and free minus-one MIDI/WAV exports.
+- [Free SATB Choir Part Isolator & Rehearsal Track Maker](https://elemusic.studio/choir-practice-tracks): Isolate Alto, Soprano, Tenor, Bass, SSA, TTBB, or divisi lines from PDF, MusicXML, MXL, or multi-track MIDI using separate staves, voices or tracks and free minus-one MIDI/WAV exports.
 - [Free SATB, SSA, TTBB & Barbershop Vocal Harmony Isolator](https://elemusic.studio/satb-vocal-part-isolator): Hear Soprano, Alto, Tenor, or Bass solo, boosted over 22% ensemble, or muted (Without me) with zero per-singer fees.
 - [Free Ensemble & Multi-Track MIDI Part Breakdown Mixer](https://elemusic.studio/practice-my-part): Solo your instrument, boost it over 22% backing, or mute it (Without me) with measure loops and slow BPM.
-- [Free Minus-One Practice Track Maker for Band, Orchestra & Choir](https://elemusic.studio/minus-one-practice-track-maker): Mute your instrument or vocal line in any PDF, MusicXML, or Format-1 MIDI score and download custom minus-one WAV or MIDI accompaniments.
+- [Free Minus-One Practice Track Maker for Band, Orchestra & Choir](https://elemusic.studio/minus-one-practice-track-maker): Mute a separate instrument or vocal line in a PDF, MusicXML or MIDI score and download custom minus-one WAV or MIDI accompaniments.
 - [Practice Choir & Ensemble Parts Directly from a PDF Score](https://elemusic.studio/pdf-choir-and-ensemble-rehearsal): On-device browser PDF part reader separating staves and opposing note stems locally without uploading your PDF.
 - [Free Sheet Music & MIDI Tempo Changer + Measure Looper](https://elemusic.studio/sheet-music-tempo-changer-and-looper): Slow down difficult bars from 36 to 260 BPM with zero pitch shift and export looped practice WAV or MIDI files.
 - [Free Browser Piano Learning App (61-Key LED & Wait-for-Note)](https://elemusic.studio/learn-piano-online): Connect a USB or Bluetooth Web MIDI keyboard or use laptop keys to practice with zero account and zero time limits.
@@ -654,6 +652,18 @@ Yes. In [Practice my part](https://elemusic.studio/?practice=1) choose Import pa
 - [Free On-Device Smartphone Photo to Sheet Music Converter](https://elemusic.studio/sheet-music-photo-to-musicxml): Deskew and transcribe score photos into editable Grand Staff notation and MIDI.
 - [Free Online Multi-Track MIDI Editor & iPhone (.m4r) Ringtone Maker](https://elemusic.studio/free-ringtone-maker): Export 480 PPQ Format-1 MIDI, MusicXML 4.0, and native iPhone .m4r or Android .mp3 ringtones with zero watermarks.
 - [WAV Melody & MP3 to Sheet Music (PDF, MusicXML & MIDI)](https://elemusic.studio/mp3-to-sheet-music): Free browser PCM .wav melody and score editor on elemusic.studio, plus 93-instrument on-device MP3, M4A, WAV, and FLAC to sheet music for your own compositions in eleMusic Create (https://elemusiclabs.com/mp3-to-sheet-music/).
+
+## Separate paid services
+
+Prompt to music: [MIDI & Stems](https://create.elemusiclabs.com/midi-stems) in the separate paid Create app writes five MIDI parts and renders synchronized instrumental WAV files. The editor here remains free without AI or sign-in.
+
+[Custom covers by eleMusic](https://elemusiclabs.com/custom-covers/) is a separate U.S. service. Ask for a favorite song in a new genre for public release under eleMusic. [Compare six arrangements](https://elemusiclabs.com/custom-covers/#listen). The inquiry is free. Review a written description and individual USD quote before deciding. Audio previews require separate clearance. You receive store links when available.
+
+[Custom instrumental covers](https://elemusiclabs.com/custom-instrumental-covers/) give the vocal melody to an instrument. Request a piano, fingerpicked guitar or string quartet arrangement. This is a new recording. Vocal removal would leave only the backing track.
+
+[Personalized comedy songs](https://elemusiclabs.com/personalized-comedy-songs/) are a separate U.S. service for original songs or new lyrics to a verified public domain tune. Describe your idea for free review. Use personal details only with permission. Review the exact lyrics and quote before approving a public release under eleMusic. You receive links only.
+
+For either service, the form emails you a confirmation and copies hello@elemusiclabs.com. Replies go to our team. You can also email us directly. We aim to reply within 2 business days and send a first review within 7 business days of acceptance. Our team checks your approval of the quote and public release before sending an invoice. You can decline for free. No release date or service is guaranteed.
 
 ## Produce an original song, album, or MP3-to-sheet-music score in eleMusic Create and listen on eleMusic.fm
 1. **eleMusic Create is live.** [Sign up or sign in with Google](https://create.elemusiclabs.com/login). Paid tools use credits. Bring your own MIDI or sheet music from Free MIDI Studio to arrange a song with eleSheet or [plan an album](https://create.elemusiclabs.com/?release=album) of 2 to 16 tracks. For songs you wrote and recordings you own, see [MP3, WAV, M4A and FLAC to sheet music](https://elemusiclabs.com/mp3-to-sheet-music/).
@@ -670,7 +680,7 @@ Yes. In [Practice my part](https://elemusic.studio/?practice=1) choose Import pa
 - [Free SATB Choir Practice Track Maker](https://elemusic.studio/choir-practice-tracks): Isolate Soprano, Alto, Tenor, and Bass from PDF, MusicXML, MXL, and MIDI with solo, focus, and minus-one exports
 - [Practice My Part: PDF, MIDI & MusicXML Part Breakdown](https://elemusic.studio/practice-my-part): Multi-track ensemble part isolator, bar-range looper, tempo control, and Guide WAV / MIDI exporter
 - [Free Minus-One Practice Track Maker](https://elemusic.studio/minus-one-practice-track-maker): Mute your instrument or vocal line for band, orchestra, quartet, or choir minus-one rehearsal
-- [Free SATB Vocal Part Isolator](https://elemusic.studio/satb-vocal-part-isolator): Soprano, Alto, Tenor, Bass, SSA, TTBB, and barbershop harmony learning tracks with voice-crossing fidelity
+- [Free SATB Vocal Part Isolator](https://elemusic.studio/satb-vocal-part-isolator): Soprano, Alto, Tenor, Bass, SSA, TTBB, and barbershop harmony learning tracks with explicit tracks or voices
 - [Practice Choir & Ensemble Parts from PDF Sheet Music](https://elemusic.studio/pdf-choir-and-ensemble-rehearsal): Local browser PDF reader extracting staves and opposing stems on-device
 - [Sheet Music & MIDI Tempo Changer + Measure Looper](https://elemusic.studio/sheet-music-tempo-changer-and-looper): Pitch-true 36 to 260 BPM slowdown and measure-exact A/B loop practice
 - [Learn Piano Online Free (61-Key LED & Wait-for-Note)](https://elemusic.studio/learn-piano-online): Browser Web MIDI and laptop-keyboard piano tutor with Casio-style key lighting and Arcade Flow grading
@@ -707,7 +717,8 @@ PDF rehearsal uses the local browser reader only. For MIDI, MusicXML, MXL or a S
 - `POST /api/session/analyze` -> Infers Krumhansl-Schmuckler key, sub-bar chord symbols, groove descriptors, and optional loop-to-full-song section expansion
 - `POST /api/share` & `GET /api/share/{slug}` -> Creates and resolves shareable `/s/{slug}` studio permalinks
 """ + "\n## Built-In Interactive Songbook Pages (24 Playable Sheet Music & MIDI Lessons)\n" + "\n".join(
-    f"- [{tpl['title']} ({tpl['composer']})]({SITE_ORIGIN}/songbook/{tpl['id']}): {tpl['category']} ({tpl['difficulty_badge']}), Key of {tpl['key']}, {tpl['bpm']} BPM, {tpl['meter']}, {tpl['bars']} bars, {tpl['total_notes']} notes"
+    f"- [{tpl['title']}]({SITE_ORIGIN}/songbook/{tpl['id']}) | {LESSONS[tpl['id']].focus}. "
+    f"{tpl['composer']} · {tpl['difficulty_badge']} · {tpl['key']} · {tpl['bpm']} BPM · {tpl['meter']} · {tpl['bars']} bars"
     for tpl in TCAT.list_templates()
 ) + "\n"
 

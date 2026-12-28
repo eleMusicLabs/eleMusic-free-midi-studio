@@ -294,18 +294,13 @@ async def songbook_detail_page(song_id: str, request: Request) -> Response:
     if song_id != entry["id"]:
         query = f"?{request.url.query}" if request.url.query else ""
         return RedirectResponse(url=f"{entry['path']}{query}", status_code=301)
-    all_entries = SBP.list_songbook_entries()
-    peers = [e for e in all_entries if e["category"] == entry["category"] and e["id"] != entry["id"]][:5]
     ctx = _page_context(request, path=entry["path"])
     ctx["song"] = entry
     ctx["song_faqs"] = SBP.build_song_faqs(entry)
-    ctx["related_songs"] = peers
+    ctx["related_songs"] = SBP.related_lessons(entry)
     ctx["jsonld"] = SBP.build_songbook_detail_jsonld(entry)
     ctx["page_title"] = f"{entry['title']}: Free Sheet Music & MIDI"
-    ctx["page_description"] = (
-        f"Play {entry['title']} ({entry['key']}, {entry['bpm']} BPM) free in your browser with 61-key LED piano "
-        f"guidance, part isolation, and 480 PPQ .midi & PDF export."
-    )
+    ctx["page_description"] = entry["page_description"]
     return templates.TemplateResponse(request, "songbook_detail.html", ctx)
 
 

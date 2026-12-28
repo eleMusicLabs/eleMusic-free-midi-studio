@@ -11,26 +11,36 @@
     </nav>
 
     <span class="section-kicker">{{ song.category }} · {{ song.difficulty_badge }} · 100% Free · Zero AI</span>
-    <h1>Learn &amp; Play {{ song.title }} Free Online: Sheet Music, Lit Keys &amp; .MIDI</h1>
+    <h1>{{ song.title }} piano lesson</h1>
     <p class="wf-lead">
-      Practice <strong>{{ song.title }}</strong> ({{ song.composer }}) directly in your browser on a 61-key LED
-      Wait-for-Note piano with VexFlow Grand Staff sheet music, isolate individual parts for minus-one rehearsal,
-      or download free 480 PPQ .midi, MusicXML 4.0, and printable Vector PDF scores with zero login.
+      {{ song.focus }} in this {{ song.bars }}-bar arrangement.
+      Play it at {{ song.bpm }} BPM or slow it down. You can download the MIDI file and printable sheet music for free.
     </p>
 
     <section class="wf-dropzone" aria-label="Interactive practice and download actions for {{ song.title }}">
       <div class="wf-dropzone-inner">
-        <strong class="wf-drop-title">Launch {{ song.title }} in Your Browser (No Account Required)</strong>
-        <p class="wf-drop-hint">Play with your laptop keyboard (A to K / CapsLock to \), touch keys, or any USB/Bluetooth Web MIDI piano.</p>
+        <strong class="wf-drop-title">Start with the part you want to learn</strong>
+        <p class="wf-drop-hint">Use Practice Individual Parts for the exercise below. For help finding the keys, choose Wait-for-Note.</p>
         <div class="wf-cta-row">
-          <a class="button gold-btn" href="{{ song.learn_href }}">Learn with Wait-for-Note Lit Keys</a>
-          <a class="button quiet" href="{{ song.practice_href }}">Practice Individual Parts</a>
-          <a class="button quiet" href="{{ song.editor_href }}">Open Sheet Music &amp; Export .MIDI / PDF</a>
+          <a class="button gold-btn" href="{{ song.practice_href }}">Practice Individual Parts</a>
+          <a class="button quiet" href="{{ song.learn_href }}">Learn with Wait-for-Note</a>
+          <a class="button quiet" href="{{ song.editor_href }}">Open sheet music for MIDI or PDF export</a>
         </div>
       </div>
     </section>
 
-    <h2>Musical Arrangement &amp; Export Details</h2>
+    <h2>{{ song.focus }}</h2>
+    <ol class="wf-steps-list">
+      {% for name, text in song.steps %}
+      <li><strong>{{ name }}.</strong> {{ text }}</li>
+      {% endfor %}
+    </ol>
+    <p>
+      <a href="/sheet-music-tempo-changer-and-looper">Set a slower tempo and loop a passage</a>
+      or <a href="/piano-hand-separation-and-wait-for-note">work on each hand separately</a>.
+    </p>
+
+    <h2>What this arrangement includes</h2>
     <div class="data-table-wrap">
       <table class="data-table">
         <thead>
@@ -68,18 +78,11 @@
       </table>
     </div>
 
-    <h2>How to Practice {{ song.title }} Step by Step</h2>
-    <ol class="wf-steps-list">
-      <li>
-        <strong>Wait-for-Note Piano Lesson:</strong> Click <em>Learn with Wait-for-Note Lit Keys</em> above. Right-Hand (Ruby) and Left-Hand (Cyan) LEDs illuminate each upcoming chord or melody note and pause until you play it accurately.
-      </li>
-      <li>
-        <strong>Part Breakdown &amp; Loop Rehearsal:</strong> Click <em>Practice Individual Parts</em> to solo one line, boost your part over quieter harmony, mute your line for minus-one accompaniment, or loop specific bars at 75% tempo without pitch shift.
-      </li>
-      <li>
-        <strong>DAW &amp; Notation Export:</strong> Click <em>Open Sheet Music &amp; Export .MIDI / PDF</em> to customize notes, transpose key, or export clean 480 PPQ .midi for Logic Pro, Ableton Live, FL Studio, or GarageBand and Vector PDF / MusicXML for MuseScore or Dorico.
-      </li>
-    </ol>
+    <p>
+      Open the sheet music and choose <strong>Export .MIDI</strong> for a sequencer or
+      <strong>Export Sheet Music (PDF)</strong> to print the score. The
+      <a href="/online-midi-editor">MIDI editor guide</a> explains how to keep tracks separate.
+    </p>
 
     <h2>Frequently Asked Questions</h2>
     <div class="wf-faq-list">
@@ -97,7 +100,7 @@
       {% for peer in related_songs %}
       <a class="wf-related-card" href="{{ peer.path }}">
         <strong>{{ peer.title }} ({{ peer.difficulty_badge }})</strong>
-        <span>{{ peer.composer }} · {{ peer.key }} · {{ peer.bpm }} BPM · {{ peer.meter }}</span>
+        <span>{{ peer.focus }} · {{ peer.bars }} bars · {{ peer.bpm }} BPM</span>
       </a>
       {% endfor %}
       <a class="wf-related-card" href="/songbook">

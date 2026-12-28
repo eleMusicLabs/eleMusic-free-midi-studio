@@ -53,6 +53,31 @@ def test_practice_page_answers_match_visible_copy_and_link_both_ways():
 
 @browser_test
 @pytest.mark.parametrize("engine,width", [("chromium", 1200), ("webkit", 390)])
+def test_tempo_guide_leads_to_the_described_lesson(live_server_url, engine, width):
+    with sync_playwright() as pw:
+        driver = getattr(pw, engine)
+        if not Path(driver.executable_path).is_file():
+            pytest.skip(f"{engine} not installed")
+        with driver.launch(headless=True) as browser:
+            page = browser.new_page(viewport={"width": width, "height": 850})
+            page.goto(live_server_url + "/sheet-music-tempo-changer-and-looper")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.locator('main a[href="/songbook/prelude-in-c"]').click()
+            expect(page.locator("h1")).to_contain_text("Prelude in C")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.locator('main a[href="/?song=prelude-in-c&practice=1"]').click()
+            expect(page.locator("#ms-practice-panel")).to_be_visible()
+            expect(page.locator("#ms-practice-bpm")).to_have_value("88")
+            expect(page.locator("#ms-practice-to")).to_have_value("8")
+            expect(page.locator("#ms-practice-part option")).to_have_text(["Lead / Melody", "Bass"])
+            page.locator("#ms-practice-slower").click()
+            expect(page.locator("#ms-practice-bpm")).to_have_value("66")
+            page.locator("#ms-practice-normal").click()
+            expect(page.locator("#ms-practice-bpm")).to_have_value("88")
+
+
+@browser_test
+@pytest.mark.parametrize("engine,width", [("chromium", 1200), ("webkit", 390)])
 def test_practice_score_handoff_requires_confirmation_and_clears_file(live_server_url, engine, width):
     with sync_playwright() as pw:
         driver = getattr(pw, engine)

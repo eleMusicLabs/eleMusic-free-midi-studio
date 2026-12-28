@@ -11,6 +11,9 @@
     <span class="section-kicker">{{ workflow.kicker }}</span>
     <h1>{{ workflow.h1 }}</h1>
     <p class="wf-lead">{{ workflow.lead }}</p>
+    {% if workflow.create_guide_url %}
+    <p><a href="{{ workflow.create_guide_url }}" target="_blank" rel="noopener">{{ workflow.create_guide_label }} &#8599;</a></p>
+    {% endif %}
 
     <section
       id="wf-dropzone"
@@ -45,7 +48,7 @@
     <ol class="wf-steps-list">
       {% for step in workflow.steps %}
       <li>
-        <strong>{{ step.name }}{% if workflow.handoff_practice %}.{% else %}:{% endif %}</strong> {{ step.text }}
+        <strong>{{ step.name }}.</strong> {{ step.text }}
       </li>
       {% endfor %}
     </ol>
@@ -76,31 +79,24 @@
       <section class="wf-faq-item">
         <h3>{{ item.q }}</h3>
         <p>{{ item.a }}</p>
-        {% if item.guide %}<a href="{{ item.guide }}">{{ item.label }} &#8599;</a>{% endif %}
+        {% if item.guide %}<a href="{{ item.guide }}">{{ item.label }}{% if item.guide.startswith("https://") %} &#8599;{% endif %}</a>{% endif %}
       </section>
       {% endfor %}
     </div>
 
-    <h2>More Free Browser Music &amp; Notation Tools on elemusic.studio</h2>
-    <div class="wf-related-grid">
+    <details>
+      <summary>Browse all other free Studio tools</summary>
+      <nav class="wf-related-grid" aria-label="Other free Studio tools">
       {% for other in all_workflows %}
       {% if other.slug != workflow.slug %}
-      <a class="wf-related-card" href="{{ other.path }}">
-        <strong>{{ other.nav_label }}</strong>
-        <span>{{ other.page_description }}</span>
-      </a>
+        <a class="wf-related-card" href="{{ other.path }}">{{ other.nav_label }}</a>
       {% endif %}
       {% endfor %}
-    </div>
+      </nav>
+    </details>
 
     {% if not workflow.handoff_practice %}
     <h2>Produce Full Studio Songs &amp; Albums or Stream 24/7 Originals</h2>
-    {% if workflow.create_guide_url %}
-    <p>
-      Working from a finished MP3, M4A, WAV, or FLAC recording of a song you wrote and own?
-      <a href="{{ workflow.create_guide_url }}" target="_blank" rel="noopener"><strong>{{ workflow.create_guide_label }} &#8599;</strong></a>
-    </p>
-    {% endif %}
     {{ related_services("workflow_" ~ workflow.slug|replace("-", "_")) }}
     {% endif %}
   </article>

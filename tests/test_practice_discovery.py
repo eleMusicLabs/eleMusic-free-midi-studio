@@ -2,6 +2,7 @@
 import hashlib
 import html
 import json
+from collections import Counter
 from pathlib import Path
 import re
 import tomllib
@@ -9,9 +10,10 @@ import xml.etree.ElementTree as ET
 
 from fastapi.testclient import TestClient
 
-from app import __version__, workflows
+from app import __version__, songbook_pages, templates_catalog, workflows
 from app.main import app
 from app.seo_content import SITE_ORIGIN
+from app.songbook_lessons import LESSONS
 
 ROOT = Path(__file__).resolve().parents[1]
 client = TestClient(app)
@@ -57,6 +59,84 @@ def test_workflows_are_discoverable_once():
         for term in (SITE_ORIGIN + GUIDE, SITE_ORIGIN + PLAYER, "Without me", "MusicXML", "separate MIDI", "PDF"):
             assert term in text
     assert "X-Practice-Parts: 1" in client.get("/llms-full.txt").text
+
+
+def test_public_sitemap_is_reachable_without_scripts_or_a_file():
+    tree = ET.fromstring(client.get("/sitemap.xml").content)
+    paths = [node.text.removeprefix(SITE_ORIGIN) for node in tree.iterfind(".//{*}loc")]
+    assert len(set(paths)) == len(paths)
+    links = {}
+    for path in paths:
+        assert path.startswith("/") and "?" not in path and not path.startswith(("/api/", "/s/", "/static/"))
+        response = client.get(path, follow_redirects=False)
+        assert response.status_code == 200
+        assert "noindex" not in response.headers.get("x-robots-tag", "").lower()
+        assert 'name="robots" content="index, follow' in response.text
+        assert response.text.count(f'rel="canonical" href="{SITE_ORIGIN}{path}"') == 1
+        anchors = set(re.findall(r'<a\b[^>]*?href="(/[^"?#]*)"', response.text))
+        links[path] = anchors.intersection(paths)
+    reachable = {"/"} | links["/"]
+    assert reachable.union(*(links[p] for p in reachable)) == set(paths)
+
+
+def test_songbook_has_individual_visible_lessons_and_balanced_peer_links():
+    assert set(LESSONS) == {item["id"] for item in templates_catalog.list_templates()}
+    summary = client.get("/llms-full.txt").text
+    hub = html.unescape(client.get("/songbook").text.split("<main", 1)[1])
+    pages = songbook_pages.list_songbook_entries()
+    incoming = Counter()
+    focuses, exercises = set(), set()
+    for entry in pages:
+        path = entry["path"]
+        lesson = LESSONS[entry["id"]]
+        markup = client.get(path).text
+        main = html.unescape(markup.split("<main", 1)[1].split("</main>", 1)[0])
+        for peer in set(re.findall(r'href="(/songbook/[^"]+)"', main)):
+            assert peer != path
+            incoming[peer] += 1
+        nodes = graph(markup)
+        url = SITE_ORIGIN + path
+        assert nodes[url + "#page"]["mainEntity"]["@id"] == url + "#lesson"
+        assert nodes[url + "#lesson"]["teaches"] == lesson.focus
+        composition = nodes[url + "#composition"]
+        assert composition["creditText"] in main
+        if entry["composer"].startswith("Traditional"):
+            assert "composer" not in composition
+        elif composition["composer"]["@type"] == "Person":
+            assert composition["composer"]["name"] in entry["composer"]
+            assert "(" not in composition["composer"]["name"]
+        assert lesson.focus in main and lesson.focus in summary and lesson.focus in hub
+        steps = nodes[url + "#howto"]["step"]
+        assert [step["text"] for step in steps] == [lesson.listen, lesson.exercise]
+        assert all(step["text"] in main for step in steps)
+        for question in nodes[url + "#faq"]["mainEntity"]:
+            assert question["name"] in main and question["acceptedAnswer"]["text"] in main
+        assert f'{entry["bars"]}-bar arrangement' in main
+        assert f'href="{entry["practice_href"]}"' in main
+        focuses.add(lesson.focus)
+        exercises.add(lesson.exercise)
+    assert len(focuses) == len(exercises) == len(pages)
+    assert set(incoming) == {item["path"] for item in pages}
+    assert min(incoming.values()) >= 2
+
+
+def test_guide_answers_and_contextual_links_match_the_visible_tool():
+    for page in workflows.list_workflow_pages():
+        path = page["path"]
+        markup = client.get(path).text
+        main = html.unescape(markup.split("<main", 1)[1].split("</main>", 1)[0])
+        faq = graph(markup)[SITE_ORIGIN + path + "#faq"]["mainEntity"]
+        for item in faq:
+            assert item["name"] in main and item["acceptedAnswer"]["text"] in main, path
+        for item in page["faqs"]:
+            if "guide" in item:
+                assert f'href="{item["guide"]}"' in main
+                if item["guide"].startswith("/"):
+                    assert client.get(item["guide"], follow_redirects=False).status_code == 200
+    editor = client.get("/online-midi-editor").text
+    assert "https://elemusiclabs.com/custom-instrumental-covers/?utm_source=elemusic.studio" in editor
+    assert "individual USD quote" in editor and "public release under eleMusic" in editor
+    assert "exact note-for-note voice separation" not in client.get("/satb-vocal-part-isolator").text
 
 
 def test_practice_release_consistency():

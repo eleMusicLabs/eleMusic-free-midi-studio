@@ -9,11 +9,11 @@
     </nav>
 
     <span class="section-kicker">100% Free · 24 Playable Scores · 61-Key LED Wait-for-Note · Zero AI</span>
-    <h1>Free Interactive Piano &amp; MIDI Songbook: Sheet Music, Lit Keys &amp; .MIDI Downloads</h1>
+    <h1>Free piano lessons with sheet music and MIDI downloads</h1>
     <p class="wf-lead">
-      Choose any of the 24 built-in public-domain classical, folk, and studio multi-track arrangements below to learn
-      with Casio-style 61-key LED Wait-for-Note piano lessons, isolate parts for minus-one practice, edit on the VexFlow
-      Grand Staff and Piano Roll, or download free 480 PPQ .midi and Vector PDF sheet music with zero login.
+      Choose from 24 short arrangements of classical pieces, folk tunes and eleMusic originals.
+      Each lesson covers 4 to 12 bars and includes a listening exercise. Use the lit keys at your own pace
+      or play along with the other parts. No account required.
     </p>
 
     <div class="wf-cta-row">
@@ -27,6 +27,7 @@
       {% for item in entries %}
       <a class="wf-related-card" href="{{ item.path }}">
         <strong>{{ item.title }} ({{ item.difficulty_badge }})</strong>
+        <span>{{ item.focus }}</span>
         <span>{{ item.composer }} · {{ item.key }} · {{ item.bpm }} BPM · {{ item.meter }} · {{ item.bars }} bars · {{ item.total_notes }} notes</span>
       </a>
       {% endfor %}
@@ -44,15 +45,13 @@
       {% endfor %}
     </div>
 
-    <h2>More Free Browser Music &amp; Notation Tools on elemusic.studio</h2>
-    <div class="wf-related-grid">
-      {% for other in all_workflows %}
-      <a class="wf-related-card" href="{{ other.path }}">
-        <strong>{{ other.nav_label }}</strong>
-        <span>{{ other.page_description }}</span>
-      </a>
-      {% endfor %}
-    </div>
+    <h2>Practice a piece from your own collection</h2>
+    <p>
+      <a href="/pdf-sheet-music-to-midi">Read a printed score from a PDF</a>,
+      <a href="/musicxml-viewer">open a MusicXML file</a> or
+      <a href="/online-midi-editor">edit a MIDI file</a>.
+      To play along with the accompaniment, <a href="/minus-one-practice-track-maker">mute just your part</a>.
+    </p>
 
     <h2>Produce Full Studio Songs &amp; Albums or Stream 24/7 Originals</h2>
     {{ related_services("songbook_hub") }}

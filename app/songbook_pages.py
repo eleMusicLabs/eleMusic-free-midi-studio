@@ -10,14 +10,7 @@ from functools import lru_cache
 
 from . import seo_content as SEO
 from . import templates_catalog as TCAT
-
-TRACK_DISPLAY_NAMES = {
-    "lead": "Lead / Melody",
-    "chords": "Chords & Keys",
-    "bass": "Bass",
-    "counter": "Counter / Strings",
-    "perc": "Percussion & Kit",
-}
+from .songbook_lessons import LESSONS
 
 SONGBOOK_FAQS = (
     {
@@ -64,6 +57,7 @@ def _cached_songbook_entries() -> tuple[dict, ...]:
     items = TCAT.list_templates()
     enriched: list[dict] = []
     for item in items:
+        lesson = LESSONS[item["id"]]
         detail = TCAT.get_template(item["id"]) or {}
         session = detail.get("session") or {}
         tracks = session.get("tracks") or {}
@@ -74,7 +68,7 @@ def _cached_songbook_entries() -> tuple[dict, ...]:
                 active_tracks.append(
                     {
                         "id": tid,
-                        "name": tr.get("name") or TRACK_DISPLAY_NAMES.get(tid, tid.capitalize()),
+                        "name": tr.get("display_name") or tr.get("name") or tid.capitalize(),
                         "patch": str(tr.get("patch") or "piano").replace("_", " ").title(),
                         "note_count": len(notes),
                     }
@@ -83,6 +77,15 @@ def _cached_songbook_entries() -> tuple[dict, ...]:
         enriched.append(
             {
                 **item,
+                "focus": lesson.focus,
+                "page_description": (
+                    f"{lesson.focus} in this {item['bars']}-bar lesson on {item['title']}. "
+                    "Practice free and download the MIDI or printable PDF."
+                ),
+                "steps": [
+                    ("Listen for the cue", lesson.listen),
+                    ("Try it yourself", lesson.exercise),
+                ],
                 "path": f"/songbook/{item['id']}",
                 "utm_slug": item["id"].replace("-", "_"),
                 "active_tracks": active_tracks,
@@ -123,6 +126,13 @@ def get_songbook_entry(song_id: str) -> dict | None:
     return None
 
 
+def related_lessons(entry: dict) -> list[dict]:
+    """Give every lesson in a collection the same number of incoming links."""
+    group = [e for e in _cached_songbook_entries() if e["category"] == entry["category"]]
+    index = group.index(entry)
+    return (group[index + 1:] + group[:index])[:3]
+
+
 def build_songbook_index_jsonld(entries: list[dict]) -> str:
     full_url = f"{SEO.SITE_ORIGIN}/songbook"
     graph = [
@@ -157,6 +167,7 @@ def build_songbook_index_jsonld(entries: list[dict]) -> str:
                     "@type": "ListItem",
                     "position": idx + 1,
                     "name": f"{entry['title']} ({entry['composer']})",
+                    "description": entry["focus"],
                     "url": f"{SEO.SITE_ORIGIN}{entry['path']}",
                 }
                 for idx, entry in enumerate(entries)
@@ -180,35 +191,22 @@ def build_songbook_index_jsonld(entries: list[dict]) -> str:
 
 def build_song_faqs(entry: dict) -> list[dict]:
     title = entry["title"]
-    composer = entry["composer"]
-    key_sig = entry["key"]
-    bpm = entry["bpm"]
-    meter = entry["meter"]
     bars = entry["bars"]
-    notes = entry["total_notes"]
+    names = [track["name"] for track in entry["active_tracks"]]
+    parts = " and ".join(names) if len(names) <= 2 else ", ".join(names[:-1]) + ", and " + names[-1]
     faqs = [
         {
-            "q": f"How can I learn {title} online free with lit-up piano keys?",
+            "q": f"How much of {title} does this lesson cover?",
             "a": (
-                f"Click Learn with Wait-for-Note Lit Keys on this page to open {title} ({key_sig}, {bpm} BPM, {meter}) "
-                f"directly in eleMusic Free MIDI Studio. The 61-key LED piano highlights Right-Hand and Left-Hand notes "
-                f"and waits until you play each chord or melody note on your computer keyboard or USB/Bluetooth MIDI piano."
+                f"This practice arrangement has {bars} bars in {entry['meter']} at {entry['bpm']} BPM. "
+                f"The free MIDI and PDF downloads cover these same {bars} bars."
             ),
         },
         {
-            "q": f"Can I download free .MIDI and printable PDF sheet music for {title}?",
+            "q": f"Which parts of {title} can I practice separately?",
             "a": (
-                f"Yes. Open {title} ({composer}) in the Grand Staff & MIDI Editor and click Export .MIDI for a standard "
-                f"480 PPQ Format-1 .midi file ({bars} bars, {notes} notes across {entry['track_summary']}) or Export Sheet Music "
-                f"for print-ready Vector PDF and MusicXML 4.0 (.musicxml / .mxl) files with zero login."
-            ),
-        },
-        {
-            "q": f"Can I isolate parts or slow down {title} for practice?",
-            "a": (
-                f"Yes. Open {title} in Practice my part mode to solo any line, boost your part over quieter accompaniment, "
-                f"mute your part for minus-one rehearsal, loop specific bars, slow down from {bpm} BPM without changing pitch, "
-                f"and download custom practice MIDI or Guide WAV files."
+                f"This lesson includes {parts}. "
+                "Select a track under Your part. Choose My part only to hear it alone or Without me to play it yourself."
             ),
         },
     ]
@@ -230,24 +228,24 @@ def build_song_faqs(entry: dict) -> list[dict]:
 def build_songbook_detail_jsonld(entry: dict) -> str:
     full_url = f"{SEO.SITE_ORIGIN}{entry['path']}"
     faqs = build_song_faqs(entry)
-    is_house_composer = entry["composer"] == SEO.SITE_NAME
-    composer_node = (
-        {"@type": "Organization", "@id": "https://elemusic.fm/#org", "name": SEO.COMPANY_LEGAL}
-        if is_house_composer
-        else {"@type": "Person", "name": entry["composer"]}
-    )
+    # The catalogue credit may include a source, a date or a traditional attribution.
+    # Keep it intact without identifying a tune or a collection as a person.
+    credit = entry["composer"]
+    composer = None
+    if credit == SEO.SITE_NAME:
+        composer = {"@type": "Organization", "@id": "https://elemusic.fm/#org", "name": SEO.COMPANY_LEGAL}
+    elif credit and not credit.startswith("Traditional"):
+        composer = {"@type": "Person", "name": credit.partition(" (")[0].partition(" / ")[0]}
     graph = [
         {
             "@type": "WebPage",
             "@id": f"{full_url}#page",
             "url": full_url,
             "name": f"{entry['title']}: Free Sheet Music & MIDI",
-            "description": (
-                f"Play {entry['title']} ({entry['key']}, {entry['bpm']} BPM) free in your browser with 61-key LED piano "
-                f"guidance, part isolation, and 480 PPQ .midi & PDF export."
-            ),
+            "description": entry["page_description"],
             "isPartOf": {"@id": f"{SEO.SITE_ORIGIN}/#website"},
             "about": {"@id": f"{full_url}#composition"},
+            "mainEntity": {"@id": f"{full_url}#lesson"},
             "publisher": {"@id": "https://elemusic.fm/#org"},
         },
         {
@@ -262,7 +260,8 @@ def build_songbook_detail_jsonld(entry: dict) -> str:
             "@type": "MusicComposition",
             "@id": f"{full_url}#composition",
             "name": entry["title"],
-            "composer": composer_node,
+            "creditText": credit,
+            **({"composer": composer} if composer else {}),
             "musicalKey": entry["key"],
             "isAccessibleForFree": True,
         },
@@ -271,6 +270,9 @@ def build_songbook_detail_jsonld(entry: dict) -> str:
             "@id": f"{full_url}#lesson",
             "name": f"{entry['title']} Interactive Piano & Multi-Part MIDI Lesson",
             "educationalLevel": entry["difficulty_badge"],
+            "teaches": entry["focus"],
+            "about": {"@id": f"{full_url}#composition"},
+            "hasPart": {"@id": f"{full_url}#howto"},
             "learningResourceType": ["Interactive Piano Lesson", "Sheet Music", "MIDI Practice File"],
             "isAccessibleForFree": True,
             "license": "https://opensource.org/licenses/MIT",
@@ -280,26 +282,10 @@ def build_songbook_detail_jsonld(entry: dict) -> str:
         {
             "@type": "HowTo",
             "@id": f"{full_url}#howto",
-            "name": f"How to Learn {entry['title']} on Piano or Export Free .MIDI & Sheet Music",
+            "name": entry["focus"],
             "step": [
-                {
-                    "@type": "HowToStep",
-                    "position": 1,
-                    "name": f"Open {entry['title']} in Wait-for-Note Lesson Mode",
-                    "text": f"Click Learn with Wait-for-Note Lit Keys to load {entry['title']} ({entry['key']}, {entry['bpm']} BPM, {entry['meter']}) onto the 61-key LED piano and VexFlow Grand Staff.",
-                },
-                {
-                    "@type": "HowToStep",
-                    "position": 2,
-                    "name": "Practice Hands or Individual Parts with Bar Loops",
-                    "text": "Play along on your computer keyboard or a USB/Bluetooth MIDI keyboard, switch to Practice Individual Parts for minus-one rehearsal, or loop tricky measures at a slower BPM.",
-                },
-                {
-                    "@type": "HowToStep",
-                    "position": 3,
-                    "name": "Download Free .MIDI, Vector PDF, or MusicXML",
-                    "text": "Export a standard 480 PPQ Format-1 .midi file for Logic Pro, Ableton Live, FL Studio, or GarageBand, or download print-ready Vector PDF and MusicXML 4.0 scores.",
-                },
+                {"@type": "HowToStep", "position": i, "name": name, "text": text}
+                for i, (name, text) in enumerate(entry["steps"], 1)
             ],
         },
         {
