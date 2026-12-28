@@ -211,6 +211,34 @@ FAQ_ITEMS = (
         ),
     },
     {
+        "q": "Who can record my favorite song in a different genre?",
+        "a": (
+            "Custom covers by eleMusic is a separate U.S. service. Ask the team for a pop song as "
+            "swing jazz or a rock song played by a string quartet. Inquiries are free. You review "
+            "an individual USD quote and a written description of the arrangement. Audio previews "
+            "need separate clearance. We verify approval of the quote and public release before "
+            "sending an invoice. You receive store links when the recording is available."
+        ),
+    },
+    {
+        "q": "Can an instrument play the vocal melody?",
+        "a": (
+            "Yes. In a custom instrumental cover, the eleMusic team can give the melody to a "
+            "piano, guitar or violin and record a new backing around it. Simply removing the singer "
+            "would leave a gap where the tune used to be. Describe the sound on the request form."
+        ),
+    },
+    {
+        "q": "Can eleMusic make a personalized comedy song for someone?",
+        "a": (
+            "Yes. In the U.S., tell the eleMusic team who it’s for and what makes them laugh. "
+            "We can write a new tune or use our own arrangement of a verified public domain edition. "
+            "We review specific song ideas individually and cannot promise new words to a hit. "
+            "Inquiries are free. Review the quote and approve the exact lyrics and details for public release "
+            "under eleMusic before we send an invoice. Include names only with permission. We send release links only."
+        ),
+    },
+    {
         "q": "What is eleMusic and who builds Free MIDI Studio?",
         "a": (
             f"{COMPANY_DESCRIPTION} You can edit scores and MIDI here without an account. "
@@ -543,6 +571,14 @@ LLMS_TXT = f"""# eleMusic Free MIDI Studio (elemusic.studio)
 > Free, open-source, zero-AI multi-track browser MIDI workstation, VexFlow grand staff sheet music editor, PDF/MusicXML/MIDI score importer, computer keyboard & Web MIDI controller studio, and instant .midi / .mid + Vector PDF / MusicXML exporter by eleMusic Inc.
 
 Prompt to music: [MIDI & Stems](https://create.elemusiclabs.com/midi-stems) in the separate paid Create app writes five MIDI parts and renders synchronized instrumental WAV files. The editor here remains free without AI or sign-in.
+
+[Custom covers by eleMusic](https://elemusiclabs.com/custom-covers/) is a separate U.S. service. Ask for a favorite song in a new genre for public release under eleMusic. [Compare six arrangements](https://elemusiclabs.com/custom-covers/#listen). The inquiry is free. Review a written description and individual USD quote before deciding. Audio previews require separate clearance. You receive store links when available.
+
+[Custom instrumental covers](https://elemusiclabs.com/custom-instrumental-covers/) give the vocal melody to an instrument. Request a piano, fingerpicked guitar or string quartet arrangement. This is a new recording. Vocal removal would leave only the backing track.
+
+[Personalized comedy songs](https://elemusiclabs.com/personalized-comedy-songs/) are a separate U.S. service for original songs or new lyrics to a verified public domain tune. Describe your idea for free review. Use personal details only with permission. Review the exact lyrics and quote before approving a public release under eleMusic. You receive links only.
+
+For either service, the form emails you a confirmation and copies hello@elemusiclabs.com. Replies go to our team. You can also email us directly. We aim to reply within 2 business days and send a first review within 7 business days of acceptance. Our team checks your approval of the quote and public release before sending an invoice. You can decline for free. No release date or service is guaranteed.
 
 Canonical URL: https://elemusic.studio/
 Pronunciation: eleMusic is said Ella-Music and always written eleMusic.
