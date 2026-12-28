@@ -112,6 +112,7 @@ def _page_context(request: Request, *, path: str = "/", shared_slug: str = "") -
         "company_email": SEO.COMPANY_EMAIL,
         "github_repo_url": SEO.GITHUB_REPO_URL,
         "paid_services": SEO.PAID_SERVICES,
+        "social_profiles": SEO.OFFICIAL_SOCIAL_PROFILES,
         "create_public": os.environ.get("ELEMUSIC_CREATE_PUBLIC") == "1",
         "faq_items": SEO.FAQ_ITEMS,
         "all_workflows": WF.list_workflow_pages(),
@@ -168,7 +169,11 @@ async def shared_studio_page(share_slug: str, request: Request) -> Response:
     found_session = await run_in_threadpool(SHARES.load_shared_session, clean_slug) if clean_slug else None
     status_code = 200 if found_session is not None else 404
     ctx = _page_context(request, path=f"/s/{clean_slug}" if found_session else "/", shared_slug=clean_slug if found_session else "")
-    ctx["jsonld"] = SEO.build_home_jsonld()
+    # A creator's arrangement is not an official profile, even when an expired share opens the empty editor.
+    ctx["is_share_page"] = True
+    ctx["jsonld"] = ""
+    ctx["omit_canonical"] = found_session is None
+    ctx["robots_meta"] = "noindex, follow"
     ctx["page_title"] = (
         f"{found_session['title']} | Shared Arrangement | eleMusic Free MIDI Studio"
         if found_session

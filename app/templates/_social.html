@@ -1,0 +1,19 @@
+<div class="ele-connect" id="follow-elemusic">
+  <nav class="ele-follow" aria-labelledby="ele-follow-title">
+    <p class="ele-title" id="ele-follow-title">Follow eleMusic</p>
+    <div class="ele-links">
+      {% for profile in social_profiles %}
+      <a href="{{ profile.url }}" target="_blank" rel="{{ profile_rel }}" aria-label="{{ profile.label }}"><svg aria-hidden="true" focusable="false" width="20" height="20"><use href="/static/brand/ele-social.svg?v={{ version }}#{{ profile.name | lower }}"></use></svg>{{ profile.name }}</a>
+      {% endfor %}
+    </div>
+  </nav>
+  <div class="ele-stream">
+    <p class="ele-title" id="ele-stream-title">eleMusic artist pages <span>Coming soon</span></p>
+    <ul class="ele-services" aria-labelledby="ele-stream-title">
+      {% for service in ("Apple Music", "Spotify", "Amazon Music") %}
+      {% set icon = service | lower | replace(' ', '') %}
+      <li class="ele-{{ icon }}"><svg aria-hidden="true" focusable="false" width="24" height="24"><use href="/static/brand/ele-social.svg?v={{ version }}#{{ icon }}"></use></svg>{{ service }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>

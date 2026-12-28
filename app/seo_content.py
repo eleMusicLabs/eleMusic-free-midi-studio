@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from typing import NamedTuple
 
 from . import __version__
 from . import templates_catalog as TCAT
@@ -39,6 +40,30 @@ CREATE_SONGBOOK_EXAMPLES = {
     "jingle-bells": ("Jingle Bells", "Make a cyberpunk version of Jingle Bells."),
     "amazing-grace": ("Amazing Grace", "Arrange Amazing Grace with warm strings and a gentle piano."),
 }
+
+
+class SocialProfile(NamedTuple):
+    name: str
+    url: str
+    label: str
+
+
+# Keep the public links, Organization sameAs and both crawler references in the same order as eleMusic.fm.
+OFFICIAL_SOCIAL_PROFILES = (
+    SocialProfile("Instagram", "https://www.instagram.com/elemusiclabs/", "eleMusic on Instagram"),
+    SocialProfile("TikTok", "https://www.tiktok.com/@elemusiclabs", "eleMusic on TikTok"),
+    SocialProfile("Facebook", "https://www.facebook.com/elemusiclabs", "eleMusic on Facebook"),
+    SocialProfile("X", "https://x.com/elemusiclabs", "eleMusic on X"),
+    SocialProfile("YouTube", "https://www.youtube.com/@elemusiclabs", "eleMusic Labs on YouTube"),
+    SocialProfile("LinkedIn", "https://www.linkedin.com/company/elemusic", "eleMusic on LinkedIn"),
+    SocialProfile("Reddit", "https://www.reddit.com/user/eleMusic/", "eleMusic on Reddit (u/eleMusic)"),
+    SocialProfile("Threads", "https://www.threads.com/@elemusiclabs", "eleMusic on Threads"),
+)
+FOLLOW_ANSWER = (
+    "Find @elemusiclabs on Instagram, TikTok, Facebook, X, YouTube and Threads, "
+    "eleMusic on LinkedIn and u/eleMusic on Reddit. Listen to originals now at eleMusic.fm. "
+    "eleMusic artist pages on Apple Music, Spotify and Amazon Music are coming soon."
+)
 
 PAID_SERVICES = (
     {
@@ -194,6 +219,7 @@ FAQ_ITEMS = (
             "(how they are made: https://elemusic.fm/ai-transparency)."
         ),
     },
+    {"q": "Where can I follow eleMusic?", "a": FOLLOW_ANSWER},
 )
 
 
@@ -202,6 +228,12 @@ ORGANIZATION = {
     "@id": "https://elemusic.fm/#org",
     "name": "eleMusic",
     "legalName": COMPANY_LEGAL,
+    "logo": {
+        "@type": "ImageObject",
+        "url": "https://elemusic.fm/logo-512.png",
+        "width": 512,
+        "height": 512,
+    },
     "description": COMPANY_DESCRIPTION,
     "alternateName": ["eleMusic Inc."],
     "url": "https://elemusic.fm/",
@@ -221,14 +253,7 @@ ORGANIZATION = {
         "https://elemusiclabs.com/",
         "https://create.elemusiclabs.com/login",
         "https://elemusic.fm/",
-        "https://www.instagram.com/elemusiclabs/",
-        "https://www.tiktok.com/@elemusiclabs",
-        "https://www.facebook.com/elemusiclabs",
-        "https://x.com/elemusiclabs",
-        "https://www.youtube.com/@elemusiclabs",
-        "https://www.linkedin.com/company/elemusic",
-        "https://www.reddit.com/user/eleMusic/",
-        "https://www.threads.com/@elemusiclabs",
+        *(profile.url for profile in OFFICIAL_SOCIAL_PROFILES),
         "https://www.crunchbase.com/organization/elemusic",
         "https://github.com/eleMusicLabs",
         "https://huggingface.co/elemusic",
@@ -463,7 +488,7 @@ Sitemap: https://elemusic.studio/sitemap.xml
 
 def _build_sitemap_xml() -> str:
     static_rows = [
-        ("/", "2026-12-21", "weekly", "1.0"),
+        ("/", "2026-12-28", "weekly", "1.0"),
         ("/choir-practice-tracks", "2026-12-17", "monthly", "0.9"),
         ("/practice-my-part", "2026-12-17", "weekly", "0.9"),
         ("/minus-one-practice-track-maker", "2026-12-17", "weekly", "0.9"),
@@ -474,7 +499,7 @@ def _build_sitemap_xml() -> str:
         ("/piano-hand-separation-and-wait-for-note", "2026-12-17", "weekly", "0.9"),
         ("/mp3-to-sheet-music", "2026-12-17", "weekly", "0.9"),
         ("/songbook", "2026-12-26", "weekly", "0.9"),
-        ("/about", "2026-12-17", "monthly", "0.8"),
+        ("/about", "2026-12-28", "monthly", "0.8"),
         ("/pdf-sheet-music-to-midi", "2026-12-17", "weekly", "0.9"),
         ("/sheet-music-photo-to-musicxml", "2026-12-17", "weekly", "0.9"),
         ("/online-midi-editor", "2026-12-26", "weekly", "0.9"),
@@ -509,6 +534,10 @@ def _build_sitemap_xml() -> str:
 
 SITEMAP_XML = _build_sitemap_xml()
 
+_PROFILE_LINES = "\n".join(
+    f"Official {profile.name}{' Channel' if profile.name == 'YouTube' else ''}: {profile.url}"
+    for profile in OFFICIAL_SOCIAL_PROFILES
+)
 LLMS_TXT = f"""# eleMusic Free MIDI Studio (elemusic.studio)
 
 > Free, open-source, zero-AI multi-track browser MIDI workstation, VexFlow grand staff sheet music editor, PDF/MusicXML/MIDI score importer, computer keyboard & Web MIDI controller studio, and instant .midi / .mid + Vector PDF / MusicXML exporter by eleMusic Inc.
@@ -520,14 +549,7 @@ Pronunciation: eleMusic is said Ella-Music and always written eleMusic.
 Open-Source Repository (MIT): https://github.com/eleMusicLabs/eleMusic-free-midi-studio
 GitHub Organization: https://github.com/eleMusicLabs
 Hugging Face Hub & Space: https://huggingface.co/elemusic | https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio
-Official Instagram: https://www.instagram.com/elemusiclabs/
-Official TikTok: https://www.tiktok.com/@elemusiclabs
-Official Facebook: https://www.facebook.com/elemusiclabs
-Official X: https://x.com/elemusiclabs
-Official YouTube Channel: https://www.youtube.com/@elemusiclabs
-Official LinkedIn: https://www.linkedin.com/company/elemusic
-Official Reddit: https://www.reddit.com/user/eleMusic/
-Official Threads: https://www.threads.com/@elemusiclabs
+{_PROFILE_LINES}
 Official Crunchbase: https://www.crunchbase.com/organization/elemusic
 Official MCP Registry & npm: com.elemusiclabs/mcp | https://www.npmjs.com/package/@elemusic/mcp | https://glama.ai/mcp/connectors/com.elemusiclabs/mcp
 Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816, USA | hello@elemusiclabs.com)
@@ -537,6 +559,10 @@ Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816,
 {COMPANY_DESCRIPTION}
 
 See [About eleMusic](https://elemusic.studio/about) for a comparison of the services.
+
+## Where can I follow eleMusic?
+
+{FOLLOW_ANSWER}
 
 ## Can I practice a choir part from a PDF?
 

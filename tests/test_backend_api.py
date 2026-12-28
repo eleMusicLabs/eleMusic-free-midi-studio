@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import re
+import xml.etree.ElementTree as ET
 
 from fastapi.testclient import TestClient
 
@@ -32,6 +33,8 @@ def test_health_and_root_assets() -> None:
         ("/apple-touch-icon.png", "image/png"),
         ("/logo-512.png", "image/png"),
         ("/og-image.png", "image/png"),
+        ("/static/app/ele-social.css", "text/css"),
+        ("/static/brand/ele-social.svg", "image/svg+xml"),
         ("/static/app/local-pdf.mjs", "javascript"),
         ("/static/app/local-photo.mjs", "javascript"),
     ]:
@@ -300,11 +303,22 @@ def test_score_clean_analyze_and_share_permalink() -> None:
 
     sh_html = client.get(f"/s/{slug}")
     assert sh_html.status_code == 200
+    assert f'<meta property="og:url" content="https://elemusic.studio/s/{slug}">' in sh_html.text
     assert f'data-shared-slug="{slug}"' in sh_html.text
 
     missing_share = client.get("/s/nonexistent-slug-99999")
     assert missing_share.status_code == 404
-    assert "noindex" in missing_share.headers.get("X-Robots-Tag", "")
+    assert 'rel="canonical"' not in missing_share.text and 'property="og:url"' not in missing_share.text
+
+    for share in (sh_html, missing_share):
+        assert "noindex" in share.headers["X-Robots-Tag"]
+        assert '<meta name="robots" content="noindex, follow">' in share.text
+        assert "application/ld+json" not in share.text
+        assert 'name="author"' not in share.text and 'name="twitter:creator"' not in share.text
+        assert '<meta name="twitter:site" content="@elemusiclabs">' in share.text
+        assert all("me" not in rel.split() for rel in re.findall(r'rel="([^"]+)"', share.text))
+        for _, url in OFFICIAL_PROFILES:
+            assert f'href="{url}" target="_blank" rel="noopener"' in share.text
 
 
 def test_edge_cases_multipart_musicxml_corrupt_inputs_and_backing_guards() -> None:
@@ -570,24 +584,52 @@ def test_official_profiles_in_house_order() -> None:
     for path in ("/llms.txt", "/llms-full.txt"):
         _assert_in_order(client.get(path).text, llms_lines, path)
 
-    footer_links = [f'<a href="{url}" target="_blank" rel="me noopener">{label}</a>' for label, url in OFFICIAL_PROFILES]
-    for path in ("/", "/about", "/privacy", "/free-ringtone-maker"):
-        html = client.get(path).text
-        _assert_in_order(html[html.index('<footer class="site-footer">'):], footer_links, f"footer of {path}")
+    assert len(same_as) == len(set(same_as))
+    assert not any(re.search(r"spotify|music\.apple|music\.amazon", url, re.I) for url in same_as)
 
-    about = client.get("/about").text
-    profiles_line = about[about.index("Official Social Profiles:"):]
-    _assert_in_order(profiles_line.split("<br>")[0], [f'href="{url}"' for url in urls], "/about profiles line")
-    about_main = about[about.index("<main"):about.index("</main>")]
-    for url in urls:
-        assert about_main.count(f'href="{url}"') == 1, f"{url} is listed more than once on /about"
-    assert "Reddit (u/eleMusic)" in about
+
+def test_social_profiles_and_upcoming_artists_appear_once_per_public_page() -> None:
+    from app import __version__
+
+    sprite = "/static/brand/ele-social.svg"
+    symbols = ET.fromstring(client.get(sprite).content)
+    icons = {node.get("id") for node in symbols.findall("{*}symbol")}
+    sitemap = ET.fromstring(client.get("/sitemap.xml").content)
+    paths = [loc.text.removeprefix("https://elemusic.studio") for loc in sitemap.findall(".//{*}loc")]
+    assert {"/", "/about", "/privacy", "/free-ringtone-maker", "/songbook"}.issubset(paths)
+    for path in paths:
+        html = client.get(path).raise_for_status().text
+        assert html.count('id="follow-elemusic"') == 1, path
+        assert 'href="/static/app/ele-social.css?v=' in html
+        container = "main" if path in ("/", "/about") else "footer"
+        region = html.split(f"<{container}", 1)[1].split(f"</{container}>", 1)[0]
+        block = re.search(r'<div class="ele-connect".*?</ul>\s*</div>\s*</div>', region, re.S)
+        assert block, path
+        tree = ET.fromstring(block[0])
+        links = tree.findall(".//a")
+        assert [a.get("href") for a in links] == [url for _, url in OFFICIAL_PROFILES], path
+        for link, (name, url) in zip(links, OFFICIAL_PROFILES):
+            assert html.count(f'href="{url}"') == 1, (path, name)
+            assert link.get("target") == "_blank" and link.get("rel") == "me noopener"
+            assert name in link.get("aria-label") and "".join(link.itertext()).strip() == name
+        assert "Reddit (u/eleMusic)" in block[0]
+        assert "eleMusic artist pages <span>Coming soon</span>" in block[0]
+        services = tree.findall(".//li")
+        labels = ["Apple Music", "Spotify", "Amazon Music"]
+        assert ["".join(li.itertext()).strip() for li in services] == labels
+        assert not tree.findall(".//ul//a") and not tree.findall(".//ul//button")
+        for item, name in zip(links + services, [name for name, _ in OFFICIAL_PROFILES] + labels):
+            icon = name.lower().replace(" ", "")
+            assert icon in icons
+            assert item.find("svg").get("aria-hidden") == "true"
+            assert item.find("svg/use").get("href") == f"{sprite}?v={__version__}#{icon}"
 
 
 def test_company_identity_matches_home_about_and_crawler_text() -> None:
     org = _home_organization()
     assert org["@id"] == "https://elemusic.fm/#org"
     assert org["legalName"] == "eleMusic Inc."
+    assert org["logo"]["url"] == "https://elemusic.fm/logo-512.png"
     assert {brand["name"]: brand["url"] for brand in org["brand"]} == {
         "eleMusic.fm": "https://elemusic.fm/",
         "eleMusic Create": "https://create.elemusiclabs.com/login",
@@ -710,13 +752,17 @@ def test_ringtone_page_leads_with_the_no_file_action() -> None:
     assert '<button id="wf-pick-file-btn" type="button" class="button gold-btn">' in pdf
 
 
-def test_home_has_a_follow_row_in_house_order() -> None:
+def test_social_faq_matches_visible_copy_and_crawler_references() -> None:
     home = client.get("/").text
-    row = home[home.index('<nav id="follow-elemusic" class="follow-row" aria-label="Follow eleMusic">'):]
-    row = row[: row.index("</nav>")]
-    _assert_in_order(row, [f'<li><a href="{url}" target="_blank" rel="me noopener">{label}</a></li>' for label, url in OFFICIAL_PROFILES], "follow row list")
-    assert row.count("<li>") == len(OFFICIAL_PROFILES) and "·" not in row
-    _assert_in_order(row, [f'<a href="{url}" target="_blank" rel="me noopener">{label}</a>' for label, url in OFFICIAL_PROFILES], "follow row")
+    raw = re.search(r'<script type="application/ld\+json">(.*?)</script>', home, re.S)
+    graph = json.loads(raw[1])["@graph"]
+    questions = next(n for n in graph if n["@type"] == "FAQPage")["mainEntity"]
+    follow = next(q for q in questions if q["name"] == "Where can I follow eleMusic?")
+    answer = follow["acceptedAnswer"]["text"]
+    assert all(name in answer for name, _ in OFFICIAL_PROFILES)
+    assert "Apple Music, Spotify and Amazon Music are coming soon" in answer
+    for text in (home.split("</head>")[1], client.get("/llms.txt").text, client.get("/llms-full.txt").text):
+        assert follow["name"] in text and answer in text
 
 
 def test_links_to_elemusiclabs_carry_utm_content_per_placement() -> None:
@@ -794,6 +840,7 @@ def test_share_card_is_the_refreshed_1200x630_image_with_matching_alt_text() -> 
     assert hashlib.sha256(png).hexdigest() == "38bf3a9dbfb5c03036a0bb6a645c2dce987a8f7d3ee24fe790ae518f769264dc"
     home = client.get("/").text
     alt = "Free MIDI Studio: play piano on your keyboard, turn sheet music into MIDI, make ringtones. Free, no login, open source. elemusic.studio by eleMusic Inc."
+    assert '<meta property="og:image:type" content="image/png">' in home
     assert f'<meta property="og:image:alt" content="{alt}">' in home
     assert f'<meta name="twitter:image:alt" content="{alt}">' in home
     from app import __version__
