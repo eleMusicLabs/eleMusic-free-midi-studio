@@ -742,8 +742,10 @@ For either service, the form emails you a confirmation and copies hello@elemusic
 - [About & Product Comparison](https://elemusic.studio/about): Architecture, zero-AI design, and how elemusic.studio pairs with eleMusic Create and eleMusic.fm
 - [Full Technical Reference for LLMs](https://elemusic.studio/llms-full.txt): Complete API, file formats, keyboard map, and product directory
 - [Open-Source & Font Notices](https://elemusic.studio/notices): MIT license, VexFlow, PDF.js, SMuFL, and Source Serif 4 attributions
-- [Privacy Policy](https://elemusic.studio/privacy): Local IndexedDB storage, zero account tracking, and ephemeral file conversion
-- [Terms of Use](https://elemusic.studio/terms): 100% user ownership of authored MIDI and sheet music exports
+- [Privacy Policy](https://elemusic.studio/privacy) explains browser storage, server conversions and optional ringtone transcription.
+- [Share Links](https://elemusic.studio/privacy#share-links) upload an arrangement immediately. Anyone with the link can open and export it.
+- [Terms of Use](https://elemusic.studio/terms) explain the rights you keep in your work and how to check permission for third-party music.
+- [eleMusic legal directory](https://elemusic.io/legal) lists policies for other eleMusic products.
 """
 
 LLMS_FULL_TXT = LLMS_TXT + """
@@ -762,7 +764,7 @@ PDF rehearsal uses the local browser reader only. For MIDI, MusicXML, MXL or a S
 - `POST /api/export/wav` -> Synthesizes session JSON into stereo 16-bit 44.1 kHz PCM `.wav` audio
 - `POST /api/score/clean` -> Runs deterministic Lerdahl-Jackendoff + Viterbi rhythm, pickup, chord-unification, and micro-rest cleanup (`ai_used: false`)
 - `POST /api/session/analyze` -> Infers Krumhansl-Schmuckler key, sub-bar chord symbols, groove descriptors, and optional loop-to-full-song section expansion
-- `POST /api/share` & `GET /api/share/{slug}` -> Creates and resolves shareable `/s/{slug}` studio permalinks
+- `POST /api/share` & `GET /api/share/{slug}` -> Creates and resolves time-limited `/s/{slug}` studio links
 """ + "\n## Built-In Interactive Songbook Pages (24 Playable Sheet Music & MIDI Lessons)\n" + "\n".join(
     f"- [{tpl['title']}]({SITE_ORIGIN}/songbook/{tpl['id']}) | {LESSONS[tpl['id']].focus}. "
     f"{tpl['composer']} · {tpl['difficulty_badge']} · {tpl['key']} · {tpl['bpm']} BPM · {tpl['meter']} · {tpl['bars']} bars"

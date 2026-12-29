@@ -546,6 +546,27 @@ def test_file_chooser_discloses_local_and_service_conversions_before_selection()
     assert "entire recording and filename" in client.get("/free-ringtone-maker").text
 
 
+def test_share_notice_and_editor_policies() -> None:
+    from app.share_store import TTL_SECONDS
+
+    page = client.get("/").text
+    assert re.search(r'<button id="ms-share-btn"[^>]*aria-describedby="ms-share-privacy"', page)
+    hint = re.search(r'<p class="hint" id="ms-share-privacy">(.*?)</p>', page, re.S)[1]
+    assert "uploads your arrangement immediately" in hint and "names and lyrics" in hint
+    assert "Anyone with the link" in hint and 'href="/privacy#share-links"' in hint
+    privacy = client.get("/privacy").text
+    assert 'id="share-links"' in privacy and f"up to {TTL_SECONDS // 86400} days" in privacy
+    assert "renew the same link" in privacy and "until cleanup" in privacy
+    assert 'href="https://huggingface.co/privacy"' in privacy
+    assert 'href="https://create.elemusiclabs.com/privacy"' in privacy
+    terms = client.get("/terms").text
+    assert "You keep the rights you hold" in terms and "personal study" not in terms
+    assert 'href="https://create.elemusiclabs.com/terms"' in terms
+    for text in (page, terms, privacy, client.get("/llms.txt").text, client.get("/llms-full.txt").text):
+        assert "https://elemusic.io/legal" in text
+        assert "100% user ownership" not in text
+
+
 DISCORD_PAGE = "https://elemusic.io/discord"
 OFFICIAL_PROFILES = (
     ("Instagram", "https://www.instagram.com/elemusiclabs/"),

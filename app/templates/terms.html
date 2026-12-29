@@ -2,30 +2,36 @@
 {% block content %}
 <main id="main-content" class="prose-shell">
   <article class="prose-card">
-    <span class="section-kicker">Effective November 27, 2026</span>
+    <span class="section-kicker">Effective November 27, 2026 · Clarified December 29, 2026</span>
     <h1>Terms of Use</h1>
     <p>
-      Welcome to <strong>eleMusic Free MIDI Studio</strong> (<a href="https://elemusic.studio/">elemusic.studio</a>), provided free of charge by <strong>{{ company_legal }}</strong> ({{ company_address }}).
+      <strong>{{ company_legal }}</strong> ({{ company_address }}) provides <strong>eleMusic Free MIDI Studio</strong> at <a href="https://elemusic.studio/">elemusic.studio</a> and in the <a href="https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio">Hugging Face Space</a>. The editor is free to use without an eleMusic account, credits or subscription.
     </p>
 
-    <h2>1. Your Music Belongs to You</h2>
+    <h2>1. Your music</h2>
     <p>
-      You retain 100% of all rights, title, and interest in the original melodies, chord progressions, MIDI files (<code>.midi</code> / <code>.mid</code>), MusicXML files, PDF sheet music scores, audio previews, and local browser-synthesized ringtones (<code>.m4r</code>, <code>.m4a</code>, <code>.wav</code>, <code>.rtttl</code>) you author and export using eleMusic Free MIDI Studio. {{ company_legal }} claims zero ownership or royalty interest over your creations.
+      You keep the rights you hold in your music and exports, including MIDI files, scores, audio previews and ringtones. {{ company_legal }} claims no ownership or royalties in your creations. Exporting a file does not establish copyright or clear anyone else’s rights.
     </p>
 
-    <h2>2. Respecting Third-Party Sheet Music &amp; MIDI</h2>
+    <h2>2. Importing and sharing music</h2>
     <p>
-      When you import existing sheet music, MusicXML, MIDI, or audio files, or create a public Share Link, you are responsible for ensuring you have the right or applicable legal exception (such as public-domain works, personal study, or your own compositions) to use and share that material. Built-in classical starter examples are public-domain compositions arranged by {{ company_legal }} and released for free use.
+      You are responsible for checking that you have permission, hold the relevant rights or can rely on an applicable legal exception for each use. Permission to practice a piece may not cover sharing it. Even if a composition is in the public domain, an arrangement, edition or recording may have separate rights. The built-in classical starters are public-domain works arranged by {{ company_legal }} and released for free use.
+    </p>
+    <p>
+      <strong>Create Share Link</strong> uploads a copy of your arrangement. Anyone with the link can open it, edit a copy, export it or forward the link. Check the title, composer, track names and lyrics for personal details before sharing. Read <a href="/privacy#share-links">how sharing and link expiry work</a>.
     </p>
 
     <h2>3. Open-Source Software &amp; Warranty Disclaimer</h2>
     <p>
-      eleMusic Free MIDI Studio is open-source software licensed under the MIT License (<a href="{{ github_repo_url }}" target="_blank" rel="noopener">{{ github_repo_url }}</a>) and is provided "AS IS" without warranties of any kind, express or implied. Separate commercial terms apply if you choose to subscribe to or purchase credits on <a href="https://create.elemusiclabs.com/terms" target="_blank" rel="noopener">eleMusic Create</a>.
+      eleMusic Free MIDI Studio is open-source software licensed under the <a href="{{ github_repo_url }}/blob/main/LICENSE">MIT License</a> and is provided "AS IS" without warranties of any kind, express or implied. See the <a href="/notices">third-party software notices</a>. The software license does not grant rights in music you import.
+    </p>
+    <p>
+      Separate <a href="https://create.elemusiclabs.com/terms">eleMusic Create terms</a> apply to Create accounts, subscriptions and credit purchases. Using this editor alone starts no paid service.
     </p>
 
     <h2>4. Contact</h2>
     <p>
-      Questions regarding these Terms may be sent to <a href="mailto:{{ company_email }}">{{ company_email }}</a>.
+      Email <a href="mailto:{{ company_email }}">{{ company_email }}</a> with questions or to report a shared arrangement. Include the link and describe your concern so we can review it.
     </p>
   </article>
 </main>

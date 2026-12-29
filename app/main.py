@@ -205,9 +205,10 @@ async def about_page(request: Request) -> Response:
 @app.api_route("/privacy", methods=["GET", "HEAD"], response_class=HTMLResponse)
 async def privacy_page(request: Request) -> Response:
     ctx = _page_context(request, path="/privacy")
+    ctx["share_days"] = SHARES.TTL_SECONDS // 86400
     ctx["jsonld"] = SEO.build_page_jsonld(path="/privacy", name="Privacy Policy | eleMusic Free MIDI Studio", breadcrumb_label="Privacy Policy")
     ctx["page_title"] = "Privacy Policy | eleMusic Free MIDI Studio"
-    ctx["page_description"] = "Privacy Policy for eleMusic Free MIDI Studio (elemusic.studio), operated by eleMusic Inc."
+    ctx["page_description"] = "See what stays in your browser, what goes to eleMusic Free MIDI Studio for conversion, who can open shared scores and how to request help."
     return templates.TemplateResponse(request, "privacy.html", ctx)
 
 
@@ -216,7 +217,7 @@ async def terms_page(request: Request) -> Response:
     ctx = _page_context(request, path="/terms")
     ctx["jsonld"] = SEO.build_page_jsonld(path="/terms", name="Terms of Use | eleMusic Free MIDI Studio", breadcrumb_label="Terms of Use")
     ctx["page_title"] = "Terms of Use | eleMusic Free MIDI Studio"
-    ctx["page_description"] = "Terms of Use for eleMusic Free MIDI Studio (elemusic.studio), operated by eleMusic Inc."
+    ctx["page_description"] = "Read the eleMusic Free MIDI Studio terms for your own music, third-party scores, exports and share links, and find the open-source software license."
     return templates.TemplateResponse(request, "terms.html", ctx)
 
 

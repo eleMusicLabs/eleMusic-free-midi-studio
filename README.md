@@ -19,6 +19,10 @@ Want to practice a piece? [Isolate a choir part](https://elemusic.studio/choir-p
 
 Adult musicians can [play ear games and trade feedback on the eleMusic Discord](https://elemusic.io/discord). Try two bass lines under your own melody and ask which one gives it more room.
 
+## Privacy and sharing
+
+The hosted editor and Hugging Face Space use elemusic.studio for file conversions, Clean Score and some exports. **Create Share Link** uploads a copy immediately, even if you cancel the next sharing step. Anyone with the link can open and export the score. Check the title, composer, track names and lyrics before sharing. See [file handling and link expiry](https://elemusic.studio/privacy), [Studio terms](https://elemusic.studio/terms) and the [eleMusic legal directory](https://elemusic.io/legal).
+
 ## Practice my part
 
 [Make choir practice tracks from PDF, MIDI and MusicXML](https://elemusic.studio/choir-practice-tracks) with the open-source part isolator in v1.3.0. The same controls work for instrumental ensembles.

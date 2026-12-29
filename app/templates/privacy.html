@@ -2,34 +2,50 @@
 {% block content %}
 <main id="main-content" class="prose-shell">
   <article class="prose-card">
-    <span class="section-kicker">Effective November 27, 2026</span>
+    <span class="section-kicker">Effective November 27, 2026 · Clarified December 29, 2026</span>
     <h1>Privacy Policy</h1>
     <p>
-      <strong>eleMusic Free MIDI Studio</strong> (<a href="https://elemusic.studio/">elemusic.studio</a>) is operated by <strong>{{ company_legal }}</strong> ({{ company_address }}) with privacy by design: no user accounts, no ad trackers, no third-party analytics scripts, and zero AI training on your music.
+      <strong>{{ company_legal }}</strong> ({{ company_address }}) operates <a href="https://elemusic.studio/">eleMusic Free MIDI Studio</a>. This notice covers our editor and its services, including when you open the editor in our Hugging Face Space. You can use it without an account. We use no advertising trackers or third-party analytics scripts in the editor and never train AI on your music.
     </p>
 
-    <h2>1. Local-First Draft Storage</h2>
+    <h2>1. What stays in your browser</h2>
     <p>
-      Your active MIDI arrangement, track mixer settings, and sheet music edits are saved automatically inside your own browser's local IndexedDB storage (<code>elemusic-free-midi-studio-v1</code>). Clearing your browser site data removes local drafts immediately.
+      The editor uses your browser’s IndexedDB to save your current arrangement, mixer settings and score edits. A guide can also put a selected file there for the editor to open. Preferences such as the last MIDI setting use local storage. These records can be visible to others using the same browser profile.
+    </p>
+    <p>
+      Export anything you want to keep before clearing site data. Clear the data for the site where you used the editor, including the Space if you used both. This removes local drafts and preferences. Downloads and shared copies are separate.
     </p>
 
-    <h2>2. File Imports &amp; Format Conversions</h2>
+    <h2>2. Which files and edits reach us</h2>
     <ul>
-      <li><strong>SVG scores, score photos and PDFs:</strong> SVG scores and photos of printed music are read directly in your browser. Vector-engraved and scanned PDF sheet music files are decoded directly inside your web browser using open-source PDF.js and deterministic optical music recognition. Source images and PDF bytes are not uploaded to our server.</li>
-      <li><strong>Other editor imports.</strong> Choosing MIDI, MusicXML (including MXL), ABC, WAV or a Studio JSON project sends the file bytes and filename to elemusic.studio. The importer processes them in memory and returns an editable arrangement. This also applies when you use the editor embedded in the Hugging Face Space.</li>
-      <li><strong>Cleanup and export.</strong> Clean Score sends the arrangement to elemusic.studio. The editor also uses the service to package MXL, write ABC and produce single-track Format-0 MIDI. These conversions process the request in memory. The editor produces PDF, uncompressed MusicXML, SVG, PNG and its stereo WAV preview on your device.</li>
-      <li><strong>Optional ringtone transcription.</strong> Ringtone creation starts on your device. If you select server transcription for a recording, the editor sends the entire recording and filename to eleMusic’s transcription service, even for a short excerpt. A different file requires a new choice. Closing the dialog stops pending browser work, but cannot recall bytes already sent.</li>
-      <li><strong>Optional Share Links:</strong> Only if you explicitly click <strong>Share Link</strong> (<code>POST /api/share</code>) is a copy of that arrangement stored so anyone with your <code>/s/{slug}</code> URL can open it.</li>
+      <li><strong>SVG scores, score photos and PDFs.</strong> Your browser reads the source file on your device. If you later use a server feature such as Clean Score or Create Share Link, the resulting arrangement goes to us. The original image or PDF stays on your device.</li>
+      <li><strong>Other editor imports.</strong> Choosing MIDI, MusicXML (including MXL), ABC, WAV or a Studio JSON project sends the file bytes and filename to elemusic.studio. The importer processes them in memory and returns an editable arrangement. The filename may become the score title.</li>
+      <li><strong>Cleanup and export.</strong> Clean Score, MXL and ABC exports and single-track Format-0 MIDI export send the arrangement to elemusic.studio for in-memory conversion. An arrangement can include the title, composer, track names and lyrics. The editor produces PDF, uncompressed MusicXML, SVG, PNG and its stereo WAV preview on your device.</li>
+      <li><strong>Optional ringtone transcription.</strong> Ringtone creation starts on your device. Where available, choosing server transcription sends the entire recording and filename to elemusic.studio, even for a short excerpt. Our service may forward them and your excerpt settings to a separate eleMusic transcription server. A different file requires a new choice. Closing the dialog cannot recall data already sent.</li>
     </ul>
 
-    <h2>3. Zero AI &amp; Zero Training</h2>
+    <h2 id="share-links">3. Who can open a Share Link?</h2>
     <p>
-      elemusic.studio contains zero AI models and sends zero data to external AI providers. Nothing you play, import, or export on elemusic.studio is ever used to train machine learning models.
+      Choosing <strong>Create Share Link</strong> uploads a copy of your arrangement, including any names and lyrics, to elemusic.studio before your device opens any sharing menu. Canceling that menu leaves the link active. Anyone with the link can open the score, edit a copy, export it or forward the link. We ask search engines to skip these pages, but the link has no password. Remove private details before sharing.
+    </p>
+    <p>
+      Links work for up to {{ share_days }} days after the last time the same arrangement is shared. Sharing an identical copy can renew the same link. A link may stop working sooner. Expired records can remain in storage until cleanup. Expiry does not erase anyone’s downloads. See the <a href="/terms">terms for sharing music</a>.
     </p>
 
-    <h2>4. Operational Security Logs</h2>
+    <h2>4. Hosting, security and other services</h2>
     <p>
-      Standard web server access logs and in-memory IP rate limiting are used strictly to keep the service reliable and prevent abuse. For privacy questions, email <a href="mailto:{{ company_email }}">{{ company_email }}</a>.
+      Render hosts elemusic.studio in the United States. To keep the service reliable and prevent abuse, we limit requests by IP address in memory. Our hosting providers may log your IP address, the time, the requested URL and the response status. Log retention depends on the hosting service’s settings. Shared arrangements use server storage, which can include cloud object storage.
+    </p>
+    <p>
+      Free MIDI Studio uses no AI models and sends no data to external AI providers. When you visit the Space, <a href="https://huggingface.co/privacy">Hugging Face’s privacy policy</a> covers its hosting, cookies and account features.
+    </p>
+    <p>
+      Links to other eleMusic services can identify which page or campaign sent you. Our editor skips passing incoming social campaign tags when it detects Global Privacy Control or Do Not Track. The <a href="https://create.elemusiclabs.com/privacy">Create privacy policy</a> explains how Create handles referrals, sign-in and account deletion. Deleting a Create account does not clear this editor’s drafts or links.
+    </p>
+
+    <h2>5. Privacy questions and removal requests</h2>
+    <p>
+      Email <a href="mailto:{{ company_email }}">{{ company_email }}</a> to ask about your information or request access, correction or removal. For a Share Link, include the URL and approximate date so we can locate it. There is no account dashboard for revoking links. We may need more information to verify a request. Please send no recordings, scores or passwords.
     </p>
   </article>
 </main>
