@@ -85,6 +85,8 @@
     } finally {
       if (db) { db.close(); }
     }
+    var zone = document.getElementById("wf-dropzone");
+    if (zone && zone.dataset.socialQuery) targetUrl += "&" + zone.dataset.socialQuery;
     window.location.href = targetUrl;
   }
 
