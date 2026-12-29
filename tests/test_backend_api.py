@@ -817,7 +817,8 @@ def test_create_links_offer_direct_signup_across_pages_and_crawler_text() -> Non
     assert 'class="nav-pill-studio" href="' + signup + 'header"' in home
     assert signup + 'footer" target="_blank" rel="noopener">Open eleMusic Create</a>' in home
     assert signup + 'home_card"' in home and "Open the album composer" in home
-    assert signup + 'home_hint"' in home and "Sign up or sign in with Google" in home
+    assert 'href="https://create.elemusiclabs.com/account"' in home
+    assert signup + 'home_hint"' in home and "Sign up or sign in with Google, Apple or a password" in home
     about = client.get("/about").text
     assert signup + 'about"' in about and "<td>Paid credits</td>" in about
     assert "Paid Plans &amp; Create Credits" not in about
@@ -842,7 +843,7 @@ def test_create_claims_keep_account_requirements_and_drop_retired_lanes() -> Non
         for phrase in retired:
             assert phrase not in body, (path, phrase)
     llms = client.get("/llms.txt").text
-    assert "[Sign up or sign in with Google](https://create.elemusiclabs.com/login)" in llms
+    assert "[Sign up or sign in with Google, Apple or a password](https://create.elemusiclabs.com/login)" in llms
     assert "(`com.elemusiclabs/mcp`) with your permission in eleMusic Create." in llms
     brands = {b["name"]: b["description"] for b in _home_organization()["brand"]}
     assert brands["eleMusic Create"] == "Create original songs and albums or arrange your own music with eleSheet. Paid tools use credits."
@@ -859,7 +860,7 @@ def test_create_claims_keep_account_requirements_and_drop_retired_lanes() -> Non
 def test_mcp_faq_explains_direct_signup_and_authorization() -> None:
     page = client.get("/online-midi-editor").text
     assert "Sign in to eleMusic Create and approve the requested permissions to connect our OAuth 2.1 remote MCP server" in page
-    assert "Sign up or sign in with Google at https://create.elemusiclabs.com/login." in page
+    assert "Sign up or sign in with Google, Apple or a password at https://create.elemusiclabs.com/login." in page
     assert "Developers and producers using eleMusic Create can also connect" not in page
 
 

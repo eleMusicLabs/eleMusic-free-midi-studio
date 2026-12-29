@@ -73,7 +73,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             },
             {
                 "q": "Can I turn my converted PDF score into a full studio song recording afterward?",
-                "a": "Export your .midi or MusicXML free here. To arrange your own song with eleSheet in our paid app, eleMusic Create, sign up or sign in with Google at https://create.elemusiclabs.com/login.",
+                "a": "Export your .midi or MusicXML free here. To arrange your own song with eleSheet in our paid app, eleMusic Create, sign up or sign in with Google, Apple or a password at https://create.elemusiclabs.com/login.",
             },
         ],
     },
@@ -230,7 +230,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             },
             {
                 "q": "Can I automate multi-track MIDI compilation over Model Context Protocol (MCP)?",
-                "a": "Free MIDI Studio works without an account and has no MCP server. Sign in to eleMusic Create and approve the requested permissions to connect our OAuth 2.1 remote MCP server (com.elemusiclabs/mcp). Ask for a five-part MIDI & Stems session. The assistant calls elemusic_compose_midi_studio with stem_session=true and returns a private song link for the 480 PPQ MIDI and WAV files. Sign up or sign in with Google at https://create.elemusiclabs.com/login.",
+                "a": "Free MIDI Studio works without an account and has no MCP server. Sign in to eleMusic Create and approve the requested permissions to connect our OAuth 2.1 remote MCP server (com.elemusiclabs/mcp). Ask for a five-part MIDI & Stems session. The assistant calls elemusic_compose_midi_studio with stem_session=true and returns a private song link for the 480 PPQ MIDI and WAV files. Sign up or sign in with Google, Apple or a password at https://create.elemusiclabs.com/login.",
                 "guide": "https://create.elemusiclabs.com/mcp-setup",
                 "label": "Connect an assistant to Create",
             },
@@ -444,7 +444,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             },
             {
                 "q": "How is this different from ringtones made in eleMusic Create?",
-                "a": "elemusic.studio synthesizes deterministic, zero-AI instrumental and retro chip/FM ringtones completely free from scores and MIDI. eleMusic Create is a separate paid app. Sign up or sign in with Google at https://create.elemusiclabs.com/login.",
+                "a": "elemusic.studio synthesizes deterministic, zero-AI instrumental and retro chip/FM ringtones completely free from scores and MIDI. eleMusic Create is a separate paid app. Sign up or sign in with Google, Apple or a password at https://create.elemusiclabs.com/login.",
             },
             {
                 "q": "Are exported ringtones watermarked or rate-limited behind an email gate?",

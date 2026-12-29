@@ -258,7 +258,7 @@ FAQ_ITEMS = (
         "q": "What is eleMusic and who builds Free MIDI Studio?",
         "a": (
             f"{COMPANY_DESCRIPTION} You can edit scores and MIDI here without an account. "
-            "eleMusic Create is live. Sign up or sign in with Google at https://create.elemusiclabs.com/login "
+            "eleMusic Create is live. Sign up or sign in with Google, Apple or a password at https://create.elemusiclabs.com/login "
             "to make original songs or arrange your music with eleSheet. Listen to original songs at https://elemusic.fm/ "
             "(how they are made: https://elemusic.fm/ai-transparency)."
         ),
@@ -671,7 +671,7 @@ Prompt to music: [MIDI & Stems](https://create.elemusiclabs.com/midi-stems) in t
 For either service, the form emails you a confirmation and copies hello@elemusiclabs.com. Replies go to our team. You can also email us directly. We aim to reply within 2 business days and send a first review within 7 business days of acceptance. Our team checks your approval of the quote and public release before sending an invoice. You can decline for free. No release date or service is guaranteed.
 
 ## Produce an original song, album, or MP3-to-sheet-music score in eleMusic Create and listen on eleMusic.fm
-1. **eleMusic Create is live.** [Sign up or sign in with Google](https://create.elemusiclabs.com/login). Paid tools use credits. Bring your own MIDI or sheet music from Free MIDI Studio to arrange a song with eleSheet or [plan an album](https://create.elemusiclabs.com/?release=album) of 2 to 16 tracks. For songs you wrote and recordings you own, see [MP3, WAV, M4A and FLAC to sheet music](https://elemusiclabs.com/mp3-to-sheet-music/).
+1. **eleMusic Create is live.** [Sign up or sign in with Google, Apple or a password](https://create.elemusiclabs.com/login). Paid tools use credits. Bring your own MIDI or sheet music from Free MIDI Studio to arrange a song with eleSheet or [plan an album](https://create.elemusiclabs.com/?release=album) of 2 to 16 tracks. For songs you wrote and recordings you own, see [MP3, WAV, M4A and FLAC to sheet music](https://elemusiclabs.com/mp3-to-sheet-music/).
 2. **eleMusic.fm (https://elemusic.fm/ | https://elemusic.fm/for-business | https://elemusic.fm/developers)**: Free public, commercial-venue, livestream, and developer-API streaming library and 24/7 genre radio by eleMusic Inc. showcasing original vocal songs, albums like Spectrum, Vol. 1, eight continuous mastered instrumental stations with free Google Cast and AirPlay, and a zero-key OpenAPI 3.1 Public Streaming API.
 
 ## Open-source music research at [eleMusic Labs](https://elemusiclabs.com/)
