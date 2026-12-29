@@ -136,6 +136,7 @@ def related_lessons(entry: dict) -> list[dict]:
 def build_songbook_index_jsonld(entries: list[dict]) -> str:
     full_url = f"{SEO.SITE_ORIGIN}/songbook"
     graph = [
+        SEO.PUBLISHER,
         {
             "@type": "CollectionPage",
             "@id": f"{full_url}#page",
@@ -147,7 +148,7 @@ def build_songbook_index_jsonld(entries: list[dict]) -> str:
             ),
             "isPartOf": {"@id": f"{SEO.SITE_ORIGIN}/#website"},
             "about": {"@id": f"{SEO.SITE_ORIGIN}/#app"},
-            "publisher": {"@id": "https://elemusic.fm/#org"},
+            "publisher": {"@id": SEO.COMPANY_ID},
             "mainEntity": {"@id": f"{full_url}#list"},
         },
         {
@@ -233,10 +234,11 @@ def build_songbook_detail_jsonld(entry: dict) -> str:
     credit = entry["composer"]
     composer = None
     if credit == SEO.SITE_NAME:
-        composer = {"@type": "Organization", "@id": "https://elemusic.fm/#org", "name": SEO.COMPANY_LEGAL}
+        composer = {"@type": "Organization", "@id": SEO.COMPANY_ID, "name": SEO.COMPANY_LEGAL}
     elif credit and not credit.startswith("Traditional"):
         composer = {"@type": "Person", "name": credit.partition(" (")[0].partition(" / ")[0]}
     graph = [
+        SEO.PUBLISHER,
         {
             "@type": "WebPage",
             "@id": f"{full_url}#page",
@@ -246,7 +248,7 @@ def build_songbook_detail_jsonld(entry: dict) -> str:
             "isPartOf": {"@id": f"{SEO.SITE_ORIGIN}/#website"},
             "about": {"@id": f"{full_url}#composition"},
             "mainEntity": {"@id": f"{full_url}#lesson"},
-            "publisher": {"@id": "https://elemusic.fm/#org"},
+            "publisher": {"@id": SEO.COMPANY_ID},
         },
         {
             "@type": "BreadcrumbList",
@@ -276,7 +278,7 @@ def build_songbook_detail_jsonld(entry: dict) -> str:
             "learningResourceType": ["Interactive Piano Lesson", "Sheet Music", "MIDI Practice File"],
             "isAccessibleForFree": True,
             "license": "https://opensource.org/licenses/MIT",
-            "provider": {"@id": "https://elemusic.fm/#org"},
+            "provider": {"@id": SEO.COMPANY_ID},
             "url": full_url,
         },
         {

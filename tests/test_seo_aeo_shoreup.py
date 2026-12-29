@@ -185,7 +185,8 @@ def test_llms_txt_covers_part_practice_piano_learning_and_songbook() -> None:
         "https://elemusic.studio/mp3-to-sheet-music",
         "https://elemusiclabs.com/mp3-to-sheet-music/",
         "https://elemusic.studio/songbook",
-        "https://elemusickids.org/",
+        "https://elekids.org/",
+        "https://eletheory.com/",
         "## Direct Answers for Search & Assistants",
     ):
         assert expected in llms
@@ -239,7 +240,12 @@ def test_all_sitemap_urls_have_bounded_unique_serp_metadata_and_robots_parity() 
         title = htmllib.unescape(re.search(r"<title>(.*?)</title>", res.text, re.S).group(1)).strip()
         desc = htmllib.unescape(re.search(r'<meta name="description" content="([^"]+)"', res.text).group(1)).strip()
         _assert_current_positioning(path, res.text)
-        assert _extract_jsonld_types(res.text), path
+        assert "Organization" in _extract_jsonld_types(res.text), path
+        assert "https://elemusic.fm/#org" not in res.text, path
+        footer = res.text.split("<footer", 1)[1]
+        assert 'href="https://elemusic.io/"' in footer, path
+        for slug in ("joshua", "amanda"):
+            assert f'href="https://elemusic.io/founders#{slug}"' in footer, path
         assert "eleMusic: Technology for Musicians" in res.text.split("<footer", 1)[1], path
         assert f'rel="canonical" href="{loc}"' in res.text, path
         assert f'property="og:url" content="{loc}"' in res.text, path
@@ -260,7 +266,12 @@ def test_parent_brand_supports_studio_without_relabeling_the_editor_or_shared_mu
     for path in ("/", "/about"):
         markup = client.get(path).text
         graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', markup, re.S)[1])["@graph"]
-        org = next(n for n in graph if n.get("@id") == "https://elemusic.fm/#org")
+        org = next(n for n in graph if n.get("@id") == "https://elemusic.io/#organization")
+        assert org["url"] == "https://elemusic.io/"
+        assert [(person["@type"], person["name"], person["@id"], person["url"]) for person in org["founder"]] == [
+            ("Person", name, f"https://elemusic.io/founders#{slug}", f"https://elemusic.io/founders#{slug}")
+            for name, slug in (("Joshua Nelson", "joshua"), ("Amanda Grutza", "amanda"))
+        ]
         assert org["slogan"] == "Technology for Musicians"
         assert org["name"] == "eleMusic" and org["legalName"] == "eleMusic Inc."
         assert 'property="og:site_name" content="eleMusic Free MIDI Studio"' in markup
@@ -270,6 +281,13 @@ def test_parent_brand_supports_studio_without_relabeling_the_editor_or_shared_mu
     expired = client.get("/s/" + "0" * 24)
     assert expired.status_code == 404 and "noindex" in expired.headers["x-robots-tag"]
     assert line not in expired.text
+    assert "https://elemusic.io/founders" not in expired.text
+    for path in ("/about", "/llms.txt", "/llms-full.txt"):
+        body = client.get(path).text.split("<footer", 1)[0]
+        assert "Who founded eleMusic?" in body
+        assert "https://elemusic.io/founders#joshua" in body and "https://elemusic.io/founders#amanda" in body
+        assert "https://elekids.org/" in body and "https://eletheory.com/" in body
+        assert "adults and teens ages 13 and up" in body and "https://elemusickids.org/" not in body
 
 
 def test_custom_cover_service_is_separate_from_the_free_editor():

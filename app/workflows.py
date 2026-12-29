@@ -1005,6 +1005,7 @@ def get_workflow_page(slug: str) -> dict | None:
 def build_workflow_jsonld(wf: dict) -> str:
     full_url = f"{SEO.SITE_ORIGIN}{wf['path']}"
     graph = [
+        SEO.PUBLISHER,
         {
             "@type": "WebPage",
             "@id": f"{full_url}#page",
@@ -1013,7 +1014,7 @@ def build_workflow_jsonld(wf: dict) -> str:
             "description": wf["page_description"],
             "isPartOf": {"@id": f"{SEO.SITE_ORIGIN}/#website"},
             "about": {"@id": f"{full_url}#tool"},
-            "publisher": {"@id": "https://elemusic.fm/#org"},
+            "publisher": {"@id": SEO.COMPANY_ID},
         },
         {
             "@type": "BreadcrumbList",
@@ -1034,7 +1035,7 @@ def build_workflow_jsonld(wf: dict) -> str:
             "isAccessibleForFree": True,
             "license": "https://opensource.org/licenses/MIT",
             "codeRepository": SEO.GITHUB_REPO_URL,
-            "publisher": {"@id": "https://elemusic.fm/#org"},
+            "publisher": {"@id": SEO.COMPANY_ID},
             "offers": {
                 "@type": "Offer",
                 "price": "0",

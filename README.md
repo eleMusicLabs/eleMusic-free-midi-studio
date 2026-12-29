@@ -114,6 +114,8 @@ Companion open-source audio and Music Information Retrieval (MIR) packages on [G
 
 ## About & License
 
+[Joshua Nelson](https://elemusic.io/founders#joshua) and [Amanda Grutza](https://elemusic.io/founders#amanda) co-founded [eleMusic Inc.](https://elemusic.io/).
+
 Built and maintained by **[eleMusic Labs](https://elemusiclabs.com)** ([GitHub](https://github.com/eleMusicLabs) · [elemusic.studio](https://elemusic.studio) · [eleMusic.fm](https://elemusic.fm) · [LinkedIn](https://www.linkedin.com/company/elemusic) · [Hugging Face](https://huggingface.co/elemusic)).
 
 Released under the [MIT License](LICENSE) by **eleMusic Inc.** (`2108 N St #4693, Sacramento, CA 95816, USA`). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for VexFlow, PDF.js, SMuFL, and Source Serif 4 attributions.

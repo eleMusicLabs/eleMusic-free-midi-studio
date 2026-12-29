@@ -107,6 +107,8 @@ def _page_context(request: Request, *, path: str = "/", shared_slug: str = "") -
         "canonical_url": f"{SEO.SITE_ORIGIN}{path}",
         "site_name": SEO.SITE_NAME,
         "company_legal": SEO.COMPANY_LEGAL,
+        "company_url": SEO.COMPANY_URL,
+        "founders": SEO.FOUNDERS,
         "brand_line": SEO.BRAND_LINE,
         "company_description": SEO.COMPANY_DESCRIPTION,
         "company_address": SEO.COMPANY_ADDRESS,

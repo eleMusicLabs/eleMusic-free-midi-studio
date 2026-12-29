@@ -1,3 +1,8 @@
+{% macro founder_credit() -%}
+  {% for name, url in founders.items() -%}
+    <a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ name }}</a>{% if not loop.last %} and {% endif %}
+  {%- endfor %} co-founded <a href="{{ company_url }}" target="_blank" rel="noopener noreferrer">{{ company_legal }}</a>
+{%- endmacro -%}
 {% macro related_services(placement) -%}
     <p>
       <strong>eleMusic Create is live.</strong> Arrange your own music with eleSheet or plan a 2 to 16-track album.
@@ -90,6 +95,7 @@
       <div>
         {% if not is_share_page %}<strong>{{ brand_line }}</strong><br>{% endif %}
         <span>{{ site_name }} by {{ company_legal }}</span><br>
+        {% if not is_share_page %}<span>{{ founder_credit() }}</span><br>{% endif %}
         <span>{{ company_address }} · <a href="mailto:{{ company_email }}">{{ company_email }}</a></span>
       </div>
       <nav class="footer-links" aria-label="Footer navigation">

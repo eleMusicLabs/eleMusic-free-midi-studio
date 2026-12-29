@@ -20,13 +20,19 @@ def safe_json_for_script(payload: dict) -> str:
 SITE_ORIGIN = "https://elemusic.studio"
 SITE_NAME = "eleMusic Free MIDI Studio"
 COMPANY_LEGAL = "eleMusic Inc."
+COMPANY_URL = "https://elemusic.io/"
+COMPANY_ID = COMPANY_URL + "#organization"
+FOUNDERS = {
+    "Joshua Nelson": COMPANY_URL + "founders#joshua",
+    "Amanda Grutza": COMPANY_URL + "founders#amanda",
+}
 COMPANY_SLOGAN = "Technology for Musicians"
 BRAND_LINE = f"eleMusic: {COMPANY_SLOGAN}"
 COMPANY_DESCRIPTION = (
     "eleMusic Inc. runs eleMusic.fm (free original songs and 24/7 genre radio), eleMusic Create "
     "(a paid song and album creation app), Free MIDI Studio (elemusic.studio, a free open-source "
-    "MIDI and sheet music editor), eleMusic Kids (elemusickids.org, the first place for kids ages 4 to 12 "
-    "to be a musician through piano duets and play-by-ear songwriting, currently in private adult preview) "
+    "MIDI and sheet music editor), eleMusic Kids (music games for kids ages 4 to 12), "
+    "eleMusic Academy (music theory for adults and teens ages 13 and up) "
     "and eleMusic Labs, its music research lab."
 )
 ABOUT_DESCRIPTION = (
@@ -64,7 +70,7 @@ OFFICIAL_SOCIAL_PROFILES = (
 )
 
 # This first-party community guide is a related page, separate from the eight profile identities.
-DISCORD_COMMUNITY = PublicLink("Discord", "https://elemusic.io/discord", "eleMusic Discord for adult musicians")
+DISCORD_COMMUNITY = PublicLink("Discord", COMPANY_URL + "discord", "eleMusic Discord for adult musicians")
 DISCORD_FAQ = {
     "q": "Does eleMusic have a Discord for musicians?",
     "a": (
@@ -278,21 +284,30 @@ FAQ_ITEMS = (
 )
 
 
-ORGANIZATION = {
+# Every public guide identifies its publisher. The home and About pages also list its products.
+PUBLISHER = {
     "@type": "Organization",
-    "@id": "https://elemusic.fm/#org",
+    "@id": COMPANY_ID,
     "name": "eleMusic",
     "legalName": COMPANY_LEGAL,
+    "url": COMPANY_URL,
+    "founder": [
+        {"@type": "Person", "@id": url, "name": name, "url": url}
+        for name, url in FOUNDERS.items()
+    ],
+}
+
+ORGANIZATION = {
+    **PUBLISHER,
     "slogan": COMPANY_SLOGAN,
     "logo": {
         "@type": "ImageObject",
-        "url": "https://elemusic.fm/logo-512.png",
+        "url": COMPANY_URL + "assets/logo-512.png",
         "width": 512,
         "height": 512,
     },
     "description": COMPANY_DESCRIPTION,
     "alternateName": ["eleMusic Inc."],
-    "url": "https://elemusic.fm/",
     "email": COMPANY_EMAIL,
     "telephone": COMPANY_PHONE,
     "address": {
@@ -304,11 +319,6 @@ ORGANIZATION = {
         "addressCountry": "US",
     },
     "sameAs": [
-        "https://elemusic.studio/",
-        "https://elemusickids.org/",
-        "https://elemusiclabs.com/",
-        "https://create.elemusiclabs.com/login",
-        "https://elemusic.fm/",
         *(profile.url for profile in OFFICIAL_SOCIAL_PROFILES),
         "https://www.crunchbase.com/organization/elemusic",
         "https://github.com/eleMusicLabs",
@@ -324,8 +334,14 @@ ORGANIZATION = {
         {
             "@type": "Brand",
             "name": "eleMusic Kids",
-            "url": "https://elemusickids.org/",
-            "description": "The first place for kids ages 4 to 12 to be a musician through call-and-response piano duets, play-by-ear songwriting and world music (private adult preview and U.S. parent and educator waitlist).",
+            "url": "https://elekids.org/",
+            "description": "Music games, piano duets and songwriting for kids ages 4 to 12, families and educators.",
+        },
+        {
+            "@type": "Brand",
+            "name": "eleMusic Academy",
+            "url": "https://eletheory.com/",
+            "description": "Interactive music theory, ear training and piano lessons for adults and teens ages 13 and up.",
         },
         {
             "@type": "Brand",
@@ -339,13 +355,14 @@ ORGANIZATION = {
             "url": "https://elemusic.fm/",
             "description": "Free streaming of original songs and 24/7 genre radio.",
         },
-        {
-            "@type": "Brand",
-            "name": "eleMusic Labs",
-            "url": "https://elemusiclabs.com/",
-            "description": "The music research lab of eleMusic Inc.",
-        },
     ],
+    "subOrganization": {
+        "@type": "Organization",
+        "@id": "https://elemusiclabs.com/#labs",
+        "name": "eleMusic Labs",
+        "url": COMPANY_URL + "about#labs",
+        "description": "The music research and development team behind eleMusic Create.",
+    },
 }
 
 
@@ -357,7 +374,7 @@ def build_home_jsonld() -> str:
             "@id": f"{SITE_ORIGIN}/#website",
             "url": f"{SITE_ORIGIN}/",
             "name": SITE_NAME,
-            "publisher": {"@id": "https://elemusic.fm/#org"},
+            "publisher": {"@id": COMPANY_ID},
             "inLanguage": "en-US",
         },
         {
@@ -377,7 +394,7 @@ def build_home_jsonld() -> str:
                 GITHUB_REPO_URL,
                 "https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio",
             ],
-            "publisher": {"@id": "https://elemusic.fm/#org"},
+            "publisher": {"@id": COMPANY_ID},
             "offers": {
                 "@type": "Offer",
                 "price": "0",
@@ -417,7 +434,7 @@ def build_home_jsonld() -> str:
             "description": "Turn a prompt into editable MIDI and synchronized WAV stems with the MIT-licensed OAuth 2.1 remote MCP connector (com.elemusiclabs/mcp) with your permission in eleMusic Create.",
             "codeRepository": "https://github.com/eleMusicLabs/elemusic-studio-mcp",
             "license": "https://opensource.org/licenses/MIT",
-            "publisher": {"@id": "https://elemusic.fm/#org"},
+            "publisher": {"@id": COMPANY_ID},
             "sameAs": [
                 "https://www.npmjs.com/package/@elemusic/mcp",
                 "https://glama.ai/mcp/connectors/com.elemusiclabs/mcp",
@@ -491,7 +508,7 @@ def build_page_jsonld(
         "name": name,
         "isPartOf": {"@id": f"{SITE_ORIGIN}/#website"},
         "about": {"@id": f"{SITE_ORIGIN}/#app"},
-        "publisher": {"@id": "https://elemusic.fm/#org"},
+        "publisher": {"@id": COMPANY_ID},
     }
     if description:
         page_node["description"] = description
@@ -508,7 +525,7 @@ def build_page_jsonld(
     if page_type == "AboutPage":
         page_node["about"] = [page_node["about"], {"@id": ORGANIZATION["@id"]}]
         page_node["relatedLink"] = DISCORD_COMMUNITY.url
-        graph.append(ORGANIZATION)
+    graph.append(ORGANIZATION if page_type == "AboutPage" else PUBLISHER)
     return safe_json_for_script({"@context": "https://schema.org", "@graph": graph})
 
 
@@ -547,28 +564,28 @@ Sitemap: https://elemusic.studio/sitemap.xml
 def _build_sitemap_xml() -> str:
     static_rows = [
         ("/", "2026-12-29", "weekly", "1.0"),
-        ("/choir-practice-tracks", "2026-12-28", "monthly", "0.9"),
-        ("/practice-my-part", "2026-12-28", "weekly", "0.9"),
-        ("/minus-one-practice-track-maker", "2026-12-28", "weekly", "0.9"),
-        ("/satb-vocal-part-isolator", "2026-12-28", "weekly", "0.9"),
-        ("/pdf-choir-and-ensemble-rehearsal", "2026-12-28", "weekly", "0.9"),
-        ("/sheet-music-tempo-changer-and-looper", "2026-12-28", "weekly", "0.9"),
-        ("/learn-piano-online", "2026-12-28", "weekly", "0.9"),
-        ("/piano-hand-separation-and-wait-for-note", "2026-12-28", "weekly", "0.9"),
-        ("/mp3-to-sheet-music", "2026-12-28", "weekly", "0.9"),
-        ("/songbook", "2026-12-28", "weekly", "0.9"),
+        ("/choir-practice-tracks", "2026-12-29", "monthly", "0.9"),
+        ("/practice-my-part", "2026-12-29", "weekly", "0.9"),
+        ("/minus-one-practice-track-maker", "2026-12-29", "weekly", "0.9"),
+        ("/satb-vocal-part-isolator", "2026-12-29", "weekly", "0.9"),
+        ("/pdf-choir-and-ensemble-rehearsal", "2026-12-29", "weekly", "0.9"),
+        ("/sheet-music-tempo-changer-and-looper", "2026-12-29", "weekly", "0.9"),
+        ("/learn-piano-online", "2026-12-29", "weekly", "0.9"),
+        ("/piano-hand-separation-and-wait-for-note", "2026-12-29", "weekly", "0.9"),
+        ("/mp3-to-sheet-music", "2026-12-29", "weekly", "0.9"),
+        ("/songbook", "2026-12-29", "weekly", "0.9"),
         ("/about", "2026-12-29", "monthly", "0.8"),
-        ("/pdf-sheet-music-to-midi", "2026-12-28", "weekly", "0.9"),
-        ("/sheet-music-photo-to-musicxml", "2026-12-28", "weekly", "0.9"),
-        ("/online-midi-editor", "2026-12-28", "weekly", "0.9"),
-        ("/musicxml-viewer", "2026-12-28", "weekly", "0.9"),
-        ("/free-ringtone-maker", "2026-12-28", "weekly", "0.8"),
-        ("/privacy", "2026-11-27", "monthly", "0.4"),
-        ("/terms", "2026-11-27", "monthly", "0.4"),
-        ("/notices", "2026-11-27", "monthly", "0.4"),
+        ("/pdf-sheet-music-to-midi", "2026-12-29", "weekly", "0.9"),
+        ("/sheet-music-photo-to-musicxml", "2026-12-29", "weekly", "0.9"),
+        ("/online-midi-editor", "2026-12-29", "weekly", "0.9"),
+        ("/musicxml-viewer", "2026-12-29", "weekly", "0.9"),
+        ("/free-ringtone-maker", "2026-12-29", "weekly", "0.8"),
+        ("/privacy", "2026-12-29", "monthly", "0.4"),
+        ("/terms", "2026-12-29", "monthly", "0.4"),
+        ("/notices", "2026-12-29", "monthly", "0.4"),
     ]
     song_rows = [
-        (f"/songbook/{tpl['id']}", "2026-12-28", "monthly", "0.7")
+        (f"/songbook/{tpl['id']}", "2026-12-29", "monthly", "0.7")
         for tpl in TCAT.list_templates()
     ]
     lines = [
@@ -592,6 +609,7 @@ def _build_sitemap_xml() -> str:
 
 SITEMAP_XML = _build_sitemap_xml()
 
+_FOUNDER_LINKS = " and ".join(f"[{name}]({url})" for name, url in FOUNDERS.items())
 _PROFILE_LINES = "\n".join(
     f"Official {profile.name}{' Channel' if profile.name == 'YouTube' else ''}: {profile.url}"
     for profile in OFFICIAL_SOCIAL_PROFILES
@@ -625,6 +643,10 @@ Operator: eleMusic Inc. (Delaware C-Corp, 2108 N St #4693, Sacramento, CA 95816,
 {COMPANY_DESCRIPTION}
 
 See [About eleMusic](https://elemusic.studio/about) for a comparison of the services.
+
+## Who founded eleMusic?
+
+{_FOUNDER_LINKS} co-founded [{COMPANY_LEGAL}]({COMPANY_URL})
 
 ## Where can I follow eleMusic?
 
@@ -670,7 +692,8 @@ Yes. In [Practice my part](https://elemusic.studio/?practice=1) choose Import pa
 - [Free Sheet Music & MIDI Tempo Changer + Measure Looper](https://elemusic.studio/sheet-music-tempo-changer-and-looper): Slow down difficult bars from 36 to 260 BPM with zero pitch shift and export looped practice WAV or MIDI files.
 - [Free Browser Piano Learning App (61-Key LED & Wait-for-Note)](https://elemusic.studio/learn-piano-online): Connect a USB or Bluetooth Web MIDI keyboard or use laptop keys to practice with zero account and zero time limits.
 - [Piano Right-Hand & Left-Hand Separation + Wait-for-Note Tutor](https://elemusic.studio/piano-hand-separation-and-wait-for-note): Drill Right-Hand (Ruby LED) and Left-Hand (Cyan LED) staves separately from any MIDI, PDF, or MusicXML score.
-- [First Place for Kids Ages 4 to 12 to Be a Musician (eleMusic Kids)](https://elemusickids.org/): [One-minute call-and-response piano duets](https://elemusickids.org/first-minute-as-a-musician), spoken non-reader controls, First try vs. New try ending comparisons, two solo piano turns in the band, 8 world rhythm studies, [parent home routines](https://elemusickids.org/for-parents), [PK-8 teacher guides](https://elemusickids.org/for-educators), and [free U.S. adult waitlist](https://elemusickids.org/waitlist) (private adult preview).
+- [eleMusic Kids](https://elekids.org/) offers [piano duets](https://elekids.org/first-minute-as-a-musician), [home activities](https://elekids.org/for-parents) and [classroom music games](https://elekids.org/for-educators) for kids ages 4 to 12. U.S. parents and educators aged 18 and up can join the [free adult waitlist](https://elekids.org/waitlist).
+- [eleMusic Academy](https://eletheory.com/) offers music theory, ear training and piano lessons for adults and teens ages 13 and up.
 - [Free 24-Piece Interactive Piano & MIDI Songbook](https://elemusic.studio/songbook): Learn classical, folk, and original studio pieces with Wait-for-Note key lighting, part isolation, and free .midi and Vector PDF downloads.
 - [Free On-Device PDF Sheet Music to MIDI & MusicXML Converter](https://elemusic.studio/pdf-sheet-music-to-midi): Client-side browser OMR where raw PDFs stay on your device.
 - [Free On-Device Smartphone Photo to Sheet Music Converter](https://elemusic.studio/sheet-music-photo-to-musicxml): Deskew and transcribe score photos into editable Grand Staff notation and MIDI.

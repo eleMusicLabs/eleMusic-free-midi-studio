@@ -658,16 +658,18 @@ def test_social_profiles_and_listening_links_appear_once_per_public_page() -> No
 
 def test_company_identity_matches_home_about_and_crawler_text() -> None:
     org = _home_organization()
-    assert org["@id"] == "https://elemusic.fm/#org"
+    assert org["@id"] == "https://elemusic.io/#organization"
     assert org["legalName"] == "eleMusic Inc."
-    assert org["logo"]["url"] == "https://elemusic.fm/logo-512.png"
+    assert org["logo"]["url"] == "https://elemusic.io/assets/logo-512.png"
     assert {brand["name"]: brand["url"] for brand in org["brand"]} == {
         "eleMusic.fm": "https://elemusic.fm/",
         "eleMusic Create": "https://create.elemusiclabs.com/login",
         "eleMusic Free MIDI Studio": "https://elemusic.studio/",
-        "eleMusic Kids": "https://elemusickids.org/",
-        "eleMusic Labs": "https://elemusiclabs.com/",
+        "eleMusic Kids": "https://elekids.org/",
+        "eleMusic Academy": "https://eletheory.com/",
     }
+    assert org["subOrganization"]["name"] == "eleMusic Labs"
+    assert all(brand["url"] not in org["sameAs"] for brand in org["brand"])
     about = client.get("/about").text
     graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', about, re.S).group(1))["@graph"]
     assert [node for node in graph if node["@type"] == "Organization"] == [org]
