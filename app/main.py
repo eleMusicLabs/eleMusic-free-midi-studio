@@ -114,6 +114,7 @@ def _page_context(request: Request, *, path: str = "/", shared_slug: str = "") -
         "github_repo_url": SEO.GITHUB_REPO_URL,
         "paid_services": SEO.PAID_SERVICES,
         "social_profiles": SEO.OFFICIAL_SOCIAL_PROFILES,
+        "discord_community": SEO.DISCORD_COMMUNITY,
         "listen_links": SEO.LISTEN_LINKS,
         "featured_album": SEO.FEATURED_ALBUM,
         "create_public": os.environ.get("ELEMUSIC_CREATE_PUBLIC") == "1",

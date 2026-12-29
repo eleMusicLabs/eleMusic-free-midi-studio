@@ -34,6 +34,20 @@ def page(browser, monkeypatch, live_server_url):
     assert not errors
 
 
+@pytest.mark.parametrize("path,width", [("/", 375), ("/about", 1280), ("/online-midi-editor", 320)])
+def test_discord_link_stays_accessible_and_untagged(page, live_server_url, path, width):
+    page.set_viewport_size({"width": width, "height": 812})
+    page.goto(live_server_url + path + "?" + TAGS)
+    link = page.get_by_role("link", name="eleMusic Discord for adult musicians", exact=True)
+    link.scroll_into_view_if_needed()
+    link.focus()
+    pw.expect(link).to_be_focused()
+    pw.expect(link).to_have_attribute("href", "https://elemusic.io/discord")
+    page.wait_for_function("document.querySelector('.ele-community use').getBBox().width > 0")
+    box = link.bounding_box()
+    assert box and box["height"] >= 44 and 0 <= box["x"] <= width - box["width"]
+
+
 def test_choir_guide_to_practice_and_create(page, live_server_url):
     visit = TAGS.replace("source=x", "source=twitter") + "&email=ignore&code=secret"
     page.goto(live_server_url + "/choir-practice-tracks?" + visit)

@@ -1,19 +1,24 @@
+{% set social_sprite = "/static/brand/ele-social.svg?v=ff898e96cf0c" %}
 <div class="ele-connect" id="follow-elemusic">
   <nav class="ele-follow" aria-labelledby="ele-follow-title">
     <p class="ele-title" id="ele-follow-title">Follow eleMusic</p>
     <div class="ele-links">
       {% for profile in social_profiles %}
-      <a href="{{ profile.url }}" target="_blank" rel="{{ profile_rel }}" aria-label="{{ profile.label }}"><svg aria-hidden="true" focusable="false" width="20" height="20"><use href="/static/brand/ele-social.svg?v={{ version }}#{{ profile.name | lower }}"></use></svg>{{ profile.name }}</a>
+      <a href="{{ profile.url }}" target="_blank" rel="{{ profile_rel }}" aria-label="{{ profile.label }}"><svg aria-hidden="true" focusable="false" width="20" height="20"><use href="{{ social_sprite }}#{{ profile.name | lower }}"></use></svg>{{ profile.name }}</a>
       {% endfor %}
     </div>
   </nav>
+  <div class="ele-community">
+    <a href="{{ discord_community.url }}" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" focusable="false" width="20" height="20"><use href="{{ social_sprite }}#discord"></use></svg>{{ discord_community.label }}</a>
+    <span>Play an ear game or trade feedback.</span>
+  </div>
   <div class="ele-stream">
     <p class="ele-title" id="ele-stream-title">Listen to eleMusic</p>
     <ul class="ele-services" aria-labelledby="ele-stream-title">
       {% for link in listen_links %}
       {% set icon = link.name | lower | replace(' ', '') %}
       <li class="ele-{{ icon }}">
-        <a href="{{ link.url }}" target="_blank" rel="noopener" aria-label="{{ link.label }}"><svg aria-hidden="true" focusable="false" width="24" height="24"><use href="/static/brand/ele-social.svg?v={{ version }}#{{ icon }}"></use></svg>{{ link.name }}</a>
+        <a href="{{ link.url }}" target="_blank" rel="noopener" aria-label="{{ link.label }}"><svg aria-hidden="true" focusable="false" width="24" height="24"><use href="{{ social_sprite }}#{{ icon }}"></use></svg>{{ link.name }}</a>
       </li>
       {% endfor %}
     </ul>

@@ -17,6 +17,8 @@ Want to practice a piece? [Isolate a choir part](https://elemusic.studio/choir-p
 
 ---
 
+Adult musicians can [play ear games and trade feedback on the eleMusic Discord](https://elemusic.io/discord). Try two bass lines under your own melody and ask which one gives it more room.
+
 ## Practice my part
 
 [Make choir practice tracks from PDF, MIDI and MusicXML](https://elemusic.studio/choir-practice-tracks) with the open-source part isolator in v1.3.0. The same controls work for instrumental ensembles.

@@ -163,6 +163,8 @@ def test_open_source_space_includes_free_rehearsal(tmp_path, monkeypatch):
     assert '<link rel="canonical" href="https://elemusic.studio/">' in page
     assert f'href="{SITE_ORIGIN}{GUIDE}"' in page
     assert 'id="ms-practice-open"' in page and 'id="ms-practice-create"' not in page
+    assert page.count('href="https://elemusic.io/discord"') == 1
+    assert 'id="discord"' in (tmp_path / "static/brand/ele-social.svg").read_text()
     for path in re.findall(r'(?:href|src)="(/static/[^"?]+)', page):
         assert (tmp_path / path[1:]).read_bytes() == (ROOT / "app" / path[1:]).read_bytes()
     for name in ("practice-pdf", "local-pdf", "local-pdf-vector", "local-pdf-notation", "local-pdf-omr"):

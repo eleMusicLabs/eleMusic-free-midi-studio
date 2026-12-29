@@ -63,6 +63,16 @@ OFFICIAL_SOCIAL_PROFILES = (
     PublicLink("Threads", "https://www.threads.com/@elemusiclabs", "eleMusic on Threads"),
 )
 
+# This first-party community guide is a related page, separate from the eight profile identities.
+DISCORD_COMMUNITY = PublicLink("Discord", "https://elemusic.io/discord", "eleMusic Discord for adult musicians")
+DISCORD_FAQ = {
+    "q": "Does eleMusic have a Discord for musicians?",
+    "a": (
+        "Yes. Adult musicians can play ear games and trade feedback on original music in the eleMusic Discord. "
+        "Try asking which of two bass lines leaves more room for the melody. You can also listen without uploading anything."
+    ),
+}
+
 # Keep the artist profiles and featured recording separate from the company's social accounts.
 LISTEN_LINKS = (
     PublicLink("Apple Music", "https://music.apple.com/us/artist/elemusic/6853031550", "Listen to eleMusic on Apple Music"),
@@ -264,6 +274,7 @@ FAQ_ITEMS = (
         ),
     },
     {"q": "Where can I follow eleMusic?", "a": FOLLOW_ANSWER},
+    DISCORD_FAQ,
 )
 
 
@@ -440,6 +451,7 @@ def build_home_jsonld() -> str:
         {
             "@type": "FAQPage",
             "@id": f"{SITE_ORIGIN}/#faq",
+            "relatedLink": DISCORD_COMMUNITY.url,
             "mainEntity": [
                 {
                     "@type": "Question",
@@ -495,6 +507,7 @@ def build_page_jsonld(
     ]
     if page_type == "AboutPage":
         page_node["about"] = [page_node["about"], {"@id": ORGANIZATION["@id"]}]
+        page_node["relatedLink"] = DISCORD_COMMUNITY.url
         graph.append(ORGANIZATION)
     return safe_json_for_script({"@context": "https://schema.org", "@graph": graph})
 
@@ -533,7 +546,7 @@ Sitemap: https://elemusic.studio/sitemap.xml
 
 def _build_sitemap_xml() -> str:
     static_rows = [
-        ("/", "2026-12-28", "weekly", "1.0"),
+        ("/", "2026-12-29", "weekly", "1.0"),
         ("/choir-practice-tracks", "2026-12-28", "monthly", "0.9"),
         ("/practice-my-part", "2026-12-28", "weekly", "0.9"),
         ("/minus-one-practice-track-maker", "2026-12-28", "weekly", "0.9"),
@@ -544,7 +557,7 @@ def _build_sitemap_xml() -> str:
         ("/piano-hand-separation-and-wait-for-note", "2026-12-28", "weekly", "0.9"),
         ("/mp3-to-sheet-music", "2026-12-28", "weekly", "0.9"),
         ("/songbook", "2026-12-28", "weekly", "0.9"),
-        ("/about", "2026-12-28", "monthly", "0.8"),
+        ("/about", "2026-12-29", "monthly", "0.8"),
         ("/pdf-sheet-music-to-midi", "2026-12-28", "weekly", "0.9"),
         ("/sheet-music-photo-to-musicxml", "2026-12-28", "weekly", "0.9"),
         ("/online-midi-editor", "2026-12-28", "weekly", "0.9"),
@@ -616,6 +629,12 @@ See [About eleMusic](https://elemusic.studio/about) for a comparison of the serv
 ## Where can I follow eleMusic?
 
 {FOLLOW_ANSWER}
+
+## {DISCORD_FAQ["q"]}
+
+{DISCORD_FAQ["a"]}
+
+[{DISCORD_COMMUNITY.label}]({DISCORD_COMMUNITY.url})
 
 ## Listen to eleMusic
 

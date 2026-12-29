@@ -82,6 +82,7 @@
   .ele-connect .ele-links { display: flex; flex-direction: column; }
 }
 
+.ele-connect .ele-community,
 .ele-connect .ele-featured {
   display: flex;
   flex-wrap: wrap;
@@ -94,6 +95,7 @@
   line-height: 1.45;
   color: inherit;
 }
+.ele-connect .ele-community a,
 .ele-connect .ele-featured a {
   display: inline-flex;
   align-items: center;
@@ -103,8 +105,4 @@
   text-decoration: underline;
   text-underline-offset: .24em;
 }
-.ele-connect .ele-featured a:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 3px;
-  border-radius: 3px;
-}
+.ele-connect .ele-community a { gap: .5rem; }

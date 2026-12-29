@@ -1,6 +1,7 @@
 """Comprehensive backend API, SEO/AEO, security header, and format round-trip tests."""
 from __future__ import annotations
 
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -545,6 +546,7 @@ def test_file_chooser_discloses_local_and_service_conversions_before_selection()
     assert "entire recording and filename" in client.get("/free-ringtone-maker").text
 
 
+DISCORD_PAGE = "https://elemusic.io/discord"
 OFFICIAL_PROFILES = (
     ("Instagram", "https://www.instagram.com/elemusiclabs/"),
     ("TikTok", "https://www.tiktok.com/@elemusiclabs"),
@@ -596,15 +598,16 @@ def test_official_profiles_in_house_order() -> None:
 
     assert len(same_as) == len(set(same_as))
     assert all(url not in same_as for _, url in LISTEN_LINKS)
+    assert DISCORD_PAGE not in same_as
     assert FEATURED_URL not in same_as
     assert not any(re.search(r"spotify|music\.apple|music\.amazon", url, re.I) for url in same_as)
 
 
 def test_social_profiles_and_listening_links_appear_once_per_public_page() -> None:
-    from app import __version__
-
     sprite = "/static/brand/ele-social.svg"
-    symbols = ET.fromstring(client.get(sprite).content)
+    artwork = client.get(sprite).raise_for_status().content
+    version = sha256(artwork).hexdigest()[:12]
+    symbols = ET.fromstring(artwork)
     icons = {node.get("id") for node in symbols.findall("{*}symbol")}
     sitemap = ET.fromstring(client.get("/sitemap.xml").content)
     paths = [loc.text.removeprefix("https://elemusic.studio") for loc in sitemap.findall(".//{*}loc")]
@@ -627,6 +630,11 @@ def test_social_profiles_and_listening_links_appear_once_per_public_page() -> No
         assert "Reddit (u/eleMusic)" in block[0]
         assert '<p class="ele-title" id="ele-stream-title">Listen to eleMusic</p>' in block[0]
         assert "coming soon" not in block[0].lower()
+        community, = tree.findall('./div[@class="ele-community"]/a')
+        assert community.get("href") == DISCORD_PAGE and html.count(f'href="{DISCORD_PAGE}"') == 1, path
+        assert community.get("target") == "_blank" and community.get("rel") == "noopener noreferrer"
+        assert "Discord for adult musicians" in "".join(community.itertext())
+        assert not re.search(r"discord\.gg/|discord\.com/(?:invite|channels)/", html)
         services = tree.findall(".//ul/li/a")
         assert [a.get("href") for a in services] == [url for _, url in LISTEN_LINKS]
         for link, (name, url) in zip(services, LISTEN_LINKS):
@@ -640,11 +648,12 @@ def test_social_profiles_and_listening_links_appear_once_per_public_page() -> No
         assert album.get("href") == FEATURED_URL and html.count(f'href="{FEATURED_URL}"') == 1
         assert album.get("rel") == "noopener" and album.get("aria-label") == FEATURED_LABEL
         assert album.text == "Hoy cerramos temprano"
-        for item, (name, _) in zip(links + services, OFFICIAL_PROFILES + LISTEN_LINKS):
+        profiles = OFFICIAL_PROFILES + (("Discord", DISCORD_PAGE),) + LISTEN_LINKS
+        for item, (name, _) in zip(links + [community] + services, profiles, strict=True):
             icon = name.lower().replace(" ", "")
             assert icon in icons
             assert item.find("svg").get("aria-hidden") == "true"
-            assert item.find("svg/use").get("href") == f"{sprite}?v={__version__}#{icon}"
+            assert item.find("svg/use").get("href") == f"{sprite}?v={version}#{icon}"
 
 
 def test_company_identity_matches_home_about_and_crawler_text() -> None:
@@ -663,6 +672,7 @@ def test_company_identity_matches_home_about_and_crawler_text() -> None:
     graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', about, re.S).group(1))["@graph"]
     assert [node for node in graph if node["@type"] == "Organization"] == [org]
     page = next(node for node in graph if node["@type"] == "AboutPage")
+    assert page["relatedLink"] == DISCORD_PAGE
     assert page["publisher"] == {"@id": org["@id"]}
     assert page["publisher"] in page["about"]
     for path in ("/", "/about", "/llms.txt", "/llms-full.txt"):
@@ -778,7 +788,12 @@ def test_social_faq_matches_visible_copy_and_crawler_references() -> None:
     home = client.get("/").text
     raw = re.search(r'<script type="application/ld\+json">(.*?)</script>', home, re.S)
     graph = json.loads(raw[1])["@graph"]
-    questions = next(n for n in graph if n["@type"] == "FAQPage")["mainEntity"]
+    faq = next(n for n in graph if n["@type"] == "FAQPage")
+    assert faq["relatedLink"] == DISCORD_PAGE
+    questions = faq["mainEntity"]
+    community, = [q for q in questions if "Discord" in q["name"]]
+    guidance = community["acceptedAnswer"]["text"]
+    assert "Adult musicians" in guidance and "without uploading" in guidance
     follow = next(q for q in questions if q["name"] == "Where can I follow eleMusic?")
     answer = follow["acceptedAnswer"]["text"]
     assert all(name in answer for name, _ in OFFICIAL_PROFILES)
@@ -787,9 +802,11 @@ def test_social_faq_matches_visible_copy_and_crawler_references() -> None:
     assert "On Amazon Music, start with Hoy cerramos temprano by eleMusic." in answer
     body = home.split("</head>")[1]
     assert follow["name"] in body and answer in body
+    assert community["name"] in body and guidance in body
     for path in ("/llms.txt", "/llms-full.txt"):
         text = client.get(path).text
         assert follow["name"] in text and answer in text
+        assert community["name"] in text and guidance in text and text.count(DISCORD_PAGE) == 1
         assert "## Listen to eleMusic" in text
         assert text.count(f"[{FEATURED_LABEL}]({FEATURED_URL})") == 1
         assert "[Listen to eleMusic on Amazon Music](https://music.amazon.com/artists/B0HY3SJ3HR/elemusic)" in text
