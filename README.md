@@ -4,6 +4,8 @@
 
 [**Open Free Studio in eleMusic Academy**](https://eletheory.com/studio) to play piano, edit a score or save a MIDI file without signing in. [Find middle C in a free lesson](https://eletheory.com/courses/piano/find-middle-c) for ages 13 and up. Families can [play free music games in eleMusic Kids](https://elekids.org/practice) for ages 4 to 12.
 
+**For school teachers** · [Set up eleMusic Classroom on school iPads](https://eletheory.com/schools). The separate monthly web plan includes Kids for ages 4 to 12 and all Academy courses for ages 13 and up. Choose 10 to 100 browser slots at $0.99 USD each per month, plus applicable tax. A set of 25 costs $24.75 per month before tax. Students use the paired profile without personal sign-ins. The public Studio editor remains free.
+
 If you started a project on elemusic.studio, [open your earlier draft](https://elemusic.studio/?studio=local) in the same browser. Save it as a Studio JSON project, then import it in Academy. Each site keeps a separate local draft.
 
 Want to practice a piece? [Isolate a choir part](https://elemusic.studio/choir-practice-tracks) or [learn one hand at a time](https://elemusic.studio/learn-piano-online) in the free editor. For a new recording, [compare one melody in six styles](https://elemusiclabs.com/custom-covers/#listen). Custom covers are a separate U.S. service, quoted individually for public release by eleMusic.

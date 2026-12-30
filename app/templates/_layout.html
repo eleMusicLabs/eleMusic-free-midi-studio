@@ -24,6 +24,7 @@
       {{ kids_link("Play free music games", "button quiet") }}
     </div>
   </div>
+  <p class="lesson-note">Teaching on school iPads? <a href="{{ learning.CLASSROOM }}">See eleMusic Classroom for Kids and Academy</a>.</p>
   <p class="lesson-note">No sign-in for these activities. The first two lessons in every <a href="https://eletheory.com/courses" target="_blank" rel="noopener noreferrer">Academy course</a> are free.</p>
 {%- endmacro %}
 {% macro related_services(placement) -%}
@@ -138,6 +139,7 @@
         <a href="https://elemusic.studio/?studio=local" target="_blank" rel="noopener noreferrer">Open an older draft on elemusic.studio</a>
         {% else %}
         <a href="/">Free MIDI Studio</a>
+        <a href="{{ learning.CLASSROOM }}" target="_blank" rel="noopener noreferrer">School teachers · Classroom plans</a>
         {% endif %}
         <a href="/choir-practice-tracks">Choir Practice Tracks</a>
         <a href="/practice-my-part">Part Breakdown &amp; Rehearsal</a>

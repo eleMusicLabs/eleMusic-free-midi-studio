@@ -48,6 +48,17 @@ def test_practice_answers_describe_the_visible_tool():
     assert f'property="og:url" content="{SITE_ORIGIN}{PLAYER}"' in launch
 
 
+def test_classroom_is_a_separate_school_option():
+    from app import learning
+
+    for path in ("/", "/about", "/songbook", "/learn-piano-online"):
+        assert f'href="{learning.CLASSROOM}"' in client.get(path).text
+    for path in ("/llms.txt", "/llms-full.txt"):
+        guide = client.get(path).text
+        assert learning.CLASSROOM in guide and "$24.75" in guide and "$0.99" in guide
+    assert "separate from Family and eleMusic All Access" in guide
+
+
 def test_workflows_are_discoverable_once():
     urls = [e.text for e in ET.fromstring(client.get("/sitemap.xml").text).iterfind(".//{*}loc")]
     for workflow in workflows.list_workflow_pages():
@@ -237,6 +248,8 @@ def test_academy_build_keeps_the_complete_editor_and_its_local_catalog(tmp_path)
     assert 'name="robots" content="index, follow' in page
     assert 'data-clean-rip-available="true"' in page
     assert 'src="/static/brand/favicon.svg?' in page
+    assert 'href="/schools"' in page and 'href="https://elemusic.studio/schools"' not in page
+    assert 'data-classroom' in (tmp_path / "static/app/free-studio.js").read_text()
     assert 'id="rt-clean-rip-privacy"' in page
     assert 'id="ms-practice-create"' not in page and 'name="google-site-verification"' not in page
     ids = lambda s: set(re.findall(r'\bid="([^"]+)"', s))

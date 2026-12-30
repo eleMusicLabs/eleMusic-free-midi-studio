@@ -6,6 +6,7 @@
 (function () {
   "use strict";
 
+  var classroom = document.documentElement.hasAttribute("data-classroom");
   var practice = null;
   var playbackGeneration = 0;
   var DOT = " \u00b7 ";
@@ -33,6 +34,7 @@
   }
 
   function apiUrl(path) {
+    if (classroom) throw Error("Classroom uses local tools only. Choose a PDF score, score image or MusicXML file.");
     return resolveApiBase() + path;
   }
 
@@ -959,7 +961,7 @@
 
   function openLocalDraftDb() {
     return new Promise(function (resolve) {
-      if (!window.indexedDB) { resolve(null); return; }
+      if (classroom || !window.indexedDB) { resolve(null); return; }
       try {
         var req = window.indexedDB.open("elemusic-free-midi-studio-v1", 1);
         req.onupgradeneeded = function () {
@@ -6251,7 +6253,7 @@
       renderSongbookCards();
       return;
     }
-    fetch(resolveApiBase() ? "/static/templates/catalog.json" : apiUrl("/api/templates"))
+    fetch(classroom || resolveApiBase() ? "/static/templates/catalog.json" : apiUrl("/api/templates"))
       .then(function (r) { return r.json(); })
       .then(function (data) {
         if (data && data.ok && Array.isArray(data.templates)) {
@@ -7644,7 +7646,7 @@
     } else {
       startupScoreSuperseded = true;
     }
-    var primaryUrl = resolveApiBase()
+    var primaryUrl = classroom || resolveApiBase()
       ? ("/static/templates/" + encodeURIComponent(tplId) + ".json")
       : apiUrl("/api/templates/" + encodeURIComponent(tplId));
     return fetch(primaryUrl)
@@ -9293,7 +9295,7 @@
     switchMsDeck("keys", true);
     connectWebMidiControllers(false);
     var pianoEntry = window.location.hash === "#ms-keys-deck" && !window.location.search && ["/", "/studio"].includes(window.location.pathname);
-    consumeWorkflowLaunchParams();
+    if (!classroom) consumeWorkflowLaunchParams();
 
     if (window.ResizeObserver && dom.byId("web-midi-canvas")) {
       new ResizeObserver(function () { drawWebPianoRoll(); }).observe(dom.byId("web-midi-canvas"));

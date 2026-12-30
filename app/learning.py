@@ -12,6 +12,7 @@ class Lesson(NamedTuple):
         return "https://eletheory.com/courses/" + self.path
 
 
+CLASSROOM = "https://eletheory.com/schools"
 ACADEMY_STUDIO = "https://eletheory.com/studio"
 KIDS_GAMES = "https://elekids.org/practice"
 PIANO = Lesson("piano/find-middle-c", "Find middle C", "Look for a pair of black keys. Try the white key just to their left.")
