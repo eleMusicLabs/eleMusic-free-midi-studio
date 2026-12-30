@@ -2,22 +2,30 @@
 
 **eleMusic: Technology for Musicians**
 
+[**Open Free Studio in eleMusic Academy**](https://eletheory.com/studio) to play piano, edit a score or save a MIDI file without signing in. [Find middle C in a free lesson](https://eletheory.com/courses/piano/find-middle-c) for ages 13 and up. Families can [play free music games in eleMusic Kids](https://elekids.org/practice) for ages 4 to 12.
+
+If you started a project on elemusic.studio, [open your earlier draft](https://elemusic.studio/?studio=local) in the same browser. Save it as a Studio JSON project, then import it in Academy. Each site keeps a separate local draft.
+
 Want to practice a piece? [Isolate a choir part](https://elemusic.studio/choir-practice-tracks) or [learn one hand at a time](https://elemusic.studio/learn-piano-online) in the free editor. For a new recording, [compare one melody in six styles](https://elemusiclabs.com/custom-covers/#listen). Custom covers are a separate U.S. service, quoted individually for public release by eleMusic.
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25079229.svg)](https://doi.org/10.5281/zenodo.25079229)
 
 [![CI](https://github.com/eleMusicLabs/eleMusic-free-midi-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/eleMusicLabs/eleMusic-free-midi-studio/actions/workflows/ci.yml)
-[![Live Web App](https://img.shields.io/badge/Live_App-elemusic.studio-2563eb?style=flat-square)](https://elemusic.studio)
+[![Live Web App](https://img.shields.io/badge/Live_App-eleMusic_Academy-2563eb?style=flat-square)](https://eletheory.com/studio)
 [![Hugging Face Space](https://img.shields.io/badge/Hugging_Face-Interactive_Space-f59e0b?style=flat-square)](https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio)
 [![License: MIT](https://img.shields.io/badge/License-MIT-16a34a?style=flat-square)](LICENSE)
 
-**Live Web App:** [https://elemusic.studio](https://elemusic.studio) | **Hugging Face Space:** [elemusic/eleMusic-free-midi-studio](https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio) | **Organization:** [eleMusicLabs](https://github.com/eleMusicLabs)
+**Live Web App** [Free Studio in Academy](https://eletheory.com/studio) | **Hugging Face Space:** [elemusic/eleMusic-free-midi-studio](https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio) | **Organization:** [eleMusicLabs](https://github.com/eleMusicLabs)
 
 **eleMusic Free MIDI Studio** is a standalone, 100% free, zero-AI browser multi-track MIDI workstation, VexFlow 4.2.5 Double-Bar Piano Grand Staff sheet music editor, PDF/MusicXML/MIDI score importer, computer keyboard + hardware Web MIDI controller console, and unrestricted `.midi` / `.mid` + printable Vector PDF & MusicXML exporter.
 
 ---
 
 Adult musicians can [play ear games and trade feedback on the eleMusic Discord](https://elemusic.io/discord). Try two bass lines under your own melody and ask which one gives it more room.
+
+## Hear your own MIDI as a recording
+
+If you are 18 or older, export a MIDI file with a pitched part and 8 seconds to 5 minutes of music you wrote. [Open the file importer in Create](https://create.elemusiclabs.com/local-import), select your file and review the notes. Where available, Creative arrangement makes a private take that can change the melody or timing. Review the credit price before approval. Eligible new users may receive [6 free credits on their first verified Google or Apple sign-in](https://create.elemusiclabs.com/terms). Opening Create sends no MIDI.
 
 ## Privacy and sharing
 
