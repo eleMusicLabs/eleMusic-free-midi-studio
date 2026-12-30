@@ -56,6 +56,12 @@ def test_classroom_is_a_separate_school_option():
     for path in ("/llms.txt", "/llms-full.txt"):
         guide = client.get(path).text
         assert learning.CLASSROOM in guide and "$24.75" in guide and "$0.99" in guide
+        assert "10 to 100 devices" in guide and "10 to 100 browser profiles" not in guide
+        assert "Each code works once and expires after 10 minutes." in guide
+        assert "Personal in-app purchases remain separate." in guide
+    for markup in (guide, client.get("/about").text):
+        assert "one browser profile, one Kids app and one Academy app on the same device" in markup
+        assert "compatible, approved version" in markup
     assert "separate from Family and eleMusic All Access" in guide
 
 

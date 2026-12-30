@@ -673,7 +673,7 @@ LLMS_TXT = f"""# eleMusic Free MIDI Studio (elemusic.studio)
 
 ## Can I set up a whole class of iPads?
 
-[eleMusic Classroom for school teachers]({learning.CLASSROOM}) covers Kids for ages 4 to 12 and all 16 Academy courses for ages 13 and up. Pair 10 to 100 browser profiles at $0.99 USD per device per month, plus applicable tax. A cart of 25 iPads costs $24.75 a month before tax. The plan renews monthly until canceled. Students need no individual sign-in. Progress in Academy belongs to the shared profile. Classroom is separate from Family and eleMusic All Access. The public Studio editor stays free.
+[eleMusic Classroom for school teachers]({learning.CLASSROOM}) covers Kids for ages 4 to 12 and all 16 Academy courses for ages 13 and up. Teens need guardian permission. Pair 10 to 100 devices at $0.99 USD per device per month, plus applicable tax. A cart of 25 iPads costs $24.75 a month before tax. The plan renews monthly until canceled. One slot covers one browser profile, one Kids app and one Academy app on the same device. Use the initial code or scan the QR code in Safari. For each additional app or browser on that device, the teacher selects Link in the dashboard. Each code works once and expires after 10 minutes. App access requires a compatible, approved version. Personal in-app purchases remain separate. Students need no individual sign-in. Classroom is separate from Family and eleMusic All Access. The public Studio editor stays free.
 
 ## Which free music tool should I open?
 
