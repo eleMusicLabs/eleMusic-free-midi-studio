@@ -6,6 +6,7 @@ All outward strings maintain zero em/en dashes.
 """
 from __future__ import annotations
 
+from . import learning
 from . import seo_content as SEO
 
 WORKFLOW_PAGES: dict[str, dict] = {
@@ -942,33 +943,33 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "slug": "mp3-to-sheet-music",
         "path": "/mp3-to-sheet-music",
         "nav_label": "WAV & MP3 to Sheet Music",
-        "kicker": "Free Browser WAV Melody Importer · Plus 93-Instrument MP3 to Sheet Music in Create",
+        "kicker": "Free WAV melody editor · Audio to MIDI in Academy",
         "h1": "WAV Melody & MP3 to Sheet Music (PDF, MusicXML & MIDI)",
         "page_title": "WAV Melody & MP3 to Sheet Music (PDF & MIDI) | eleMusic",
         "page_description": (
-            "Import a WAV melody, MIDI, MusicXML, or PDF free in your browser to export PDF, MusicXML, and MIDI, or arrange your own MP3 across 93 instruments in Create."
+            "Edit a WAV melody or score and export PDF, MusicXML or MIDI for free. Transcribe an MP3 in Academy or explore optional arrangements in Academy Scores."
         ),
         "lead": (
-            "For a single melody in a PCM WAV file, use the free importer below. You can edit the notes and export "
-            "PDF, MusicXML or MIDI. For an MP3 recording of a song you wrote and own, use the separate eleMusic Create app. "
-            "Preview the arrangement free and review the credit cost before unlocking downloads."
+            "Use the importer below for a single melody in a PCM WAV file or a written score. "
+            "For an MP3, M4A or FLAC recording, follow the Academy link below to transcribe the notes on your device. "
+            "Open the MIDI in Free Studio to edit and print the score."
         ),
         "drop_title": "Drop a .WAV Melody, .MID, .MusicXML, or .PDF Score Free (Zero Login)",
-        "drop_hint": "PDFs stay on this device. Studio receives other supported files and their names for conversion. For a full MP3 you wrote and own, see the separate Create guide below.",
+        "drop_hint": "PDFs stay on this device. Studio receives other supported files and their names for conversion.",
         "accept": ".wav,audio/wav,.mid,.midi,.musicxml,.mxl,.pdf,.abc",
         "button_label": "Choose WAV Melody or Score",
         "launch_href": "/?launch=import-dialog&view=sheet",
         "launch_label": "Open Free Sheet Music Editor",
         "handoff_view": "sheet",
         "create_guide_url": "https://elemusiclabs.com/mp3-to-sheet-music/?utm_source=elemusic.studio&utm_medium=referral&utm_campaign=free_midi_studio&utm_content=workflow_mp3_to_sheet_music_guide",
-        "create_guide_label": "Explore 93-Instrument MP3 to Sheet Music in eleMusic Create",
-        "specs_heading": "Audio & Score to Sheet Music: Free MIDI Studio vs. eleMusic Create",
+        "create_guide_label": "Read the guide to free transcription and Academy Scores arrangements",
+        "specs_heading": "Free editing, transcription and optional arrangements",
         "specs": [
             ("Free at elemusic.studio (Zero Login, Zero AI)", "PCM .wav melody import, on-device PDF & photo score OMR, MusicXML/MIDI Grand Staff editor, 61-key LED piano lessons, Practice my part, and free Vector PDF / MusicXML 4.0 / 480 PPQ .midi export"),
-            ("MP3, M4A, WAV & FLAC in eleMusic Create", "Sheet Music -> Arrange a recording reads your own compositions locally on your device (covers excluded) and previews a scrollable score with piano guides for free"),
-            ("93 Transposing & Concert Instruments (Create)", "Automatic written keys, clefs, and MusicXML transpose tags for B-flat trumpet, alto & tenor sax, clarinet, horn in F, viola (alto clef), cello, violin, flute, guitar, and grand-staff piano"),
-            ("Four Arrangement Styles & Lyrics (Create)", "Single-line Melody, Lead sheet with estimated chord symbols, two-hand Piano accompaniment, or up to a 10-part Orchestra sketch, plus up to 4 verses of engraved lyrics"),
-            ("Pricing & 30-Day Key Changes", "elemusic.studio is 100% free ($0); in eleMusic Create, preview and practice audio are free, and 2 credits unlock PDF, MusicXML, and MIDI for one arrangement with 30 days of key changes included"),
+            ("Free audio to MIDI in Academy", "Choose an MP3, M4A, WAV or FLAC recording you made or have permission to use. Review the notes and save MIDI without signing in."),
+            ("93 instrument profiles in Academy Scores", "Automatic written keys, clefs, and MusicXML transpose tags for B-flat trumpet, alto & tenor sax, clarinet, horn in F, viola (alto clef), cello, violin, flute, guitar, and grand-staff piano"),
+            ("Four arrangement styles in Academy Scores", "Single-line Melody, Lead sheet with estimated chord symbols, two-hand Piano accompaniment, or up to a 10-part Orchestra sketch, plus up to 4 verses of engraved lyrics"),
+            ("Optional arrangement in Academy Scores", SEO.SCORES_ARRANGEMENT),
         ],
         "steps_heading": "How to Turn a Melody Recording or Score into Printable Sheet Music",
         "steps": [
@@ -981,8 +982,8 @@ WORKFLOW_PAGES: dict[str, dict] = {
                 "text": "Use Split View (VexFlow 4.2.5 Grand Staff + Piano Roll) and Clean Score to align barlines, set key and time signatures, and audition playback across 19 instruments.",
             },
             {
-                "name": "Export Free PDF, MusicXML & MIDI (or Arrange Full MP3s in Create)",
-                "text": "Download Multi-Page Vector PDF, MusicXML 4.0 (.musicxml / .mxl), and Format-1 480 PPQ .midi free here. For full MP3, M4A, WAV, or FLAC recordings you wrote and own, use Arrange a recording in eleMusic Create for 93-instrument transposing parts and four-verse lyrics.",
+                "name": "Export PDF, MusicXML or MIDI for free",
+                "text": "Choose PDF to print the score, MusicXML to keep editing the notation, or MIDI to work in a sequencer. Free Studio exports all three without an account.",
             },
         ],
         "faqs": [
@@ -992,15 +993,19 @@ WORKFLOW_PAGES: dict[str, dict] = {
             },
             {
                 "q": "How do I convert a full MP3, M4A, or FLAC song I wrote into transposing sheet music?",
-                "a": "Full MP3, M4A, WAV, and FLAC song-to-sheet-music arrangement lives in eleMusic Create (see https://elemusiclabs.com/mp3-to-sheet-music/). In Sheet Music -> Arrange a recording, your raw audio stays locally on your device while you preview a scrollable score across 93 instruments and four arrangement styles (Melody, Lead sheet, Piano, Orchestra) for free, align up to four verses of lyrics, and unlock PDF, MusicXML, and MIDI for 2 credits with 30 days of key changes included.",
+                "a": SEO.SCORES_ARRANGEMENT,
+                "guide": learning.SCORES,
+                "label": "Open Academy Scores",
             },
             {
-                "q": "Does either tool split or transcribe copyrighted cover MP3 recordings?",
-                "a": "No. Free MIDI Studio does not separate mixed stereo MP3 songs into singers or instruments, and Arrange a recording in eleMusic Create is strictly for compositions you wrote and recordings you own (third-party covers are excluded). If you already have a PDF, MusicXML, or MIDI score and want free part isolation, open Practice my part at https://elemusic.studio/?practice=1.",
+                "q": "Can I isolate a singer or instrument in a mixed MP3?",
+                "a": "No. The free transcriber estimates notes from a recording. To hear a singer or instrument separately, start with a PDF, MusicXML or MIDI score with separate parts and choose Practice my part.",
+                "guide": "/?practice=1",
+                "label": "Open Practice my part",
             },
             {
                 "q": "Which notation apps and DAWs open the exported files?",
-                "a": "Both elemusic.studio and eleMusic Create export standard PDF scores for printing or tablet music stands, MusicXML (.musicxml) for MuseScore, Dorico, Sibelius, and Finale, and standard MIDI (.mid / .midi) for Logic Pro, Ableton Live, FL Studio, Reaper, Cubase, and GarageBand.",
+                "a": "Free MIDI Studio and Academy Scores export standard PDF scores for printing or tablet music stands, MusicXML (.musicxml) for MuseScore, Dorico, Sibelius, and Finale, and standard MIDI (.mid / .midi) for Logic Pro, Ableton Live, FL Studio, Reaper, Cubase, and GarageBand.",
             },
         ],
     },

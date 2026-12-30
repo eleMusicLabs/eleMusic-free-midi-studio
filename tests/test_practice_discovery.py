@@ -102,6 +102,35 @@ def test_score_tools_reachable_without_opening_a_file():
     assert f'href="{learning.TRANSCRIBE}"' in client.get("/mp3-to-sheet-music").text
 
 
+def test_mp3_guide_distinguishes_free_transcription_and_optional_scores():
+    from app import learning
+
+    path = "/mp3-to-sheet-music"
+    guide = client.get(path).text
+    assert 'data-handoff-view="sheet"' in guide and 'href="/?launch=import-dialog&amp;view=sheet"' in guide
+    assert 'accept=".wav,audio/wav,.mid,.midi,.musicxml,.mxl,.pdf,.abc"' in guide
+    about = client.get("/about").text
+    for dest in (learning.TRANSCRIBE, learning.SCORES):
+        assert f'href="{dest}"' in guide
+        assert f'href="{dest}"' in about
+    assert "save MIDI without signing in" in guide
+    assert "eleMusic Create arranges your own MP3" not in about
+    nodes = graph(guide)
+    questions = nodes[SITE_ORIGIN + path + "#faq"]["mainEntity"]
+    answer, = (item["acceptedAnswer"]["text"] for item in questions if "transposing sheet music" in item["name"])
+    assert "Adults 18 and up" in answer and "Academy Scores" in answer
+    assert "music you wrote and a recording you own" in answer and "Third-party covers are excluded" in answer
+    assert "Two credits" in answer and "one arrangement" in answer and "30 days" in answer
+    assert answer in html.unescape(guide.split("<main", 1)[1])
+    for url in ("/", "/llms.txt", "/llms-full.txt"):
+        page = html.unescape(client.get(url).text)
+        assert answer in page, url
+        assert "MP3-to-sheet-music score in eleMusic Create" not in page
+    assert "Sheet Music -> Arrange a recording" not in html.unescape(guide)
+    assert "93-Instrument MP3 to Sheet Music in eleMusic Create" not in guide
+    assert all("Create" not in step["name"] + step["text"] for step in nodes[SITE_ORIGIN + path + "#howto"]["step"])
+
+
 def test_public_sitemap_is_reachable_without_scripts_or_a_file():
     tree = ET.fromstring(client.get("/sitemap.xml").content)
     paths = [node.text.removeprefix(SITE_ORIGIN) for node in tree.iterfind(".//{*}loc")]
