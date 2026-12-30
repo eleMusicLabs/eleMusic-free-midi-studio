@@ -89,6 +89,10 @@
         <button type="button" class="pr-quiet" id="ms-practice-save" title="Save every track with its labels as a Studio JSON project">Save project</button>
       </div>
     </div>
+    <div class="lesson-actions">
+      {{ lesson_link(learning.EAR, "practice", "Train your ear · Academy 13+", "button gold-btn small-btn") }}
+      {{ kids_link("Play Kids games", "button quiet small-btn") }}
+    </div>
     {% if create_public %}
     <p class="pr-sub">Working on a song you wrote? Download your MIDI, then <a id="ms-practice-create" target="_blank" rel="noopener noreferrer" href="https://create.elemusiclabs.com/daw?utm_source=free_midi_studio&amp;utm_content=practice_parts#guide-file">open it in eleMusic Create &#8599;</a>.</p>
     {% endif %}

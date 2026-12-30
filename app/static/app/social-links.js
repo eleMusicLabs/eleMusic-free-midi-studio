@@ -4,6 +4,23 @@
   if (navigator.globalPrivacyControl || [navigator.doNotTrack, window.doNotTrack, navigator.msDoNotTrack]
       .some(value => value === "1" || value === "yes")) return;
 
+  // Only the fixed Studio placement goes to a public Academy lesson. No song,
+  // share token, incoming tags, identifiers or editor state leave with the link.
+  if (!location.pathname.startsWith("/s/")) {
+    const source = location.pathname === "/studio" ? "academy_studio"
+      : location.hostname.endsWith(".hf.space") ? "huggingface_space" : "elemusic.studio";
+    for (const link of document.querySelectorAll("a[data-academy]")) {
+      const url = new URL(link.href);
+      if (url.origin !== "https://eletheory.com" || !url.pathname.startsWith("/courses/") ||
+          url.search || url.hash || !/^[a-z_]{1,24}$/.test(link.dataset.academy)) continue;
+      url.search = new URLSearchParams({
+        utm_source: source, utm_medium: source === "academy_studio" ? "internal" : "referral",
+        utm_campaign: "free_lessons", utm_content: link.dataset.academy
+      });
+      link.href = url.href;
+    }
+  }
+
   const incoming = new URLSearchParams(location.search);
   const campaign = new URLSearchParams();
   for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_id"]) {

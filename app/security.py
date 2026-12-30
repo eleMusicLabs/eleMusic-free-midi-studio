@@ -89,6 +89,14 @@ TRUSTED_HF_SPACE_HOSTS = frozenset({
 })
 
 
+# Only the public editor calls these endpoints. Academy credentials are never
+# requested, and no wildcard, subdomain or arbitrary port is trusted.
+ACADEMY_EDITOR_ROUTES = frozenset({
+    "/api/import", "/api/export/midi", "/api/export/mxl", "/api/export/abc",
+    "/api/score/clean", "/api/share", "/api/ringtone/transcribe",
+})
+
+
 def client_ip(request: Request) -> str:
     if os.environ.get("TRUST_CF_CONNECTING_IP", "").strip() == "1" and request.headers.get("cf-ray", "").strip():
         cf_ip = request.headers.get("cf-connecting-ip", "").strip()
@@ -111,8 +119,16 @@ class SecurityMiddleware(BaseHTTPMiddleware):
         host = _extract_host(request.headers.get("x-forwarded-host") or request.headers.get("host") or "")
         proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip().lower()
         origin = request.headers.get("origin", "").strip()
-        origin_host = (urlsplit(origin).hostname or "").lower() if origin and origin != "null" else ""
-        trusted_hf_cors = request.url.path.startswith("/api/") and _is_trusted_hf_space_host(origin_host)
+        try:
+            origin_host = (urlsplit(origin).hostname or "").lower() if origin and origin != "null" else ""
+        except ValueError:
+            origin_host = ""
+        trusted_editor = (
+            origin == "https://eletheory.com" and request.url.path in ACADEMY_EDITOR_ROUTES
+        ) or (
+            request.url.path.startswith("/api/") and _is_trusted_hf_space_host(origin_host)
+            and origin == "https://" + origin_host
+        )
 
         # Canonicalize www.elemusic.studio -> https://elemusic.studio
         if host == "www.elemusic.studio":
@@ -121,11 +137,13 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                 target += f"?{request.url.query}"
             return RedirectResponse(url=target, status_code=301)
 
-        if request.method == "OPTIONS" and trusted_hf_cors:
+        if request.method == "OPTIONS" and trusted_editor:
             preflight = Response(status_code=204)
             preflight.headers["Access-Control-Allow-Origin"] = f"https://{origin_host}"
             preflight.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
-            preflight.headers["Access-Control-Allow-Headers"] = "Content-Type, X-File-Name, X-Start-Sec, X-Duration-Sec, X-Auto-Hook"
+            preflight.headers["Access-Control-Allow-Headers"] = "Content-Type, X-File-Name"
+            if request.url.path == "/api/ringtone/transcribe":
+                preflight.headers["Access-Control-Allow-Headers"] += ", X-Start-Sec, X-Duration-Sec, X-Auto-Hook"
             if request.url.path == "/api/import":
                 preflight.headers["Access-Control-Allow-Headers"] += ", X-Practice-Parts"
             preflight.headers["Access-Control-Max-Age"] = "86400"
@@ -139,7 +157,7 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                     status_code=429,
                 )
             sec_fetch_site = request.headers.get("sec-fetch-site", "").strip().lower()
-            if origin == "null" or (sec_fetch_site == "cross-site" and not trusted_hf_cors):
+            if origin == "null" or (sec_fetch_site == "cross-site" and not trusted_editor):
                 return JSONResponse(
                     {"ok": False, "error": "origin_refused", "message": "Cross-origin POST requests are not allowed."},
                     status_code=403,
@@ -149,7 +167,7 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                 allowed_hosts = {host, canon_host}
                 if host in ("localhost", "127.0.0.1", "::1", "testserver"):
                     allowed_hosts.update({"localhost", "127.0.0.1", "::1", "testserver"})
-                if (not origin_host) or (host and origin_host not in allowed_hosts and not trusted_hf_cors):
+                if (not origin_host) or (host and origin_host not in allowed_hosts and not trusted_editor):
                     return JSONResponse(
                         {"ok": False, "error": "origin_refused", "message": "Cross-origin POST requests are not allowed."},
                         status_code=403,
@@ -157,7 +175,7 @@ class SecurityMiddleware(BaseHTTPMiddleware):
 
         is_hf_space = host.endswith(".hf.space") or bool(os.environ.get("SPACE_ID"))
         response = await call_next(request)
-        if trusted_hf_cors:
+        if trusted_editor:
             response.headers["Access-Control-Allow-Origin"] = f"https://{origin_host}"
             response.headers["Vary"] = "Origin"
         if is_hf_space:

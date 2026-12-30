@@ -842,7 +842,7 @@ def test_links_to_elemusiclabs_carry_utm_content_per_placement() -> None:
     home = client.get("/").text
     base = "utm_source=elemusic.studio&amp;utm_medium=referral&amp;utm_campaign=free_midi_studio&amp;utm_content="
     assert 'href="https://create.elemusiclabs.com/login?' + base + 'home_card"' in home
-    assert 'href="https://elemusiclabs.com/midi-studio/?' + base + 'midi_export"' in home
+    assert 'data-academy="export"' in home and "utm_content=midi_export" not in home
     assert 'href="https://elemusiclabs.com/midi-studio/?' + base + 'home_card_guide"' in home
     assert 'href="https://elemusiclabs.com/create/?' + base + 'home_guide"' in home
     ringtone = client.get("/free-ringtone-maker").text
@@ -854,7 +854,7 @@ def test_links_to_elemusiclabs_carry_utm_content_per_placement() -> None:
 def test_create_links_offer_direct_signup_across_pages_and_crawler_text() -> None:
     signup = "https://create.elemusiclabs.com/login?utm_source=elemusic.studio&amp;utm_medium=referral&amp;utm_campaign=free_midi_studio&amp;utm_content="
     home = client.get("/").text
-    assert 'class="nav-pill-studio" href="' + signup + 'header"' in home
+    assert 'class="nav-academy" href="https://eletheory.com/courses/piano/find-middle-c"' in home
     assert signup + 'footer" target="_blank" rel="noopener">Open eleMusic Create</a>' in home
     assert signup + 'home_card"' in home and "Open the album composer" in home
     assert 'href="https://create.elemusiclabs.com/account"' in home
@@ -862,7 +862,7 @@ def test_create_links_offer_direct_signup_across_pages_and_crawler_text() -> Non
     about = client.get("/about").text
     assert signup + 'about"' in about and "<td>Paid credits</td>" in about
     assert "Paid Plans &amp; Create Credits" not in about
-    assert "Free U.S. adult waitlist" in about  # Separate Kids program.
+    assert "Free games without sign-in" in about and "Optional paid Family room" in about
     locations = re.findall(r"<loc>https://elemusic.studio([^<]+)</loc>", client.get("/sitemap.xml").text)
     assert "/" in locations and "/songbook/jingle-bells" in locations
     for path in [*locations, "/llms.txt", "/llms-full.txt"]:
@@ -871,7 +871,10 @@ def test_create_links_offer_direct_signup_across_pages_and_crawler_text() -> Non
             assert old not in page.lower(), (path, old)
         assert "https://create.elemusiclabs.com/login" in page, path
         if path in locations:
-            assert signup + 'header"' in page and signup + 'footer"' in page, path
+            header = page.split("<header", 1)[1].split("</header>", 1)[0]
+            assert "https://eletheory.com/courses/piano/find-middle-c" in header
+            assert 'href="https://elekids.org/practice"' in header
+            assert "create.elemusiclabs.com" not in header and signup + 'footer"' in page, path
     assert "waitlist" not in (ROOT_DIR / "app/static/app/free-studio.js").read_text().lower()
 
 
@@ -935,3 +938,26 @@ def test_editor_separates_free_editing_from_prompt_to_midi_and_stems() -> None:
     assert 'href="https://create.elemusiclabs.com/midi-stems"' in body
     assert 'href="https://create.elemusiclabs.com/mcp-setup"' in body
     assert "stem_session=true" in body and "stem_session=true" in client.get("/llms-full.txt").text
+
+
+def test_academy_conversions_are_origin_scoped_without_credentials():
+    from app.security import ACADEMY_EDITOR_ROUTES
+
+    academy = "https://eletheory.com"
+    for path in ACADEMY_EDITOR_ROUTES:
+        preflight = client.options(path, headers={"Origin": academy, "Access-Control-Request-Method": "POST"})
+        assert preflight.status_code == 204
+        assert preflight.headers["access-control-allow-origin"] == academy
+        assert "access-control-allow-credentials" not in preflight.headers
+        allowed = preflight.headers["access-control-allow-headers"]
+        assert ("X-Practice-Parts" in allowed) == (path == "/api/import")
+        assert ("X-Auto-Hook" in allowed) == (path == "/api/ringtone/transcribe")
+    for bad in ("null", "http://eletheory.com", "https://eletheory.com:444", "https://eletheory.com.example.org"):
+        headers = {"Origin": bad, "Sec-Fetch-Site": "cross-site"}
+        assert "access-control-allow-origin" not in client.options("/api/import", headers=headers).headers
+        assert client.post("/api/import", headers=headers).status_code == 403
+    assert "access-control-allow-origin" not in client.options("/api/session/analyze", headers={"Origin": academy}).headers
+    session = client.get("/api/templates/ode-to-joy").json()["session"]
+    response = client.post("/api/export/midi", json=session, headers={"Origin": academy, "Sec-Fetch-Site": "cross-site"})
+    assert response.headers["access-control-allow-origin"] == academy
+    assert response.status_code == 200 and response.content.startswith(b"MThd")

@@ -21,6 +21,8 @@
       <a class="button quiet" href="/?practice=1">Open Practice My Part Mixer</a>
     </div>
 
+    {{ learning_pair(learning.PIANO, "songbook") }}
+
     {% for category_name, entries in grouped_entries %}
     <h2>{{ category_name }}</h2>
     <div class="wf-related-grid">
@@ -53,7 +55,7 @@
       To play along with the accompaniment, <a href="/minus-one-practice-track-maker">mute just your part</a>.
     </p>
 
-    <h2>Produce Full Studio Songs &amp; Albums or Stream 24/7 Originals</h2>
+    <h2>More from eleMusic</h2>
     {{ related_services("songbook_hub") }}
   </article>
 </main>

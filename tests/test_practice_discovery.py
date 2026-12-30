@@ -160,7 +160,8 @@ def test_open_source_space_includes_free_rehearsal(tmp_path, monkeypatch):
     assert 'name="elemusic-api-origin" content="https://elemusic.studio"' in page
     assert page.count('name="robots"') == 1 and "noindex, follow" in page
     assert "eleMusic: Technology for Musicians" in page.split("<footer", 1)[1]
-    assert '<link rel="canonical" href="https://elemusic.studio/">' in page
+    assert '<link rel="canonical" href="https://eletheory.com/studio">' in page
+    assert 'href="https://eletheory.com/studio">Free Studio at Academy' in page
     assert f'href="{SITE_ORIGIN}{GUIDE}"' in page
     assert 'id="ms-practice-open"' in page and 'id="ms-practice-create"' not in page
     assert page.count('href="https://elemusic.io/discord"') == 1
@@ -189,3 +190,58 @@ def test_practice_previews_show_the_rehearsal_score():
             assert f'"{tag}" content="{SITE_ORIGIN}{image}?v={__version__}"' in markup
             assert f'"{tag}:alt" content="Practice my part' in markup
     assert graph(client.get(GUIDE).text)[SITE_ORIGIN + GUIDE + "#tool"]["image"] == SITE_ORIGIN + image
+
+
+def test_public_learning_paths_and_answers_do_not_depend_on_javascript():
+    from app import learning
+    from app.seo_content import LEARNING_FAQS
+
+    assert set(learning.GUIDES) == set(workflows.WORKFLOW_PAGES)
+    assert set(learning.SONGS) == set(LESSONS)
+    for path, lesson in [
+        ("/", learning.PIANO), ("/songbook", learning.PIANO), ("/about", learning.PIANO),
+        *(("/" + slug, lesson) for slug, lesson in learning.GUIDES.items()),
+        *(("/songbook/" + slug, lesson) for slug, lesson in learning.SONGS.items()),
+    ]:
+        markup = client.get(path).raise_for_status().text
+        pair = markup.split('<div class="learning-pair">', 1)[1].split('<p class="lesson-note">', 1)[0]
+        assert lesson.title in pair and f'href="{lesson.url}"' in pair, path
+        assert 'href="https://elekids.org/practice"' in pair, path
+        assert pair.count('rel="noopener noreferrer"') == 2
+        assert "Ages 13+" in pair and "Ages 4 to 12" in pair
+    home = client.get("/").text
+    faq = next(n for n in graph(home).values() if n["@type"] == "FAQPage")
+    visible = html.unescape(home.split('id="faq-heading"')[1].split("</section>")[0])
+    for item in LEARNING_FAQS:
+        entry = next(q for q in faq["mainEntity"] if q["name"] == item["q"])
+        assert entry["acceptedAnswer"]["text"] == item["a"]
+        assert item["a"] in visible and item["guide"] in visible
+        for guide in ("/llms.txt", "/llms-full.txt"):
+            text = client.get(guide).text
+            assert item["a"] in text and item["guide"] in text
+
+
+def test_academy_build_keeps_the_complete_editor_and_its_local_catalog(tmp_path):
+    from tools.export_space import ASSETS, export
+
+    export(tmp_path, academy=True)
+    page = (tmp_path / "studio/index.html").read_text()
+    assert 'rel="canonical" href="https://eletheory.com/studio"' in page
+    assert 'property="og:url" content="https://eletheory.com/studio"' in page
+    assert 'name="elemusic-api-origin" content="https://elemusic.studio"' in page
+    assert 'href="https://elemusic.studio/?studio=local"' in page
+    assert 'href="https://eletheory.com/studio?practice=1"' in page
+    assert 'name="robots" content="index, follow' in page
+    assert 'data-clean-rip-available="true"' in page
+    assert 'src="/static/brand/favicon.svg?' in page
+    assert 'id="rt-clean-rip-privacy"' in page
+    assert 'id="ms-practice-create"' not in page and 'name="google-site-verification"' not in page
+    ids = lambda s: set(re.findall(r'\bid="([^"]+)"', s))
+    assert ids(client.get("/").text) - {"ms-practice-create"} <= ids(page)
+    assert graph(page)[SITE_ORIGIN + "/#app"]["url"] == "https://eletheory.com/studio"
+    catalog = json.loads((tmp_path / "static/templates/catalog.json").read_text())
+    assert len(catalog["templates"]) == 24
+    for song in catalog["templates"]:
+        assert (tmp_path / ("static/templates/" + song["id"] + ".json")).is_file()
+    for name in ASSETS:
+        assert (tmp_path / "static" / name).read_bytes() == (ROOT / "app/static" / name).read_bytes()

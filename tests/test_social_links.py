@@ -51,7 +51,7 @@ def test_discord_link_stays_accessible_and_untagged(page, live_server_url, path,
 def test_choir_guide_to_practice_and_create(page, live_server_url):
     visit = TAGS.replace("source=x", "source=twitter") + "&email=ignore&code=secret"
     page.goto(live_server_url + "/choir-practice-tracks?" + visit)
-    assert page.locator(".nav-pill-studio").get_attribute("href") == CREATE + "/login?" + TAGS
+    assert page.locator(".footer-create").get_attribute("href") == CREATE + "/login?" + TAGS
     page.locator(".wf-cta-row a").click()
     pw.expect(page.locator("#ms-practice-panel")).to_be_visible()
     assert page.url == live_server_url + "/?practice=1"
@@ -97,16 +97,16 @@ def test_dynamic_guide_links_only_target_approved_destinations(page, live_server
 def test_bad_tags_and_opt_out_keep_ordinary_referrals(page, live_server_url):
     url = live_server_url + "/online-midi-editor?"
     page.goto(url)
-    original = page.locator(".nav-pill-studio").get_attribute("href")
+    original = page.locator(".footer-create").get_attribute("href")
     assert "utm_source=elemusic.studio" in original
     for query in (TAGS + "&utm_source=reddit", TAGS + "&utm_campaign=dup", TAGS.replace("source=x", "source=unknown"),
                   TAGS.replace("organic_social", "email"), TAGS.replace("post-123", "x%40example.com"),
                   TAGS.replace("post-123", "a" * 65), "utm_campaign=test"):
         page.goto(url + query)
-        assert page.locator(".nav-pill-studio").get_attribute("href") == original
+        assert page.locator(".footer-create").get_attribute("href") == original
     page.add_init_script('Object.defineProperty(navigator, "doNotTrack", {value: "1"})')
     page.goto(url + TAGS)
-    assert page.locator(".nav-pill-studio").get_attribute("href") == original
+    assert page.locator(".footer-create").get_attribute("href") == original
 
 
 def test_global_privacy_control_and_public_create_opt_in(page, live_server_url, monkeypatch):
@@ -116,3 +116,17 @@ def test_global_privacy_control_and_public_create_opt_in(page, live_server_url, 
     pw.expect(page.locator("#ms-practice-panel")).to_be_visible()
     assert page.locator("#ms-practice-create").count() == 0
     assert page.locator('a[href*="utm_id"]').count() == 0
+
+
+def test_academy_uses_only_fixed_placement_and_kids_always_gets_clean_url(page, live_server_url):
+    page.goto(live_server_url + "/choir-practice-tracks?" + TAGS + "&file=private")
+    lesson = page.locator('[data-academy="guide"]')
+    guest = "https://eletheory.com/courses/intervals/direction"
+    assert lesson.get_attribute("href") == guest + (
+        "?utm_source=elemusic.studio&utm_medium=referral&utm_campaign=free_lessons&utm_content=guide"
+    )
+    assert page.locator('a[href^="https://elekids.org"]').evaluate_all(
+        "links => links.map(a => a.href)") == ["https://elekids.org/practice"] * 3
+    page.add_init_script('Object.defineProperty(navigator, "globalPrivacyControl", {value: true})')
+    page.reload()
+    assert lesson.get_attribute("href") == guest

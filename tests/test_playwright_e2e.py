@@ -297,6 +297,9 @@ def test_studio_desktop_and_mobile_e2e(live_server_url: str, tmp_path: Path) -> 
         dl_midi = dl_midi_info.value
         midi_path = tmp_path / dl_midi.suggested_filename
         dl_midi.save_as(str(midi_path))
+        expect(page.locator('#ms-export-lessons [data-academy="export"]')).to_be_visible()
+        expect(page.locator('#ms-export-lessons a[href="https://elekids.org/practice"]')).to_be_visible()
+        expect(page.locator("#ms-banner-revise")).to_be_hidden()
         assert midi_path.suffix == ".midi"
         assert midi_path.read_bytes()[:4] == b"MThd"
 
@@ -376,13 +379,17 @@ def test_studio_desktop_and_mobile_e2e(live_server_url: str, tmp_path: Path) -> 
         csp_violations = page.evaluate("() => window.__cspViolations || []")
         assert csp_violations == [], f"CSP violations detected: {csp_violations}"
 
-        # 9. Mobile viewport (390x844) layout & paid services check
+        # 9. Mobile learners have a direct path, with production services one disclosure away.
         mob_page = browser.new_page(viewport={"width": 390, "height": 844})
         mob_page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
         mob_page.on("pageerror", lambda exc: page_errors.append(str(exc)))
         mob_page.goto(live_server_url + "/", wait_until="networkidle")
         mob_overflow = mob_page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
         assert mob_overflow <= 0, f"Mobile horizontal overflow: {mob_overflow}px"
+        for selector in (".lesson-shortcuts .nav-academy", ".lesson-shortcuts .nav-kids"):
+            expect(mob_page.locator(selector)).to_be_in_viewport()
+        assert not mob_page.locator(".more-services").evaluate("el => el.open")
+        mob_page.locator(".more-services summary").click()
         assert mob_page.locator('a[href^="https://create.elemusiclabs.com/login"]').first.is_visible()
         assert mob_page.locator('a[href^="https://elemusic.fm"]').first.is_visible()
 
@@ -535,6 +542,8 @@ def test_casio_key_lights_songbook_and_learn_mode(live_server_url: str) -> None:
             page.keyboard.press("Tab")
         expect(page.locator("#ms-learn-summary")).to_be_visible()
         expect(page.locator("#ms-learn-summary-title")).to_contain_text("Complete!")
+        expect(page.locator('#ms-learn-summary [data-academy="complete"]')).to_be_visible()
+        expect(page.locator('#ms-learn-summary a[href="https://elekids.org/practice"]')).to_be_visible()
 
         overflow_desktop = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
         assert overflow_desktop <= 0, f"Desktop Learn Mode overflow: {overflow_desktop}px"

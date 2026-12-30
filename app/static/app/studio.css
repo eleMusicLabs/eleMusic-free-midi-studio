@@ -103,7 +103,7 @@ a:hover {
   left: 12px;
 }
 
-/* ---- Site Header & Paid Services Nav ---- */
+/* ---- Site header and free learning links ---- */
 
 .site-header {
   position: sticky;
@@ -202,7 +202,7 @@ a:hover {
   background: rgba(255, 255, 255, 0.05);
 }
 
-.nav-pill-studio {
+.nav-academy {
   display: inline-flex;
   align-items: center;
   min-height: 34px;
@@ -217,13 +217,13 @@ a:hover {
   white-space: nowrap;
 }
 
-.nav-pill-studio:hover {
+.nav-academy:hover {
   border-color: var(--gold);
   background: rgba(229, 196, 103, 0.22);
   color: #ffffff;
 }
 
-.nav-pill-fm {
+.nav-kids {
   display: inline-flex;
   align-items: center;
   min-height: 34px;
@@ -238,7 +238,7 @@ a:hover {
   white-space: nowrap;
 }
 
-.nav-pill-fm:hover {
+.nav-kids:hover {
   border-color: var(--accent-hi);
   background: rgba(143, 193, 181, 0.22);
   color: #ffffff;
@@ -368,8 +368,8 @@ a:hover {
 .oct-pill:focus-visible,
 .seg-pill:focus-visible,
 .nav-link:focus-visible,
-.nav-pill-studio:focus-visible,
-.nav-pill-fm:focus-visible,
+.nav-academy:focus-visible,
+.nav-kids:focus-visible,
 select:focus-visible,
 input:focus-visible,
 textarea:focus-visible {
@@ -2375,6 +2375,44 @@ input[type="range"].ms-synth-slider {
   overflow-wrap: anywhere;
 }
 
+/* Learning links share the Studio palette without covering the workspace. */
+.learning-pair {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 12px;
+  margin-top: 20px;
+}
+.section-block > .learning-pair { margin-top: 0; }
+.learning-pair > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border: 1px solid rgba(143, 193, 181, .38);
+  border-radius: 14px;
+  padding: clamp(15px, 2vw, 24px);
+  background: linear-gradient(120deg, var(--accent-glow), transparent);
+}
+.learning-pair > div:first-child {
+  border-color: rgba(229, 196, 103, .45);
+  background: linear-gradient(120deg, var(--gold-glow), transparent);
+}
+.learning-pair > div:first-child .section-kicker { color: var(--gold-hi); }
+.learning-pair h2 { margin: 4px 0; color: var(--text); font-size: 1.25rem; }
+.learning-pair p { margin: 0 0 16px; color: var(--text); font-size: .94rem; }
+.learning-pair .button { min-height: 44px; margin-top: auto; white-space: normal; text-align: center; }
+p.lesson-note { color: var(--muted); margin: 10px 0 0; font-size: .85rem; }
+.practice-links, .lesson-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.practice-links { margin-top: 12px; }
+.practice-links a { display: inline-flex; align-items: center; min-height: 44px; }
+.more-services > summary { cursor: pointer; min-height: 44px; padding: 10px 0; }
+.ms-status-banner, .ms-status-banner-actions { overflow-wrap: anywhere; min-width: 0; }
+.lesson-actions a, .ms-learn-summary-btns a { white-space: normal; text-align: center; }
+@media (max-width: 680px), (horizontal-viewport-segments: 2) {
+  .learning-pair { grid-template-columns: minmax(0, 1fr); }
+  .learning-pair .button { width: 100%; }
+  .lesson-actions a, .ms-learn-summary-btns a { min-height: 44px; }
+}
+
 .data-table-wrap {
   overflow-x: auto;
   margin-top: 12px;
@@ -2844,7 +2882,7 @@ select,
 }
 
 /* Keep a piano link and the three primary tools in reach on a folded screen. */
-.studio-toggle, .studio-intro { display: none; }
+.studio-toggle, .lesson-shortcuts { display: none; }
 #ms-tools { display: contents; }
 
 @media (min-width: 1100px) and (min-height: 701px) {
@@ -2877,7 +2915,7 @@ select,
   }
   .header-nav { padding-bottom: 7px; }
   .header-nav a { justify-content: center; }
-  .header-nav .nav-pill-studio, .header-nav .nav-pill-fm { grid-column: span 2; }
+  .header-nav .nav-academy, .header-nav .nav-kids { grid-column: span 2; }
   .header-nav a, .header-inner .button, .hero-export-cluster .button {
     min-height: 44px;
     padding-inline: 6px;
@@ -2888,8 +2926,21 @@ select,
   #ms-tools { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .studio-toggle:not([hidden])[aria-expanded="false"] + .header-nav,
   #ms-tools-button:not([hidden])[aria-expanded="false"] + #ms-tools { display: none; }
-  .studio-keyboard-tips { display: none; }
-  .studio-intro { display: inline; }
+  .lesson-shortcuts {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .lesson-shortcuts a {
+    min-height: 44px;
+    flex: 1 1 auto;
+    justify-content: center;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+    padding-inline: 6px;
+    border-radius: 10px;
+  }
   #ms-keys-deck, #ms-learn-prompt, #workstation-shell, .ms-sticky-transport { scroll-margin-top: 8px; }
   .ms-top-command-bar :is(.oct-pill, input.ms-title-input, select.ms-mini-select),
   .ms-sticky-transport :is(.button, .oct-pill, select.ms-mini-select),
@@ -2925,8 +2976,12 @@ select,
 
 @media (max-height: 400px) {
   .studio-hero-sub { display: none; }
+  .lesson-shortcuts { margin-top: 4px; }
   .studio-hero h1 { font-size: 1.1rem; }
 }
+
+/* Open the keyboard directly, without animating through the entire score. */
+html:has(#ms-keys-deck:target) { scroll-behavior: auto; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

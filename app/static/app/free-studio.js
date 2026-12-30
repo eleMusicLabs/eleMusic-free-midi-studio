@@ -85,8 +85,8 @@
     if (dom.byId("ms-clean-undo-btn")) {
       dom.byId("ms-clean-undo-btn").hidden = !options.showUndoClean;
     }
-    if (dom.byId("ms-banner-studio-cta")) {
-      dom.byId("ms-banner-studio-cta").hidden = !options.showStudioCta;
+    if (dom.byId("ms-export-lessons")) {
+      dom.byId("ms-export-lessons").hidden = !options.showLessons;
     }
     var workspace = dom.byId("ms-banner-revise");
     if (workspace) workspace.hidden = !options.showWorkspace;
@@ -6245,7 +6245,7 @@
       renderSongbookCards();
       return;
     }
-    fetch(apiUrl("/api/templates"))
+    fetch(resolveApiBase() ? "/static/templates/catalog.json" : apiUrl("/api/templates"))
       .then(function (r) { return r.json(); })
       .then(function (data) {
         if (data && data.ok && Array.isArray(data.templates)) {
@@ -6955,7 +6955,7 @@
     }
     var message = "Downloaded " + fname + ".";
     if (forRevision) message += " Open the Beethoven workspace, sign in to Create and choose this file under Import a MIDI arrangement.";
-    showStatusBanner(message, { showWorkspace: true, autoHideMs: forRevision ? 0 : 9000 });
+    showStatusBanner(message, { showWorkspace: forRevision, showLessons: !forRevision, autoHideMs: forRevision ? 0 : 9000 });
   }
 
   function renderArrangementStereoAudioBuffer() {
@@ -7023,7 +7023,7 @@
       var res = ctrl.exportFormat(fmt);
       if (res) {
         if (dom.byId("web-midi-badge")) { dom.byId("web-midi-badge").textContent = "Exported " + res.filename; }
-        showStatusBanner("Downloaded sheet music: " + res.filename, { showStudioCta: true, autoHideMs: 9000 });
+        showStatusBanner("Downloaded sheet music: " + res.filename, { showLessons: true, autoHideMs: 9000 });
       }
       return;
     }
@@ -7042,7 +7042,7 @@
       }).then(function (blob) {
         var fn = slug + "-sheet-music.mxl";
         triggerBlobDownload(blob, fn);
-        showStatusBanner("Downloaded compressed MusicXML: " + fn, { showStudioCta: true, autoHideMs: 9000 });
+        showStatusBanner("Downloaded compressed MusicXML: " + fn, { showLessons: true, autoHideMs: 9000 });
       }).catch(function (err) {
         showStatusBanner(err.message || "MXL export failed.", { warn: true });
       });
@@ -7060,7 +7060,7 @@
       }).then(function (blob) {
         var fn = slug + ".abc";
         triggerBlobDownload(blob, fn);
-        showStatusBanner("Downloaded ABC lead sheet: " + fn, { showStudioCta: true, autoHideMs: 8000 });
+        showStatusBanner("Downloaded ABC lead sheet: " + fn, { showLessons: true, autoHideMs: 8000 });
       }).catch(function (err) {
         showStatusBanner(err.message || "ABC export failed.", { warn: true });
       });
@@ -7078,7 +7078,7 @@
       }).then(function (blob) {
         var fn = slug + "-" + sess.bpm + "bpm-fmt0.mid";
         triggerBlobDownload(blob, fn);
-        showStatusBanner("Downloaded Single-Track Format-0 MIDI: " + fn, { showStudioCta: true, autoHideMs: 8000 });
+        showStatusBanner("Downloaded Single-Track Format-0 MIDI: " + fn, { showLessons: true, autoHideMs: 8000 });
       }).catch(function (err) {
         showStatusBanner(err.message || "MIDI export failed.", { warn: true });
       });
@@ -7090,7 +7090,7 @@
       var wavBlob = encodeStereoWav16(pcm.left, pcm.right, pcm.sampleRate);
       var wavFn = slug + "-" + sess.bpm + "bpm.wav";
       triggerBlobDownload(wavBlob, wavFn);
-      showStatusBanner("Downloaded stereo 16-bit WAV preview: " + wavFn, { showStudioCta: true, autoHideMs: 9000 });
+      showStatusBanner("Downloaded stereo 16-bit WAV preview: " + wavFn, { showLessons: true, autoHideMs: 9000 });
       return;
     }
 
@@ -7605,15 +7605,9 @@
       startupScoreSuperseded = true;
     }
     var primaryUrl = resolveApiBase()
-      ? ("static/templates/" + encodeURIComponent(tplId) + ".json")
+      ? ("/static/templates/" + encodeURIComponent(tplId) + ".json")
       : apiUrl("/api/templates/" + encodeURIComponent(tplId));
     return fetch(primaryUrl)
-      .then(function (r) {
-        if (!r.ok && resolveApiBase()) {
-          return fetch(apiUrl("/api/templates/" + encodeURIComponent(tplId)));
-        }
-        return r;
-      })
       .then(function (r) { return r.json(); })
       .then(function (data) {
         if (options.startup && startupScoreSuperseded) { return false; }
@@ -9208,6 +9202,7 @@
     ensureSongbookLoaded();
     switchMsDeck("keys", true);
     connectWebMidiControllers(false);
+    var pianoEntry = window.location.hash === "#ms-keys-deck" && !window.location.search && ["/", "/studio"].includes(window.location.pathname);
     consumeWorkflowLaunchParams();
 
     if (window.ResizeObserver && dom.byId("web-midi-canvas")) {
@@ -9223,6 +9218,11 @@
     var sharedSlug = (mainEl && mainEl.getAttribute("data-shared-slug")) || "";
     openLocalDraftDb().then(function (savedSnap) {
       var finishStartupLearn = function () {
+        // A restored draft or starter score can shift the piano after fragment navigation.
+        if (pianoEntry && !startupScoreSuperseded && window.location.hash === "#ms-keys-deck" &&
+            webMidi.activeDeck === "keys" && !(navigator.userActivation && navigator.userActivation.hasBeenActive)) {
+          dom.byId("ms-keys-deck").scrollIntoView({block: "start", behavior: "instant"});
+        }
         if (pendingStartupLearn) {
           pendingStartupLearn = false;
           setTimeout(function () { enterLearnMode("wait"); }, 60);

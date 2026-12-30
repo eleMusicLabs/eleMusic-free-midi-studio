@@ -102,6 +102,14 @@ Includes a turnkey [`render.yaml`](render.yaml) blueprint for deploying as a sta
 
 ---
 
+## Free Studio in eleMusic Academy
+
+[Free Studio](https://eletheory.com/studio) is the browser editor in [eleMusic Academy](https://eletheory.com/). Start with a [free piano lesson for ages 13+](https://eletheory.com/courses/piano/find-middle-c) or [music games for ages 4 to 12](https://elekids.org/practice). The editor and those activities work without an account.
+
+Use `python -m tools.export_space --academy ../elemusic-academy` from a tested checkout to update the Academy editor, local catalog and browser assets together. Review the generated `studio/`, `static/app/`, `static/brand/`, `static/fonts/` and `static/templates/` changes in Academy. Keep the editor scripts byte-identical, include the notices and verify the canonical URL, the public API origin and file workflows before release. Academy serves its own editor code. The conversion and share APIs stay at elemusic.studio. Studio sends no Academy credentials to them.
+
+The editor remembers drafts separately per site and browser profile. To move an earlier draft, [open the original editor](https://elemusic.studio/?studio=local), export a Studio JSON project, then import that file in Academy. The import sends the project to elemusic.studio for conversion. No share link is necessary.
+
 ## Rebuild the static Hugging Face Space
 
 Run `python -m tools.export_space ../studio-space` from this repository with the requirements installed. Choose a separate directory or a checkout of the [static Space](https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio). The exporter writes the page, browser assets and song templates. It does not publish anything. The static edition uses elemusic.studio for imports and some exports. Run the full server locally to use your own conversion endpoint.

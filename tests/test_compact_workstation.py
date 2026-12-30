@@ -101,3 +101,21 @@ def test_dual_screen_studio_does_not_put_keys_or_buttons_on_the_hinge(live_serve
         for selector in ("#ms-play-a-song", "#ms-practice-import", "#ms-practice-paper", "#web-midi-keys"):
             box = page.locator(selector).bounding_box()
             assert box and box["x"] >= 554 and box["x"] + box["width"] <= 1114
+
+
+@pytest.mark.parametrize("engine", ["chromium", "webkit"])
+def test_direct_piano_entry_after_score_load(live_server_url, engine):
+    with pw.sync_playwright() as driver:
+        browser_type = getattr(driver, engine)
+        if not Path(browser_type.executable_path).is_file():
+            pytest.skip(f"{engine} not installed")
+        with browser_type.launch() as browser:
+            for width, height in [(320, 650), (375, 690), (1280, 800)]:
+                page = browser.new_page(is_mobile=True, has_touch=True, viewport={"width": width, "height": height})
+                page.goto(live_server_url + "/#ms-keys-deck")
+                page.wait_for_function("() => parseInt(document.querySelector('#web-midi-notes').textContent.match(/\\d+/)?.[0]) > 0")
+                page.evaluate("document.fonts.ready")
+                assert page.evaluate("getComputedStyle(document.documentElement).scrollBehavior") == "auto"
+                _reachable(page, ["#web-midi-keys"])
+                page.locator("#web-midi-keys .pop-key.white").first.tap()
+                page.close()

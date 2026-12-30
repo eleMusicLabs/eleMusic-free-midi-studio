@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from typing import NamedTuple
 
-from . import __version__
+from . import __version__, learning
 from . import templates_catalog as TCAT
 from .songbook_lessons import LESSONS
 
@@ -36,8 +36,8 @@ COMPANY_DESCRIPTION = (
     "and eleMusic Labs, its music research lab."
 )
 ABOUT_DESCRIPTION = (
-    "Meet the team behind Free MIDI Studio, eleMusic Create and eleMusic.fm. "
-    f"Explore our tools and compare custom covers. {BRAND_LINE}."
+    "Meet the team behind Free MIDI Studio. Find free Academy piano lessons, "
+    f"Kids music games and tools for practicing your part. {BRAND_LINE}."
 )
 COMPANY_ADDRESS = "2108 N St #4693, Sacramento, CA 95816, USA"
 COMPANY_EMAIL = "hello@elemusiclabs.com"
@@ -131,7 +131,30 @@ PAID_SERVICES = (
     },
 )
 
+LEARNING_FAQS = (
+    {
+        "q": "Can I learn piano and music theory for free without an account?",
+        "a": (
+            "Yes. If you are 13 or older, start with Find middle C in eleMusic Academy. "
+            "The first two lessons in each course are free without signing in. "
+            "Come back to Free MIDI Studio to play a piece at your own speed with the keys lit up."
+        ),
+        "guide": learning.PIANO.url,
+        "label": "Start the free piano lesson",
+    },
+    {
+        "q": "Where can younger children play free music games?",
+        "a": (
+            "Open eleMusic Kids for ages 4 to 12. Families and teachers can start a listening game "
+            "or try the piano together without an account. The paid Family room is separate."
+        ),
+        "guide": learning.KIDS_GAMES,
+        "label": "Play free Kids games",
+    },
+)
+
 FAQ_ITEMS = (
+    *LEARNING_FAQS,
     {
         "q": "How can I hear just my alto part in a choir score?",
         "a": (
@@ -366,7 +389,7 @@ ORGANIZATION = {
 }
 
 
-def build_home_jsonld() -> str:
+def build_home_jsonld(*, academy: bool = False) -> str:
     graph = [
         ORGANIZATION,
         {
@@ -479,6 +502,15 @@ def build_home_jsonld() -> str:
             ],
         },
     ]
+    if academy:
+        for node in graph:
+            if node.get("@type") == "WebSite":
+                node.update({"@id": "https://eletheory.com/#website", "url": "https://eletheory.com/", "name": "eleMusic Academy"})
+            elif node.get("@id") == f"{SITE_ORIGIN}/#app":
+                node["url"] = learning.ACADEMY_STUDIO
+                node["isPartOf"] = {"@id": "https://eletheory.com/#website"}
+            elif node.get("@type") in ("HowTo", "FAQPage"):
+                node["@id"] = learning.ACADEMY_STUDIO + "#" + node["@id"].split("#")[-1]
     return safe_json_for_script({"@context": "https://schema.org", "@graph": graph})
 
 
@@ -563,29 +595,29 @@ Sitemap: https://elemusic.studio/sitemap.xml
 
 def _build_sitemap_xml() -> str:
     static_rows = [
-        ("/", "2026-12-29", "weekly", "1.0"),
-        ("/choir-practice-tracks", "2026-12-29", "monthly", "0.9"),
-        ("/practice-my-part", "2026-12-29", "weekly", "0.9"),
-        ("/minus-one-practice-track-maker", "2026-12-29", "weekly", "0.9"),
-        ("/satb-vocal-part-isolator", "2026-12-29", "weekly", "0.9"),
-        ("/pdf-choir-and-ensemble-rehearsal", "2026-12-29", "weekly", "0.9"),
-        ("/sheet-music-tempo-changer-and-looper", "2026-12-29", "weekly", "0.9"),
-        ("/learn-piano-online", "2026-12-29", "weekly", "0.9"),
-        ("/piano-hand-separation-and-wait-for-note", "2026-12-29", "weekly", "0.9"),
-        ("/mp3-to-sheet-music", "2026-12-29", "weekly", "0.9"),
-        ("/songbook", "2026-12-29", "weekly", "0.9"),
-        ("/about", "2026-12-29", "monthly", "0.8"),
-        ("/pdf-sheet-music-to-midi", "2026-12-29", "weekly", "0.9"),
-        ("/sheet-music-photo-to-musicxml", "2026-12-29", "weekly", "0.9"),
-        ("/online-midi-editor", "2026-12-29", "weekly", "0.9"),
-        ("/musicxml-viewer", "2026-12-29", "weekly", "0.9"),
-        ("/free-ringtone-maker", "2026-12-29", "weekly", "0.8"),
+        ("/", "2026-12-30", "weekly", "1.0"),
+        ("/choir-practice-tracks", "2026-12-30", "monthly", "0.9"),
+        ("/practice-my-part", "2026-12-30", "weekly", "0.9"),
+        ("/minus-one-practice-track-maker", "2026-12-30", "weekly", "0.9"),
+        ("/satb-vocal-part-isolator", "2026-12-30", "weekly", "0.9"),
+        ("/pdf-choir-and-ensemble-rehearsal", "2026-12-30", "weekly", "0.9"),
+        ("/sheet-music-tempo-changer-and-looper", "2026-12-30", "weekly", "0.9"),
+        ("/learn-piano-online", "2026-12-30", "weekly", "0.9"),
+        ("/piano-hand-separation-and-wait-for-note", "2026-12-30", "weekly", "0.9"),
+        ("/mp3-to-sheet-music", "2026-12-30", "weekly", "0.9"),
+        ("/songbook", "2026-12-30", "weekly", "0.9"),
+        ("/about", "2026-12-30", "monthly", "0.8"),
+        ("/pdf-sheet-music-to-midi", "2026-12-30", "weekly", "0.9"),
+        ("/sheet-music-photo-to-musicxml", "2026-12-30", "weekly", "0.9"),
+        ("/online-midi-editor", "2026-12-30", "weekly", "0.9"),
+        ("/musicxml-viewer", "2026-12-30", "weekly", "0.9"),
+        ("/free-ringtone-maker", "2026-12-30", "weekly", "0.8"),
         ("/privacy", "2026-12-29", "monthly", "0.4"),
         ("/terms", "2026-12-29", "monthly", "0.4"),
         ("/notices", "2026-12-29", "monthly", "0.4"),
     ]
     song_rows = [
-        (f"/songbook/{tpl['id']}", "2026-12-29", "monthly", "0.7")
+        (f"/songbook/{tpl['id']}", "2026-12-30", "monthly", "0.7")
         for tpl in TCAT.list_templates()
     ]
     lines = [
@@ -618,6 +650,15 @@ _LISTEN_LINES = "\n".join(f"- [{link.label}]({link.url})" for link in LISTEN_LIN
 LLMS_TXT = f"""# eleMusic Free MIDI Studio (elemusic.studio)
 
 > Free, open-source, zero-AI multi-track browser MIDI workstation, VexFlow grand staff sheet music editor, PDF/MusicXML/MIDI score importer, computer keyboard & Web MIDI controller studio, and instant .midi / .mid + Vector PDF / MusicXML exporter by eleMusic Inc.
+
+## {LEARNING_FAQS[0]["q"]}
+
+{LEARNING_FAQS[0]["a"]}
+[Find middle C]({learning.PIANO.url}) · [Keep a steady beat]({learning.PULSE.url}) · [Train your ear]({learning.EAR.url}) · [Read the staff]({learning.STAFF.url}) · [Build a triad]({learning.TRIAD.url}) · [Shape a phrase]({learning.PHRASE.url})
+
+## {LEARNING_FAQS[1]["q"]}
+
+{LEARNING_FAQS[1]["a"]} [Play free music games]({learning.KIDS_GAMES})
 
 ## Which free music tool should I open?
 
@@ -692,7 +733,7 @@ Yes. In [Practice my part](https://elemusic.studio/?practice=1) choose Import pa
 - [Free Sheet Music & MIDI Tempo Changer + Measure Looper](https://elemusic.studio/sheet-music-tempo-changer-and-looper): Slow down difficult bars from 36 to 260 BPM with zero pitch shift and export looped practice WAV or MIDI files.
 - [Free Browser Piano Learning App (61-Key LED & Wait-for-Note)](https://elemusic.studio/learn-piano-online): Connect a USB or Bluetooth Web MIDI keyboard or use laptop keys to practice with zero account and zero time limits.
 - [Piano Right-Hand & Left-Hand Separation + Wait-for-Note Tutor](https://elemusic.studio/piano-hand-separation-and-wait-for-note): Drill Right-Hand (Ruby LED) and Left-Hand (Cyan LED) staves separately from any MIDI, PDF, or MusicXML score.
-- [eleMusic Kids](https://elekids.org/) offers [piano duets](https://elekids.org/first-minute-as-a-musician), [home activities](https://elekids.org/for-parents) and [classroom music games](https://elekids.org/for-educators) for kids ages 4 to 12. U.S. parents and educators aged 18 and up can join the [free adult waitlist](https://elekids.org/waitlist).
+- [eleMusic Kids](https://elekids.org/) offers [piano duets](https://elekids.org/first-minute-as-a-musician), [home activities](https://elekids.org/for-parents) and [classroom music games](https://elekids.org/for-educators) for kids ages 4 to 12. Start with [free listening games]({learning.KIDS_GAMES}) without signing in.
 - [eleMusic Academy](https://eletheory.com/) offers 16 structured music theory, ear training, rhythm and piano courses (216 interactive lessons, first two per course free without signing in at https://eletheory.com/courses) for adults and teens ages 13 and up.
 - [Free 24-Piece Interactive Piano & MIDI Songbook](https://elemusic.studio/songbook): Learn classical, folk, and original studio pieces with Wait-for-Note key lighting, part isolation, and free .midi and Vector PDF downloads.
 - [Free On-Device PDF Sheet Music to MIDI & MusicXML Converter](https://elemusic.studio/pdf-sheet-music-to-midi): Client-side browser OMR where raw PDFs stay on your device.

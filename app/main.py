@@ -29,6 +29,7 @@ from . import practice
 from . import ringtone_rip as RR
 from . import score_cleaner as SC
 from . import security
+from . import learning
 from . import seo_content as SEO
 from . import share_store as SHARES
 from . import songbook_pages as SBP
@@ -114,6 +115,7 @@ def _page_context(request: Request, *, path: str = "/", shared_slug: str = "") -
         "company_address": SEO.COMPANY_ADDRESS,
         "company_email": SEO.COMPANY_EMAIL,
         "github_repo_url": SEO.GITHUB_REPO_URL,
+        "learning": learning,
         "paid_services": SEO.PAID_SERVICES,
         "social_profiles": SEO.OFFICIAL_SOCIAL_PROFILES,
         "discord_community": SEO.DISCORD_COMMUNITY,
@@ -150,8 +152,8 @@ async def home_page(request: Request) -> Response:
     ctx["jsonld"] = SEO.build_home_jsonld()
     ctx["page_title"] = "eleMusic Free MIDI Studio: Browser MIDI & Sheet Music Editor"
     ctx["page_description"] = (
-        "Edit MIDI and sheet music. Make choir practice tracks from PDF, MIDI or MusicXML. "
-        f"Export free in your browser. No login. {SEO.BRAND_LINE}."
+        "Play piano, edit MIDI and rehearse sheet music for free. "
+        f"Try an Academy lesson or Kids music games without signing in. {SEO.BRAND_LINE}."
     )
     if request.query_params.get("practice") == "1" and not request.query_params.get("song"):
         guide = WF.WORKFLOW_PAGES["choir-practice-tracks"]

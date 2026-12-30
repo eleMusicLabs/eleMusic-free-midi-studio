@@ -1,4 +1,4 @@
-"""Export Studio into a checkout of its static Hugging Face Space."""
+"""Export the same editor to the public Academy site or static Hugging Face Space."""
 from __future__ import annotations
 
 import argparse
@@ -9,7 +9,9 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app import learning, seo_content
+from app.main import _page_context, app, templates
+from starlette.requests import Request
 from app.seo_content import SITE_ORIGIN
 
 STATIC = Path(__file__).resolve().parents[1] / "app" / "static"
@@ -31,30 +33,52 @@ ASSETS = (
 )
 
 
-def render_page(home: str) -> str:
-    # The Space is a duplicate UI. The indexable guide and APIs live on Studio.
+def academy_page() -> str:
+    # Build only from public constants, never an Academy account or guest request.
+    request = Request({"type": "http", "path": "/", "headers": [], "query_string": b""})
+    ctx = _page_context(request)
+    ctx.update(
+        academy_host=True, canonical_url=learning.ACADEMY_STUDIO,
+        page_title="Free MIDI Studio | Online Piano & Sheet Music | eleMusic Academy",
+        page_description="Play piano, edit MIDI, read PDF scores and rehearse a part in eleMusic Academy’s Free Studio. Save MIDI or sheet music and try a free lesson without signing in.",
+        site_name="eleMusic Academy", jsonld=seo_content.build_home_jsonld(academy=True),
+        create_public=False, clean_ringtone_rip_available=True,
+    )
+    return templates.env.get_template("index.html").render(ctx)
+
+
+def render_page(home: str, *, academy: bool = False) -> str:
+    # Only the Academy page is indexable. The Space is a duplicate UI.
     page, count = re.subn(
         r'<meta name="robots" content="[^"]+">',
-        '<meta name="robots" content="noindex, follow">\n'
+        (r'\g<0>' if academy else '<meta name="robots" content="noindex, follow">') + '\n'
         f'  <meta name="elemusic-api-origin" content="{SITE_ORIGIN}">', home,
     )
     if count != 1 or 'id="ms-practice-create"' in page:
         raise ValueError("Unexpected public Studio template")
     page = re.sub(r'  <(?:meta name="google-site-verification"|link rel="manifest")[^>]+>\n', '', page)
-    page = re.sub(r'href="/(favicon\.(?:ico|svg)|apple-touch-icon\.png)', r'href="/static/brand/\1', page)
+    page = re.sub(r'(href|src)="/(favicon\.(?:ico|svg)|apple-touch-icon\.png)', r'\1="/static/brand/\2', page)
     page = re.sub(r"[ \t]+$", "", page, flags=re.M)
+    if academy:
+        page = page.replace('href="/?', 'href="https://eletheory.com/studio?')
+    else:
+        page = page.replace('href="/"', f'target="_blank" rel="noopener noreferrer" href="{learning.ACADEMY_STUDIO}"')
+        page = page.replace('>MIDI Studio</a>', '>Free Studio at Academy &#8599;</a>')
+        page = page.replace('rel="canonical" href="https://elemusic.studio/"', f'rel="canonical" href="{learning.ACADEMY_STUDIO}"')
     page = re.sub(r'(<a\b[^>]*?)href="/(?!static/|\?|["#])', rf'\1target="_blank" rel="noopener" href="{SITE_ORIGIN}/', page)
     return re.sub(r'href="/(?!static/|\?|["#])', f'href="{SITE_ORIGIN}/', page)
 
 
-def export(destination: Path) -> None:
+def export(destination: Path, *, academy: bool = False) -> None:
     if destination.resolve().is_relative_to(STATIC.parent.parent):
         raise ValueError("Choose a destination outside the source tree")
     with patch.dict("os.environ", ELEMUSIC_CREATE_PUBLIC="0"), TestClient(app) as client:
-        page = render_page(client.get("/").raise_for_status().text)
-        songs = client.get("/api/templates").raise_for_status().json()["templates"]
+        page = render_page(academy_page() if academy else client.get("/").raise_for_status().text, academy=academy)
+        catalog = client.get("/api/templates").raise_for_status()
+        songs = catalog.json()["templates"]
         folder = destination / "static" / "templates"
         folder.mkdir(parents=True, exist_ok=True)
+        (folder / "catalog.json").write_bytes(catalog.content + b"\n")
         for song in songs:
             key = song["id"]
             if not re.fullmatch(r"[a-zA-Z0-9_-]+", key):
@@ -65,10 +89,17 @@ def export(destination: Path) -> None:
         path = destination / "static" / name
         path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(STATIC / name, path)
-    (destination / "index.html").write_text(page, encoding="utf-8")
+    editor = destination / "studio" if academy else destination
+    editor.mkdir(parents=True, exist_ok=True)
+    if academy:
+        for name in ("LICENSE", "THIRD-PARTY-NOTICES.md"):
+            shutil.copyfile(STATIC.parents[1] / name, editor / name)
+    (editor / "index.html").write_text(page, encoding="utf-8")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path)
-    export(parser.parse_args().destination)
+    parser.add_argument("--academy", action="store_true", help="Generate the public /studio page in an Academy checkout")
+    args = parser.parse_args()
+    export(args.destination, academy=args.academy)

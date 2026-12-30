@@ -1660,7 +1660,9 @@
       var ctrl = new AbortController();
       activeCleanRipAbort = ctrl;
       var autoFlag = state.autoWindow && !target.cleanHookResolved;
-      fetch("/api/ringtone/transcribe", {
+      var apiMeta = document.querySelector('meta[name="elemusic-api-origin"]');
+      var apiOrigin = apiMeta && apiMeta.content === "https://elemusic.studio" ? apiMeta.content : "";
+      fetch(apiOrigin + "/api/ringtone/transcribe", {
         method: "POST",
         headers: {
           "Content-Type": "application/octet-stream",

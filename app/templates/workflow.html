@@ -11,10 +11,6 @@
     <span class="section-kicker">{{ workflow.kicker }}</span>
     <h1>{{ workflow.h1 }}</h1>
     <p class="wf-lead">{{ workflow.lead }}</p>
-    {% if workflow.create_guide_url %}
-    <p><a href="{{ workflow.create_guide_url }}" target="_blank" rel="noopener">{{ workflow.create_guide_label }} &#8599;</a></p>
-    {% endif %}
-
     <section
       id="wf-dropzone"
       class="wf-dropzone"
@@ -43,6 +39,8 @@
         <p id="wf-status-msg" class="wf-status-msg" role="status" aria-live="polite" hidden></p>
       </div>
     </section>
+
+    {{ learning_pair(learning.GUIDES[workflow.slug], "guide") }}
 
     <h2>{{ workflow.steps_heading }}</h2>
     <ol class="wf-steps-list">
@@ -96,7 +94,10 @@
     </details>
 
     {% if not workflow.handoff_practice %}
-    <h2>Produce Full Studio Songs &amp; Albums or Stream 24/7 Originals</h2>
+    <h2>More from eleMusic</h2>
+    {% if workflow.create_guide_url %}
+    <p><a href="{{ workflow.create_guide_url }}" target="_blank" rel="noopener">{{ workflow.create_guide_label }} &#8599;</a></p>
+    {% endif %}
     {{ related_services("workflow_" ~ workflow.slug|replace("-", "_")) }}
     {% endif %}
   </article>
