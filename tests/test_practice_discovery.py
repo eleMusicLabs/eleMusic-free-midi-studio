@@ -78,6 +78,30 @@ def test_workflows_are_discoverable_once():
     assert "X-Practice-Parts: 1" in client.get("/llms-full.txt").text
 
 
+def test_score_tools_reachable_without_opening_a_file():
+    from app import learning
+
+    destinations = (
+        "https://eletheory.com/studio/rehearsal",
+        "https://eletheory.com/studio/rehearsal#saved",
+        "https://eletheory.com/studio?practice=1",
+        "https://eletheory.com/studio/transcribe",
+    )
+    for path in ("/llms.txt", "/llms-full.txt"):
+        text = client.get(path).text
+        for url in destinations:
+            assert f"]({url})" in text
+    guides = [item["path"] for item in workflows.list_workflow_pages() if item.get("handoff_practice")]
+    assert GUIDE in guides and "/practice-my-part" in guides
+    for path in guides:
+        main = client.get(path).text.split("<main", 1)[1].split("</main>", 1)[0]
+        assert 'href="/?practice=1"' in main and 'id="wf-pick-file-btn"' in main
+        assert "create.elemusiclabs.com" not in main
+        for url in destinations:
+            assert f'href="{url}"' in main, path
+    assert f'href="{learning.TRANSCRIBE}"' in client.get("/mp3-to-sheet-music").text
+
+
 def test_public_sitemap_is_reachable_without_scripts_or_a_file():
     tree = ET.fromstring(client.get("/sitemap.xml").content)
     paths = [node.text.removeprefix(SITE_ORIGIN) for node in tree.iterfind(".//{*}loc")]
@@ -251,6 +275,9 @@ def test_academy_build_keeps_the_complete_editor_and_its_local_catalog(tmp_path)
     assert 'name="elemusic-api-origin" content="https://elemusic.studio"' in page
     assert 'href="https://elemusic.studio/?studio=local"' in page
     assert 'href="https://eletheory.com/studio?practice=1"' in page
+    assert 'href="https://eletheory.com/studio/rehearsal">Scores</a>' in page
+    assert 'href="https://eletheory.com/studio/rehearsal#saved"' in page
+    assert 'href="https://eletheory.com/studio/transcribe"' in page
     assert 'name="robots" content="index, follow' in page
     assert 'data-clean-rip-available="true"' in page
     assert 'src="/static/brand/favicon.svg?' in page

@@ -9192,35 +9192,47 @@
 
   /* ---- Initialize Workstation ---- */
 
-  // A practice room sends only key events, once, after "Edit my recording".
+  // Academy sends only note events after the user chooses to edit in Studio.
   // The random channel is local to this browser origin and never stores notes.
   function receiveAcademyRecording(hasDraft) {
-    var id = /^#academy-([a-f0-9-]{36})$/.exec(location.hash);
+    var id = /^#(academy|transcription)-([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/.exec(location.hash);
     if (!id || !dom.byId("academy-lessons") || location.pathname !== "/studio") return;
-    history.replaceState(null, "", location.pathname);
+    history.replaceState(null, "", location.pathname + location.search);
+    var transcription = id[1] === "transcription";
+    if (classroom && transcription) return;
+    var maxNotes = transcription ? 12000 : 256;
+    var maxStart = transcription ? 600 : 60;
+    var maxEnd = transcription ? 600 : 60.1;
     var channel, timer;
     function close() {
       clearTimeout(timer);
-      if (channel) channel.close();
+      window.removeEventListener("pagehide", close);
+      if (channel) {
+        channel.onmessage = channel.onmessageerror = null;
+        channel.close();
+      }
     }
     function failed() {
       close();
-      showStatusBanner("Could not copy the recording. Keep the practice tab open and try Edit my recording again.", { warn: true });
+      showStatusBanner(transcription
+        ? "Could not copy the notes. Keep the transcription tab open and try again."
+        : "Could not copy the recording. Keep the practice tab open and try Edit my recording again.", { warn: true });
     }
     try {
-      channel = new BroadcastChannel("academy-piano-" + id[1]);
+      channel = new BroadcastChannel((transcription ? "academy-transcription-" : "academy-piano-") + id[2]);
+      channel.onmessageerror = failed;
       timer = setTimeout(failed, 15000);
       window.addEventListener("pagehide", close, { once: true });
       channel.onmessage = function (event) {
         var data = event.data;
-        if (!data || !Array.isArray(data.notes) || !data.notes.length || data.notes.length > 256 ||
+        if (!data || !Array.isArray(data.notes) || !data.notes.length || data.notes.length > maxNotes ||
             !Number.isInteger(data.bpm) || data.bpm < 40 || data.bpm > 200) return failed();
         var beat = data.bpm / 60, end = 0, last = 0, notes = [];
         for (var row of data.notes) {
-          if (!Array.isArray(row) || row.length !== 4 || !row.every(Number.isFinite)) return failed();
+          if (!Array.isArray(row) || row.length !== 4 || !Number.isFinite(row[1]) || !Number.isFinite(row[2])) return failed();
           var pitch = row[0], start = row[1], duration = row[2], velocity = row[3];
-          if (!Number.isInteger(pitch) || pitch < 21 || pitch > 108 || start < last || start > 60 ||
-              duration <= 0 || start + duration > 60.1 || !Number.isInteger(velocity) ||
+          if (!Number.isInteger(pitch) || pitch < 21 || pitch > 108 || start < last || start > maxStart ||
+              duration <= 0 || start + duration > maxEnd || !Number.isInteger(velocity) ||
               velocity < 1 || velocity > 127) return failed();
           notes.push({ midi: pitch, onset_q: start * beat, dur_q: duration * beat, velocity: velocity });
           end = Math.max(end, (start + duration) * beat);
@@ -9228,18 +9240,25 @@
         }
         close();
         if ((hasDraft || midiDraft.dirty || startupScoreSuperseded) &&
-            !window.confirm("Replace this Studio draft with your practice recording? Cancel to keep the draft and export it first. Your recording will stay in the practice tab.")) {
-          showStatusBanner("Draft kept. Your recording is still in the practice tab.");
+            !window.confirm(transcription
+              ? "Replace this Studio draft with the transcribed notes? Cancel to keep the draft and export it first. Your notes will stay in the transcription tab."
+              : "Replace this Studio draft with your practice recording? Cancel to keep the draft and export it first. Your recording will stay in the practice tab.")) {
+          showStatusBanner(transcription
+            ? "Draft kept. Your notes are still in the transcription tab."
+            : "Draft kept. Your recording is still in the practice tab.");
           return;
         }
         stopWebMidiPlaybackOnly();
         applyImportedWebSession({
-          title: "Practice recording", bpm: data.bpm, bars: Math.max(1, Math.ceil(end / 4)), meter: "4/4",
+          title: transcription ? "Transcribed notes" : "Practice recording",
+          bpm: data.bpm, bars: Math.max(1, Math.ceil(end / 4)), meter: "4/4",
           tracks: { lead: { notes: notes, patch: "piano" } },
           quantize: { grid: "0", swing: 50, strength: 100, legato_lead: false }
         });
-        setWebMsViewKind("split");
-        showStatusBanner("Copied your practice recording. Press Play to hear it, edit the notes or export MIDI to keep a copy.", { showLearnCta: true });
+        setWebMsViewKind(transcription ? "roll" : "split");
+        showStatusBanner(transcription
+          ? "Copied the transcribed notes. Press Play to check pitch and timing, edit the notes or export MIDI to keep a copy."
+          : "Copied your practice recording. Press Play to hear it, edit the notes or export MIDI to keep a copy.", { showLearnCta: true });
         dom.byId("ms-status-banner").scrollIntoView({ block: "nearest" });
       };
       channel.postMessage("ready");

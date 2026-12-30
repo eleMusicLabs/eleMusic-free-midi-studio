@@ -202,6 +202,32 @@ a:hover {
   background: rgba(255, 255, 255, 0.05);
 }
 
+.nav-scores {
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.score-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-block: 4px 10px;
+}
+
+[data-classroom] .score-links { display: none; }
+
+.score-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+@media (horizontal-viewport-segments: 2) {
+  .practice .score-links { max-width: calc(env(viewport-segment-width 0 0) - 45px); }
+}
+
 .nav-academy {
   display: inline-flex;
   align-items: center;

@@ -40,6 +40,15 @@
       </div>
     </section>
 
+    {% if workflow.handoff_practice %}
+    <section class="wf-scores">
+      <h2>Practice with Academy Scores</h2>
+      <p>Choose a score with separate parts to hear your line. If you have a recording, transcribe it into editable notes on your device. Check the notes by ear. Transcription cannot separate individual singers.</p>
+      {{ score_links(guide=true) }}
+    </section>
+    {% elif workflow.slug == "mp3-to-sheet-music" %}
+    <p><a href="{{ learning.TRANSCRIBE }}">Transcribe audio to MIDI in Academy</a> for free. The separate transcription tool detects notes on this device. Review them in Studio before exporting.</p>
+    {% endif %}
     {{ learning_pair(learning.GUIDES[workflow.slug], "guide") }}
 
     <h2>{{ workflow.steps_heading }}</h2>

@@ -151,6 +151,18 @@ LEARNING_FAQS = (
         "guide": learning.KIDS_GAMES,
         "label": "Play free Kids games",
     },
+    {
+        "q": "Can I practice a choir part from a score or a recording?",
+        "a": (
+            "For a single choir line, open Academy Scores and choose Practice my part. Use a score with "
+            "separate parts, select your line and play it alone or with the group. For a recording, "
+            "Academy’s separate transcription tool uses on-device machine learning to estimate up to "
+            "12,000 piano-range notes from up to 10 minutes and 100 MiB of audio. Check the notes in Studio "
+            "before exporting MIDI. Transcription cannot separate individual singers."
+        ),
+        "guide": learning.TRANSCRIBE,
+        "label": "Transcribe audio to MIDI",
+    },
 )
 
 RECORDING_FAQ = {
@@ -671,6 +683,16 @@ LLMS_TXT = f"""# eleMusic Free MIDI Studio (elemusic.studio)
 
 {LEARNING_FAQS[1]["a"]} [Play free music games]({learning.KIDS_GAMES})
 
+## {LEARNING_FAQS[2]["q"]}
+
+{LEARNING_FAQS[2]["a"]}
+[Academy Scores]({learning.SCORES}) · [Choose a choir part]({learning.ACADEMY_STUDIO}?practice=1) · [Saved scores]({learning.SCORES}#saved) · [Transcribe audio to MIDI]({learning.TRANSCRIBE})
+
+## Is there an offline iOS or Android app?
+
+Free Studio is in development as part of the [eleMusic Academy app](https://eletheory.com/support#studio). In personal mode, record and edit piano notes, practice a choir part or transcribe a short recording offline. No separate Studio download is required.
+The [browser editor]({learning.ACADEMY_STUDIO}) is available now. Its MIDI imports send the file and filename to elemusic.studio for conversion.
+
 ## Can I set up a whole class of iPads?
 
 [eleMusic Classroom for school teachers]({learning.CLASSROOM}) covers Kids for ages 4 to 12 and all 16 Academy courses for ages 13 and up. Teens need guardian permission. Pair 10 to 100 devices at $0.99 USD per device per month, plus applicable tax. A cart of 25 iPads costs $24.75 a month before tax. The plan renews monthly until canceled. One slot covers one browser profile, one Kids app and one Academy app on the same device. Use the initial code or scan the QR code in Safari. For each additional app or browser on that device, the teacher selects Link in the dashboard. Each code works once and expires after 10 minutes. App access requires a compatible, approved version. Personal in-app purchases remain separate. Students need no individual sign-in. Classroom is separate from Family and eleMusic All Access. The public Studio editor stays free.
@@ -736,7 +758,7 @@ Yes. In [Practice my part](https://elemusic.studio/?practice=1) choose Import pa
 
 [Choir practice tracks from PDF, MIDI and MusicXML](https://elemusic.studio/choir-practice-tracks) explains how to import separate MIDI tracks or channels, MusicXML voices, compressed MXL or a Studio project. For these non-PDF formats, import sends the selected file and filename to Studio for conversion. A recording or a single chord stream cannot be separated into singers. Guide playback uses a steady tempo.
 
-## What eleMusic Free MIDI Studio Does (100% Free, Zero Login, Zero AI)
+## What the Free Studio MIDI Editor Does (100% Free, Zero Login, Zero AI)
 - **Practice My Part (SATB Choir & Ensemble Part Isolator)**: Open [Choir Practice Tracks](https://elemusic.studio/choir-practice-tracks) or [Practice My Part](https://elemusic.studio/practice-my-part) (`https://elemusic.studio/?practice=1`) to isolate Soprano, Alto, Tenor, Bass, or up to 12 ensemble parts from MusicXML (`.musicxml` / `.mxl`) and structured MIDI (`.mid` / `.midi`) with written voices or distinct tracks, four reversible rehearsal mixes (`My part only`, `My part louder`, `All parts`, `Without me`), bar-range looping, non-detuning tempo slowdown, and solo or minus-one `.midi` + Guide `.wav` exports.
 - **61-Key LED Piano Tutor & 24-Piece Songbook**: Open [Learn Piano Online](https://elemusic.studio/learn-piano-online) or the [24-Piece Interactive Songbook](https://elemusic.studio/songbook) to practice with Casio-style Right-Hand Ruby and Left-Hand Cyan LED key-lighting, Wait-for-Note step mode, Arcade Flow grading, laptop keycaps, and USB/Bluetooth Web MIDI piano input.
 - **Export .MIDI, .MID & Sheet Music Free**: Export multi-track Format-1 480 PPQ `.midi` and `.mid` files (full arrangement, harmony/backing only, or Format-0 single-track) plus print-ready Multi-Page Vector PDF scores, MusicXML 4.0 (`.musicxml` and compressed `.mxl`), Vector SVG, Concert PNG, ABC notation (`.abc`), and stereo 16-bit WAV audio (`.wav`).

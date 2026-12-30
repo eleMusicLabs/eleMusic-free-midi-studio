@@ -9,6 +9,14 @@
 {% macro kids_link(label, css="") -%}
   <a class="{{ css }}" href="{{ learning.KIDS_GAMES }}" target="_blank" rel="noopener noreferrer">{{ label }}&nbsp;&#8599;</a>
 {%- endmacro %}
+{% macro score_links(guide=false) -%}
+  <nav class="score-links" aria-label="Academy scores and transcription">
+    <a href="{{ learning.SCORES }}">Scores</a>
+    {% if guide %}<a href="{{ learning.ACADEMY_STUDIO }}?practice=1">Choose a choir part</a>{% endif %}
+    <a href="{{ learning.SCORES }}#saved">Saved scores</a>
+    <a href="{{ learning.TRANSCRIBE }}">Transcribe audio</a>
+  </nav>
+{%- endmacro %}
 {% macro learning_pair(lesson, placement) -%}
   <div class="learning-pair">
     <div>
@@ -76,7 +84,7 @@
   <link rel="manifest" href="/manifest.json?v={{ version }}">
   <link rel="alternate" type="text/plain" title="Full Studio reference" href="/llms-full.txt">
   <link rel="alternate" type="text/plain" title="LLMs Summary" href="/llms.txt">
-  <link rel="stylesheet" href="/static/app/studio.css?v=88e0b2478a2d">
+  <link rel="stylesheet" href="/static/app/studio.css?v=08ce0ca20bba">
   <link rel="stylesheet" href="/static/app/ele-social.css?v=bdf6f12ef3e4">
   <link rel="stylesheet" href="/static/app/part-practice.css?v=a21bba66b779">
   {% if jsonld %}
@@ -93,7 +101,7 @@
           <span>{{ 'eleMusic Academy' if academy_host else 'eleMusic Free MIDI Studio' }}</span>
         </a>
         <span class="free-badge">100% FREE</span>
-        <span class="zero-ai-badge">ZERO AI · OPEN SOURCE</span>
+        <span class="zero-ai-badge">OPEN SOURCE EDITOR</span>
       </div>
       <button id="studio-menu-button" class="studio-toggle button quiet small-btn" type="button"
               aria-controls="studio-navigation" aria-expanded="false" hidden>Menu</button>
@@ -106,10 +114,11 @@
         {{ kids_link("Kids games · 4 to 12", "nav-kids") }}
         {% if academy_host %}
         <a class="nav-link" href="https://eletheory.com/courses">Academy courses</a>
+        <a class="nav-link nav-scores" href="{{ learning.SCORES }}">Scores</a>
         {% else %}
         <a class="nav-link" href="/">MIDI Studio</a>
-        {% endif %}
         <a class="nav-link" href="/practice-my-part">Part Practice</a>
+        {% endif %}
         <a class="nav-link" href="/learn-piano-online">Learn Piano</a>
         <a class="nav-link" href="/songbook">Songbook</a>
         <a class="nav-link" href="/pdf-sheet-music-to-midi">PDF to MIDI</a>

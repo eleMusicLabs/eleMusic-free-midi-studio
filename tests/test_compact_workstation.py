@@ -1,4 +1,5 @@
 """Free Studio navigation, live piano anchors and rehearsal controls across resizes."""
+import re
 from pathlib import Path
 
 import pytest
@@ -246,42 +247,122 @@ def test_create_invitation_only_for_suitable_midi_exports(live_server_url, engin
             assert not requests
 
 
-def test_academy_piano_accepts_only_valid_local_recordings(live_server_url):
+def _academy_routes(page):
+    """Exercise the actual generated document on the same origin as its source tab."""
     from tools.export_space import academy_page, render_page
     from fastapi.testclient import TestClient
     from app.main import app
 
-    with TestClient(app) as client, pw.sync_playwright() as driver, driver.chromium.launch() as browser:
-        context = browser.new_context()
-        page = context.new_page()
+    with TestClient(app) as client:
         editor = render_page(academy_page(), academy=True)
         default = client.get("/api/templates/ode-to-joy").json()
-        page.route("**/studio", lambda r: r.fulfill(content_type="text/html", body=editor))
-        page.route("**/static/templates/ode-to-joy.json", lambda r: r.fulfill(json=default))
+    page.route(re.compile(r"/studio(?:\?.*)?$"), lambda r: r.fulfill(content_type="text/html", body=editor))
+    page.route("**/static/templates/ode-to-joy.json", lambda r: r.fulfill(json=default))
+
+
+@pytest.mark.parametrize("engine", ["chromium", "webkit"])
+def test_academy_scores_and_direct_part_picker(live_server_url, engine):
+    with pw.sync_playwright() as driver:
+        browser_type = getattr(driver, engine)
+        if not Path(browser_type.executable_path).is_file():
+            pytest.skip(f"{engine} not installed")
+        with browser_type.launch() as browser:
+            page = browser.new_page(is_mobile=True, has_touch=True, reduced_motion="reduce")
+            _academy_routes(page)
+            errors = []
+            page.on("pageerror", lambda exc: errors.append(str(exc)))
+            for width, height in ((280, 480), (320, 474), (568, 320), (1280, 800)):
+                page.set_viewport_size({"width": width, "height": height})
+                page.goto(live_server_url + "/studio")
+                page.evaluate("document.fonts.ready")
+                nav = ".header-nav" if width >= 1100 else ".lesson-shortcuts"
+                _reachable(page, [nav + " .nav-scores", "#ms-practice-open"])
+                pw.expect(page.locator(nav + " .nav-scores")).to_have_attribute(
+                    "href", "https://eletheory.com/studio/rehearsal")
+                page.goto(live_server_url + "/studio?practice=1")
+                page.wait_for_function("() => parseInt(document.querySelector('#web-midi-notes').textContent.match(/\\d+/)?.[0]) > 0")
+                page.evaluate("document.fonts.ready")
+                _reachable(page, ["#ms-practice-heading", "#ms-practice-import",
+                                  "#ms-practice-demo", "#ms-practice-close"])
+                pw.expect(page.locator(".practice .score-links a")).to_have_count(3)
+            page.locator("#ms-practice-demo").tap()
+            page.locator("#ms-practice-confirm").tap()
+            page.locator("#ms-practice-part").select_option(label="Alto")
+            pw.expect(page.locator("#ms-practice-part option:checked")).to_have_text("Alto")
+            pw.expect(page.locator("#ms-practice-part")).to_be_visible()
+            assert not errors
+
+
+def test_academy_piano_accepts_only_valid_local_recordings(live_server_url):
+    with pw.sync_playwright() as driver, driver.chromium.launch() as browser:
+        context = browser.new_context()
+        page = context.new_page()
+        _academy_routes(page)
+        transfers = []
+        page.on("request", lambda r: transfers.append(r.url) if r.method != "GET" else None)
         page.goto(live_server_url + "/")
         source = context.new_page()
         source.goto(live_server_url + "/")
-        def send(payload):
-            channel = source.evaluate("""data => {
+
+        def send(payload, kind="academy"):
+            page.goto("about:blank")
+            channel = source.evaluate("""([data, kind]) => {
               const id = crypto.randomUUID();
-              const pipe = new BroadcastChannel('academy-piano-' + id);
+              const pipe = new BroadcastChannel((kind === 'academy' ? 'academy-piano-' : 'academy-transcription-') + id);
               pipe.onmessage = e => {
                 if (e.data === 'ready') { pipe.postMessage(data); pipe.close(); }
               };
               return id;
-            }""", payload)
-            page.goto(live_server_url + "/studio#academy-" + channel)
+            }""", [payload, kind])
+            page.goto(live_server_url + "/studio#" + kind + "-" + channel)
             pw.expect(page).to_have_url(live_server_url + "/studio")
-        send({"notes": [[60, 0, 1, 96]], "bpm": 320})
-        pw.expect(page.locator("#ms-status-banner-text")).to_contain_text("Could not copy")
-        pw.expect(page.locator("#ms-title")).not_to_have_value("Practice recording")
-        page.goto(live_server_url + "/")
+
+        status = page.locator("#ms-status-banner-text")
+        title = page.locator("#ms-title")
+        key = [60, 0, 1, 96]
+        for kind, bpm, notes in [
+            ("academy", 320, [key]), ("academy", 80, [key] * 257),
+            ("academy", 80, [[60, 60, 0.2, 96]]),
+            ("transcription", 100, [key] * 12001), ("transcription", 100.5, [key]),
+            ("transcription", 80, [[60, 599, 1.1, 96]]),
+            ("transcription", 80, [[60, 2, 1, 96], key]),
+            ("transcription", 80, [[109, 0, 1, 96]]), ("transcription", 80, [[60, 0, 1, 128]]),
+        ]:
+            send({"notes": notes, "bpm": bpm}, kind)
+            pw.expect(status).to_contain_text("Could not copy")
+            pw.expect(title).not_to_have_value("Practice recording")
+            pw.expect(title).not_to_have_value("Transcribed notes")
+
         send({"notes": [[60, 0, 1.5, 96]], "bpm": 80})
         pw.expect(page.locator("#ms-title")).to_have_value("Practice recording")
         score = page.evaluate("window.eleMusicGetCurrentMidiSession()")
         assert score["bpm"] == 80
         note, = score["tracks"]["lead"]["notes"]
         assert (note["midi"], note["dur_q"], note["velocity"]) == (60, 2, 96)
+        pw.expect(page.locator("#ms-draft-status")).to_contain_text("Saved locally")
+
+        prompts = []
+        page.once("dialog", lambda dialog: (prompts.append(dialog.message), dialog.dismiss()))
+        send({"notes": [key] * 12000, "bpm": 200}, "transcription")
+        pw.expect(status).to_contain_text("Draft kept")
+        assert len(prompts) == 1 and "transcribed notes" in prompts[0]
+        pw.expect(title).to_have_value("Practice recording")
+
+        page.once("dialog", lambda dialog: dialog.accept())
+        notes = [[60, i * 2, 1, 92] for i in range(256)] + [[108, 599.5, 0.5, 127]]
+        send({"notes": notes, "bpm": 120}, "transcription")
+        pw.expect(title).to_have_value("Transcribed notes")
+        pw.expect(status).to_contain_text("Copied the transcribed notes")
+        pw.expect(page.locator("#ms-roll-pane")).to_be_visible()
+        score = page.evaluate("window.eleMusicGetCurrentMidiSession()")
+        part = score["tracks"]["lead"]["notes"]
+        assert score["bpm"] == 120 and score["bars"] == 300 and len(part) == 257
+        end = part[-1]
+        assert (end["midi"], end["onset_q"], end["dur_q"], end["velocity"]) == (108, 1199, 1, 127)
+        pw.expect(page.locator("#ms-draft-status")).to_contain_text("Saved locally")
+        page.reload()
+        pw.expect(title).to_have_value("Transcribed notes")
+        assert not transfers
 
 
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])

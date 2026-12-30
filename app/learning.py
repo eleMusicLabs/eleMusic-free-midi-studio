@@ -14,6 +14,8 @@ class Lesson(NamedTuple):
 
 CLASSROOM = "https://eletheory.com/schools"
 ACADEMY_STUDIO = "https://eletheory.com/studio"
+SCORES = ACADEMY_STUDIO + "/rehearsal"
+TRANSCRIBE = ACADEMY_STUDIO + "/transcribe"
 KIDS_GAMES = "https://elekids.org/practice"
 PIANO = Lesson("piano/find-middle-c", "Find middle C", "Look for a pair of black keys. Try the white key just to their left.")
 PULSE = Lesson("rhythm/steady-pulse", "Keep a steady beat", "Tap along with the bass. Can you keep the beat going through a pause?")
