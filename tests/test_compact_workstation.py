@@ -282,3 +282,40 @@ def test_academy_piano_accepts_only_valid_local_recordings(live_server_url):
         assert score["bpm"] == 80
         note, = score["tracks"]["lead"]["notes"]
         assert (note["midi"], note["dur_q"], note["velocity"]) == (60, 2, 96)
+
+
+@pytest.mark.parametrize("engine", ["chromium", "webkit"])
+def test_example_titles_and_tempos_fit_closed_picker(live_server_url, engine):
+    with pw.sync_playwright() as driver:
+        browser_type = getattr(driver, engine)
+        if not Path(browser_type.executable_path).is_file():
+            pytest.skip(f"{engine} not installed")
+        with browser_type.launch() as browser:
+            page = browser.new_page(is_mobile=True, has_touch=True, reduced_motion="reduce")
+            page.goto(live_server_url + "/?studio=local")
+            page.evaluate("document.fonts.ready")
+            picker = page.locator("#ms-template-select")
+            assert picker.locator("option").count() > 0
+            for width in (280, 300, 320, 360, 382, 612, 640, 669, 842):
+                page.set_viewport_size({"width": width, "height": 540})
+                picker.scroll_into_view_if_needed()
+                # A native select reports only its box, even when selected text is cut off.
+                clipped = picker.evaluate("""el => {
+                    const css = getComputedStyle(el);
+                    const sample = document.createElement('span');
+                    const usable = el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+                    Object.assign(sample.style, {
+                        position: 'fixed', visibility: 'hidden', width: usable + 'px',
+                        font: css.font, lineHeight: css.lineHeight, letterSpacing: css.letterSpacing,
+                        whiteSpace: css.whiteSpace, textWrap: css.textWrap
+                    });
+                    document.body.append(sample);
+                    const bad = [...el.options].filter(option => {
+                        sample.textContent = option.text;
+                        return sample.scrollWidth > sample.clientWidth || sample.offsetHeight > el.clientHeight;
+                    }).map(option => option.value);
+                    sample.remove();
+                    return bad;
+                }""")
+                assert not clipped, (width, clipped)
+                _reachable(page, ["#ms-template-select"])

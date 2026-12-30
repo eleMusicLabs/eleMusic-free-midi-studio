@@ -2989,6 +2989,17 @@ select,
   .ms-top-command-bar .oct-pill, .rt-modal .button { white-space: normal; }
   .ms-learn-modes .oct-pill { flex: 1; white-space: normal; }
   .ms-top-command-bar select.ms-mini-select { width: 100%; font-family: inherit; }
+  /* The Examples picker gets a partial row on tablets. Size its label to
+     that space so the title, meter and tempo stay inside the touch target. */
+  .ms-import-template-group { container-type: inline-size; }
+  #ms-template-select {
+    white-space: normal;
+    text-wrap: balance;
+    font-size: clamp(.75rem, calc(6cqi - 1.25px), 1rem);
+    line-height: 1.1;
+    padding-inline: 6px 22px;
+    letter-spacing: -.02em;
+  }
   .ms-project-fields input.ms-title-input { width: 100%; }
   .ms-top-command-bar { align-items: flex-start; }
   .ms-project-fields, .ms-import-template-group { flex: 1 1 270px; }
