@@ -9190,6 +9190,60 @@
 
   /* ---- Initialize Workstation ---- */
 
+  // A practice room sends only key events, once, after "Edit my recording".
+  // The random channel is local to this browser origin and never stores notes.
+  function receiveAcademyRecording(hasDraft) {
+    var id = /^#academy-([a-f0-9-]{36})$/.exec(location.hash);
+    if (!id || !dom.byId("academy-lessons") || location.pathname !== "/studio") return;
+    history.replaceState(null, "", location.pathname);
+    var channel, timer;
+    function close() {
+      clearTimeout(timer);
+      if (channel) channel.close();
+    }
+    function failed() {
+      close();
+      showStatusBanner("Could not copy the recording. Keep the practice tab open and try Edit my recording again.", { warn: true });
+    }
+    try {
+      channel = new BroadcastChannel("academy-piano-" + id[1]);
+      timer = setTimeout(failed, 15000);
+      window.addEventListener("pagehide", close, { once: true });
+      channel.onmessage = function (event) {
+        var data = event.data;
+        if (!data || !Array.isArray(data.notes) || !data.notes.length || data.notes.length > 256 ||
+            !Number.isInteger(data.bpm) || data.bpm < 40 || data.bpm > 200) return failed();
+        var beat = data.bpm / 60, end = 0, last = 0, notes = [];
+        for (var row of data.notes) {
+          if (!Array.isArray(row) || row.length !== 4 || !row.every(Number.isFinite)) return failed();
+          var pitch = row[0], start = row[1], duration = row[2], velocity = row[3];
+          if (!Number.isInteger(pitch) || pitch < 21 || pitch > 108 || start < last || start > 60 ||
+              duration <= 0 || start + duration > 60.1 || !Number.isInteger(velocity) ||
+              velocity < 1 || velocity > 127) return failed();
+          notes.push({ midi: pitch, onset_q: start * beat, dur_q: duration * beat, velocity: velocity });
+          end = Math.max(end, (start + duration) * beat);
+          last = start;
+        }
+        close();
+        if ((hasDraft || midiDraft.dirty || startupScoreSuperseded) &&
+            !window.confirm("Replace this Studio draft with your practice recording? Cancel to keep the draft and export it first. Your recording will stay in the practice tab.")) {
+          showStatusBanner("Draft kept. Your recording is still in the practice tab.");
+          return;
+        }
+        stopWebMidiPlaybackOnly();
+        applyImportedWebSession({
+          title: "Practice recording", bpm: data.bpm, bars: Math.max(1, Math.ceil(end / 4)), meter: "4/4",
+          tracks: { lead: { notes: notes, patch: "piano" } },
+          quantize: { grid: "0", swing: 50, strength: 100, legato_lead: false }
+        });
+        setWebMsViewKind("split");
+        showStatusBanner("Copied your practice recording. Press Play to hear it, edit the notes or export MIDI to keep a copy.", { showLearnCta: true });
+        dom.byId("ms-status-banner").scrollIntoView({ block: "nearest" });
+      };
+      channel.postMessage("ready");
+    } catch (_e) { failed(); }
+  }
+
   function initFreeMidiStudio() {
     if (!dom.byId("workstation-shell")) { return; }
     ensureWebSheetController();
@@ -9254,6 +9308,7 @@
     var sharedSlug = (mainEl && mainEl.getAttribute("data-shared-slug")) || "";
     openLocalDraftDb().then(function (savedSnap) {
       var finishStartupLearn = function () {
+        receiveAcademyRecording(snapshotHasDraft(savedSnap));
         // A restored draft or starter score can shift the piano after fragment navigation.
         if (pianoEntry && !startupScoreSuperseded && window.location.hash === "#ms-keys-deck" &&
             webMidi.activeDeck === "keys" && !(navigator.userActivation && navigator.userActivation.hasBeenActive)) {

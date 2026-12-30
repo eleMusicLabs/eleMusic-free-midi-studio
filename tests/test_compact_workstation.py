@@ -244,3 +244,41 @@ def test_create_invitation_only_for_suitable_midi_exports(live_server_url, engin
             pw.expect(invite).to_be_hidden()
             pw.expect(page.locator("#ms-banner-revise")).to_be_visible()
             assert not requests
+
+
+def test_academy_piano_accepts_only_valid_local_recordings(live_server_url):
+    from tools.export_space import academy_page, render_page
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    with TestClient(app) as client, pw.sync_playwright() as driver, driver.chromium.launch() as browser:
+        context = browser.new_context()
+        page = context.new_page()
+        editor = render_page(academy_page(), academy=True)
+        default = client.get("/api/templates/ode-to-joy").json()
+        page.route("**/studio", lambda r: r.fulfill(content_type="text/html", body=editor))
+        page.route("**/static/templates/ode-to-joy.json", lambda r: r.fulfill(json=default))
+        page.goto(live_server_url + "/")
+        source = context.new_page()
+        source.goto(live_server_url + "/")
+        def send(payload):
+            channel = source.evaluate("""data => {
+              const id = crypto.randomUUID();
+              const pipe = new BroadcastChannel('academy-piano-' + id);
+              pipe.onmessage = e => {
+                if (e.data === 'ready') { pipe.postMessage(data); pipe.close(); }
+              };
+              return id;
+            }""", payload)
+            page.goto(live_server_url + "/studio#academy-" + channel)
+            pw.expect(page).to_have_url(live_server_url + "/studio")
+        send({"notes": [[60, 0, 1, 96]], "bpm": 320})
+        pw.expect(page.locator("#ms-status-banner-text")).to_contain_text("Could not copy")
+        pw.expect(page.locator("#ms-title")).not_to_have_value("Practice recording")
+        page.goto(live_server_url + "/")
+        send({"notes": [[60, 0, 1.5, 96]], "bpm": 80})
+        pw.expect(page.locator("#ms-title")).to_have_value("Practice recording")
+        score = page.evaluate("window.eleMusicGetCurrentMidiSession()")
+        assert score["bpm"] == 80
+        note, = score["tracks"]["lead"]["notes"]
+        assert (note["midi"], note["dur_q"], note["velocity"]) == (60, 2, 96)

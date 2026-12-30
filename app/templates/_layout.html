@@ -97,7 +97,11 @@
       <button id="studio-menu-button" class="studio-toggle button quiet small-btn" type="button"
               aria-controls="studio-navigation" aria-expanded="false" hidden>Menu</button>
       <nav class="header-nav" id="studio-navigation" aria-label="Primary and eleMusic services">
+        {% if academy_host %}
+        <a id="academy-lessons" class="nav-academy" href="https://eletheory.com/studio/lessons">Back to lessons</a>
+        {% else %}
         {{ lesson_link(learning.PIANO, "header", "Free Academy lesson · 13+", "nav-academy") }}
+        {% endif %}
         {{ kids_link("Kids games · 4 to 12", "nav-kids") }}
         {% if academy_host %}
         <a class="nav-link" href="https://eletheory.com/courses">Academy courses</a>
