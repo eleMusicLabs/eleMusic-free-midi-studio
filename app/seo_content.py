@@ -707,7 +707,8 @@ Yes. In [Practice my part](https://elemusic.studio/?practice=1) choose Import pa
 - [One-Click & CLI MCP Setup Hub](https://elemusic.io/mcp) and [Interactive Setup](https://create.elemusiclabs.com/mcp-setup)
 - [One-Click Add to Claude (Prefilled Connector)](https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=eleMusic%20Create&connectorUrl=https%3A%2F%2Fcreate.elemusiclabs.com%2Fmcp)
 - Claude Code 1-command setup: `claude mcp add --transport http elemusic https://create.elemusiclabs.com/mcp`
-- Universal npm auto-installer (configures Claude Code, Cursor, Windsurf, Codex or workspace `.mcp.json`): `npx -y @elemusic/mcp setup`
+- From the project folder, use `npx -y @elemusic/mcp setup --client vscode` for VS Code or `npx -y @elemusic/mcp setup --client workspace` for `.mcp.json`.
+- [MCP server manifest](https://elemusic.studio/.well-known/mcp.json)
 - Composing 5-part editable MIDI and 48 kHz WAV stems via `elemusic_compose_midi_studio` (`stem_session=true`) uses zero credits; hosted song and album generation quotes the exact credit total before approval.
 
 Prompt to music: [MIDI & Stems](https://create.elemusiclabs.com/midi-stems) in the separate paid Create app writes five MIDI parts and renders synchronized instrumental WAV files. The editor here remains free without AI or sign-in.

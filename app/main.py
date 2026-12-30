@@ -326,6 +326,14 @@ async def sitemap_xml() -> Response:
     return Response(content=SEO.SITEMAP_XML, media_type="application/xml; charset=utf-8", headers={"Cache-Control": "public, max-age=3600"})
 
 
+@app.api_route("/.well-known/mcp.json", methods=["GET", "HEAD"])
+async def mcp_manifest() -> FileResponse:
+    return FileResponse(
+        APP_DIR / "mcp.json", media_type="application/json",
+        headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "public, max-age=3600"},
+    )
+
+
 @app.api_route("/llms.txt", methods=["GET", "HEAD"], response_class=PlainTextResponse)
 async def llms_txt() -> Response:
     return PlainTextResponse(SEO.LLMS_TXT, headers={"Cache-Control": "public, max-age=3600"})

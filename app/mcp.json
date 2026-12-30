@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.elemusiclabs/mcp",
+  "title": "eleMusic Create",
+  "description": "Make hosted songs and albums. Revise Library Originals. Export MIDI, WAV stems and ringtones.",
+  "version": "1.5.0",
+  "websiteUrl": "https://create.elemusiclabs.com/mcp-setup",
+  "repository": {
+    "url": "https://github.com/eleMusicLabs/elemusic-studio-mcp",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://create.elemusiclabs.com/mcp"
+    }
+  ],
+  "documentationUrl": "https://create.elemusiclabs.com/mcp-setup",
+  "privacyPolicyUrl": "https://create.elemusiclabs.com/privacy",
+  "termsOfServiceUrl": "https://create.elemusiclabs.com/terms",
+  "supportUrl": "https://create.elemusiclabs.com/support"
+}

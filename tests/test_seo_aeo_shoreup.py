@@ -334,3 +334,22 @@ def test_personalized_comedy_is_a_separate_service_with_public_release():
         assert "invoice" in text and "900 credits" not in text
         assert "Replies go to our team." in text
         assert "Use personal details only with permission." in text
+
+
+def test_create_mcp_discovery_manifest():
+    path = "/.well-known/mcp.json"
+    manifest = client.get(path, headers={"Origin": "https://example.org"})
+    assert manifest.status_code == 200 and manifest.headers["content-type"] == "application/json"
+    assert manifest.headers["access-control-allow-origin"] == "*"
+    assert "set-cookie" not in manifest.headers
+    assert manifest.json()["name"] == "com.elemusiclabs/mcp"
+    assert manifest.json()["remotes"] == [
+        {"type": "streamable-http", "url": "https://create.elemusiclabs.com/mcp"}
+    ]
+    assert client.head(path).status_code == 200
+    assert client.post(path).status_code in (403, 405)
+    for guide in ("/llms.txt", "/llms-full.txt"):
+        text = client.get(guide).text
+        assert "https://elemusic.studio" + path in text
+        assert "npx -y @elemusic/mcp setup --client vscode" in text
+        assert "npx -y @elemusic/mcp setup --client workspace" in text
