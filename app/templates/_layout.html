@@ -46,6 +46,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  {% if diagnostics_enabled %}<script src="/static/app/studio-diagnostics.js?v=594dc9c9847e"></script>{% endif %}
   {% if academy_entry %}<script src="/static/app/academy-entry.js?v=2246fc171610" data-destination="{{ academy_entry }}"></script>{% endif %}
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ page_title }}</title>

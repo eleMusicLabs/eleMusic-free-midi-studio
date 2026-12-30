@@ -28,7 +28,7 @@ from . import midi_engine as ME
 from . import practice
 from . import ringtone_rip as RR
 from . import score_cleaner as SC
-from . import security
+from . import security, diagnostics
 from . import learning
 from . import seo_content as SEO
 from . import share_store as SHARES
@@ -77,6 +77,7 @@ app = FastAPI(
     redoc_url=None,
 )
 app.add_middleware(security.SecurityMiddleware)
+app.add_middleware(diagnostics.Monitor)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
@@ -104,6 +105,7 @@ def _page_context(request: Request, *, path: str = "/", shared_slug: str = "") -
     return {
         "request": request,
         "version": __version__,
+        "diagnostics_enabled": diagnostics.client is not None,
         "site_origin": SEO.SITE_ORIGIN,
         "canonical_url": f"{SEO.SITE_ORIGIN}{path}",
         "site_name": SEO.SITE_NAME,
@@ -128,6 +130,21 @@ def _page_context(request: Request, *, path: str = "/", shared_slug: str = "") -
         "shared_slug": shared_slug,
         "clean_ringtone_rip_available": bool(RR.capability_info().get("available")),
     }
+
+
+@app.post("/diagnostics/client-failure", include_in_schema=False)
+async def client_failure(request: Request) -> Response:
+    if (request.headers.get("origin") != security.canonical_origin()
+            or request.headers.get("sec-fetch-site", "same-origin") != "same-origin"
+            or request.headers.get("content-type") != "application/json"):
+        return Response(status_code=403)
+    if not diagnostics.browser_limit.allow(security.client_ip(request)):
+        return Response(status_code=429)
+    try:
+        doc = json.loads((await _read_bounded_body(request, 128)).decode("utf-8"))
+    except ValueError:
+        return Response(status_code=400)
+    return Response(status_code=204 if diagnostics.browser_failure(doc) else 400)
 
 
 @app.api_route("/healthz", methods=["GET", "HEAD"])
@@ -735,6 +752,7 @@ async def api_get_share(share_slug: str) -> JSONResponse:
 async def api_ringtone_transcribe(request: Request) -> JSONResponse:
     """Opt-in clean-room vocal/lead + band ringtone transcriber for Free MIDI Studio."""
     if not RR.capability_info().get("available"):
+        request.state.studio_disabled = True
         return JSONResponse(
             {
                 "ok": False,
@@ -800,6 +818,7 @@ async def api_ringtone_transcribe(request: Request) -> JSONResponse:
             payload = await run_in_threadpool(_run_rip)
             return JSONResponse(payload)
         except PermissionError as exc:
+            request.state.studio_disabled = True
             if recorded_ts is not None:
                 RR.refund_global_rate_limit_hit(recorded_ts)
             return JSONResponse({"ok": False, "error": "clean_rip_disabled", "message": str(exc)}, status_code=503)
@@ -810,6 +829,8 @@ async def api_ringtone_transcribe(request: Request) -> JSONResponse:
         except (ME.MidiStudioError, ValueError, TypeError, subprocess.TimeoutExpired) as exc:
             if recorded_ts is not None:
                 RR.refund_global_rate_limit_hit(recorded_ts)
+            if isinstance(exc, subprocess.TimeoutExpired):
+                diagnostics._report("server", "api_ringtone_transcribe", "timeout")
             return JSONResponse({"ok": False, "error": "transcribe_failed", "message": str(exc)}, status_code=400)
     finally:
         _RINGTONE_RIP_SEM.release()
