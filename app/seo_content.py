@@ -796,8 +796,8 @@ Yes. In [Practice my part](https://elemusic.studio/?practice=1) choose Import pa
 
 ### Connect eleMusic Create MCP (Claude, ChatGPT, Cursor, VS Code & Gemini CLI)
 - Official Remote Streamable HTTP MCP Server (`com.elemusiclabs/mcp`, npm `@elemusic/mcp`): `https://create.elemusiclabs.com/mcp` (OAuth 2.1 + PKCE, adults 18+, no static API key required).
-- [One-Click & CLI MCP Setup Hub](https://elemusic.io/mcp) and [Interactive Setup](https://create.elemusiclabs.com/mcp-setup)
-- [One-Click Add to Claude (Prefilled Connector)](https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=eleMusic%20Create&connectorUrl=https%3A%2F%2Fcreate.elemusiclabs.com%2Fmcp)
+- [Set up the eleMusic Create MCP connector in Claude or ChatGPT](https://create.elemusiclabs.com/mcp-setup) or [see CLI instructions](https://elemusic.io/mcp). For ChatGPT, sign in using a desktop browser first.
+- [Add to Claude](https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=eleMusic%20Create&connectorUrl=https%3A%2F%2Fcreate.elemusiclabs.com%2Fmcp) opens a prefilled form. Choose Continue → Confirm and add → Connect, then review the eleMusic permissions.
 - Claude Code 1-command setup: `claude mcp add --transport http elemusic https://create.elemusiclabs.com/mcp`
 - From the project folder, use `npx -y @elemusic/mcp setup --client vscode` for VS Code or `npx -y @elemusic/mcp setup --client workspace` for `.mcp.json`.
 - [MCP server manifest](https://elemusic.studio/.well-known/mcp.json)

@@ -2,8 +2,15 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "com.elemusiclabs/mcp",
   "title": "eleMusic Create",
-  "description": "Make hosted songs and albums. Revise Library Originals. Export MIDI, WAV stems and ringtones.",
-  "version": "1.5.0",
+  "description": "eleMusic MCP connector for Claude and ChatGPT. Make songs, albums, MIDI, WAV stems and ringtones.",
+  "version": "1.5.1",
+  "icons": [
+    {
+      "src": "https://create.elemusiclabs.com/apple-touch-icon.png",
+      "mimeType": "image/png",
+      "sizes": ["180x180"]
+    }
+  ],
   "websiteUrl": "https://create.elemusiclabs.com/mcp-setup",
   "repository": {
     "url": "https://github.com/eleMusicLabs/elemusic-studio-mcp",
