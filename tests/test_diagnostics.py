@@ -99,6 +99,8 @@ def test_browser_origin_schema_size_rate_and_deduplication(events):
     assert client.post(endpoint, json=browser, headers=headers).status_code == 204
     assert client.post(endpoint, json=browser, headers=headers).status_code == 429
     event, = events
+    assert set(event) <= {"event_id", "timestamp", "platform", "environment", "release", "message",
+                          "level", "tags", "fingerprint", "extra"}
     assert event["tags"]["component"] == "browser"
     assert event["extra"] == {"script_line": 352}
     assert "private" not in json.dumps(event)

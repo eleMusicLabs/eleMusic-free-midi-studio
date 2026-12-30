@@ -20,6 +20,12 @@ _cooldown = security.RateLimiter(1, 60, 256)
 browser_limit = security.RateLimiter(5, 60)
 
 
+def _safe_event(event, hint):
+    # Drop SDK-added thread snapshots and request context, even if SDK defaults change.
+    return {k: event[k] for k in ("event_id", "timestamp", "platform", "environment", "release",
+                                          "message", "level", "tags", "fingerprint", "exception", "extra") if k in event}
+
+
 def _configure():
     dsn = os.environ.get("SENTRY_DSN", "").strip()
     if not dsn:
@@ -38,6 +44,7 @@ def _configure():
         client = Client(
             dsn=dsn, environment=environment, release=revision, server_name="studio",
             default_integrations=False, auto_enabling_integrations=False,
+            attach_stacktrace=False, before_send=_safe_event,
             auto_session_tracking=False, send_client_reports=False, max_breadcrumbs=0,
             max_request_body_size="never", transport_queue_size=24, shutdown_timeout=2,
         )
