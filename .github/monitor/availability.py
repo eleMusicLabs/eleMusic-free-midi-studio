@@ -30,10 +30,13 @@ CHECKS = (
     Check("labs", "landing", "https://elemusiclabs.com/"),
     Check("fm", "landing", "https://elemusic.fm/", marker="elemusic.fm"),
     Check("fm", "gateway", "https://auth.elemusic.fm/health", "gateway"),
+    Check("fm", "radio-queue", "https://elemusic.fm/api/v1/stations/soft-piano/queue?limit=10", "queue"),
     Check("create", "health", CREATE + "/healthz", "text"),
     Check("create", "legacy-host", "https://studio.elemusiclabs.com/healthz", "text"),
     Check("create", "sign-in", CREATE + "/login", marker="elemusic create"),
     Check("create", "mcp-resource", CREATE + "/.well-known/oauth-protected-resource/mcp", "resource"),
+    Check("create", "mcp-challenge", CREATE + "/mcp", "challenge"),
+    Check("create", "mcp-discovery", CREATE + "/.well-known/oauth-protected-resource", "resource"),
     Check("create", "mcp-issuer", CREATE + "/.well-known/oauth-authorization-server", "issuer"),
     Check("academy", "landing", "https://eletheory.com/", marker="elemusic academy"),
     Check("academy", "health", "https://eletheory.com/healthz", "ok"),
@@ -56,6 +59,9 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def validate(check: Check, data: bytes, mime: str) -> str | None:
+    if check.contract == "challenge":
+        # An unauthenticated ping must never succeed, including an HTML interstitial.
+        return "invalid"
     if check.contract == "text":
         return None if data.strip() == b"ok" else "invalid"
     if check.contract == "html":
@@ -69,6 +75,18 @@ def validate(check: Check, data: bytes, mime: str) -> str | None:
         return "invalid"
     if mime != "application/json" or not isinstance(doc, dict):
         return "invalid"
+    if check.contract == "queue":
+        tracks = doc.get("tracks")
+        if doc.get("station") != "soft-piano" or not isinstance(tracks, list) or not tracks:
+            return "invalid"
+        # Validate the response in memory. Never follow or log delivery links.
+        for item in tracks:
+            if (not isinstance(item, dict) or item.get("content_kind") != "music"
+                    or not isinstance(item.get("track_id"), str) or not item["track_id"].startswith("radio/")
+                    or not isinstance(item.get("url"), str) or not item["url"].startswith("https://")
+                    or type(item.get("url_expires_at")) is not int or item["url_expires_at"] < time.time() + 60):
+                return "invalid"
+        return None
     if check.contract == "resource":
         if (doc.get("resource") == CREATE + "/mcp" and doc.get("authorization_servers") == [CREATE]
                 and doc.get("bearer_methods_supported") == ["header"]):
@@ -97,6 +115,10 @@ def validate(check: Check, data: bytes, mime: str) -> str | None:
 def probe(check: Check) -> str | None:
     req = Request(check.url, headers={"User-Agent": "eleMusic-Availability/1.0 (+https://elemusic.io)",
                                      "Cache-Control": "no-cache", "Accept-Encoding": "identity"})
+    if check.contract == "challenge":
+        req.data = b'{"jsonrpc":"2.0","id":1,"method":"ping"}'
+        req.add_header("Content-Type", "application/json")
+        req.add_header("Accept", "application/json, text/event-stream")
     try:
         with build_opener(NoRedirect()).open(req, timeout=8) as response:
             if response.status != 200:
@@ -104,6 +126,13 @@ def probe(check: Check) -> str | None:
             return validate(check, response.read(65536), response.headers.get_content_type())
     except HTTPError as error:
         error.close()
+        if check.contract == "challenge" and error.code == 401:
+            challenge = error.headers.get("WWW-Authenticate", "")
+            metadata = CREATE + "/.well-known/oauth-protected-resource"
+            if (challenge.lower().startswith("bearer ") and
+                    any(f'resource_metadata="{url}"' in challenge for url in (metadata, metadata + "/mcp"))):
+                return None
+            return "invalid"
         if error.code in (429, 503):
             return "overload"
         return "server" if error.code >= 500 else "http"

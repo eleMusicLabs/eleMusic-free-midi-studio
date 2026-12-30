@@ -44,6 +44,33 @@ class AvailabilityTests(unittest.TestCase):
         self.assertEqual(a.validate(check("gateway"), b"{}", "text/html"), "invalid")
         self.assertIsNone(a.validate(check("public"), b"<title>eleMusic Kids</title>", "text/html"))
 
+    def test_mcp_ping_requires_bearer_challenge_for_our_origin(self):
+        for status, url, expected in (
+            (401, a.CREATE + "/.well-known/oauth-protected-resource", None),
+            (401, a.CREATE + "/.well-known/oauth-protected-resource/mcp", None),
+            (401, "https://elsewhere.invalid", "invalid"),
+            (503, a.CREATE + "/.well-known/oauth-protected-resource", "overload"),
+        ):
+            with patch.object(a, "build_opener") as opener:
+                headers = {"WWW-Authenticate": f'Bearer resource_metadata="{url}"'}
+                opener.return_value.open.side_effect = HTTPError("private", status, "private", headers, None)
+                self.assertEqual(a.probe(check("mcp-challenge")), expected)
+                req = opener.return_value.open.call_args.args[0]
+                self.assertEqual(req.get_method(), "POST")
+                self.assertEqual(json.loads(req.data)["method"], "ping")
+                self.assertNotIn("Authorization", req.headers)
+        self.assertEqual(a.validate(check("mcp-challenge"), b'{"ok":true}', "application/json"), "invalid")
+
+    def test_radio_requires_a_current_music_link(self):
+        def outcome(tracks):
+            data = json.dumps({"station": "soft-piano", "tracks": tracks}).encode()
+            return a.validate(check("radio-queue"), data, "application/json")
+        row = {"track_id": "radio/key", "url": "https://example.invalid/test",
+               "content_kind": "music", "url_expires_at": int(a.time.time()) + 3600}
+        self.assertIsNone(outcome([row]))
+        for rows in ([], [None], [{}], [{**row, "url_expires_at": 1}], [{**row, "url": "bad"}]):
+            self.assertEqual(outcome(rows), "invalid")
+
     def test_retry_only_failed_checks(self):
         one, two = a.CHECKS[:2]
         with patch.object(a.time, "sleep") as sleep, patch.object(a, "probe") as probe:
