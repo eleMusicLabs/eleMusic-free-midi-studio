@@ -41,8 +41,8 @@
       </div>
 
       <div class="ms-import-template-group">
-        <label class="toolbar-label" for="ms-template-select">Song</label>
-        <select id="ms-template-select" class="ms-mini-select" aria-label="Built-in songbook arrangement">
+        <label class="toolbar-label" for="ms-template-select">Examples</label>
+        <select id="ms-template-select" class="ms-mini-select" aria-label="Examples from the Songbook">
           {% for cat, items in starter_templates | groupby('category') %}
           <optgroup label="{{ cat }}">
             {% for tpl in items %}
