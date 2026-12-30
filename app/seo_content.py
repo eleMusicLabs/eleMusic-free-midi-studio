@@ -153,8 +153,20 @@ LEARNING_FAQS = (
     },
 )
 
+RECORDING_FAQ = {
+    "q": "Can I turn my own MIDI into a studio recording?",
+    "a": (
+        "Yes. Free Studio exports MIDI at no charge. If you are 18 or older, save 8 seconds to 5 minutes "
+        "of music you wrote with at least one pitched part. Choose the MIDI file in eleMusic Create, "
+        "review the notes and select Creative arrangement where available. A private take costs credits "
+        "and may change the melody or timing. Eligible new users can receive 6 free credits on their first "
+        "verified Google or Apple sign-in. Review the price before you approve a recording."
+    ),
+}
+
 FAQ_ITEMS = (
     *LEARNING_FAQS,
+    RECORDING_FAQ,
     {
         "q": "How can I hear just my alto part in a choir score?",
         "a": (
@@ -405,7 +417,7 @@ def build_home_jsonld(*, academy: bool = False) -> str:
             "@id": f"{SITE_ORIGIN}/#app",
             "name": SITE_NAME,
             "alternateName": ["eleMusic MIDI Studio", "elemusic.studio Free MIDI DAW"],
-            "url": f"{SITE_ORIGIN}/",
+            "url": learning.ACADEMY_STUDIO,
             "applicationCategory": "MultimediaApplication",
             "applicationSubCategory": "Music Composition, MIDI Sequencer & Sheet Music Notation",
             "operatingSystem": "Any (Web Browser: macOS, Windows, Linux, iOS, iPadOS, Android, ChromeOS)",
@@ -595,7 +607,6 @@ Sitemap: https://elemusic.studio/sitemap.xml
 
 def _build_sitemap_xml() -> str:
     static_rows = [
-        ("/", "2026-12-30", "weekly", "1.0"),
         ("/choir-practice-tracks", "2026-12-30", "monthly", "0.9"),
         ("/practice-my-part", "2026-12-30", "weekly", "0.9"),
         ("/minus-one-practice-track-maker", "2026-12-30", "weekly", "0.9"),
@@ -667,7 +678,10 @@ LLMS_TXT = f"""# eleMusic Free MIDI Studio (elemusic.studio)
 - [Practice a choir part](https://elemusic.studio/choir-practice-tracks) with an instrumental guide. Use the [SATB guide](https://elemusic.studio/satb-vocal-part-isolator) to check a shared staff or voice crossing. A recording alone cannot supply these parts.
 - [Learn piano](https://elemusic.studio/songbook) with 24 free arrangements of 4 to 12 bars. Each lesson includes a listening exercise, a practice plan and matching MIDI and printable PDF downloads.
 
-Canonical URL: https://elemusic.studio/
+Free Studio is part of eleMusic Academy. [Open the full editor]({learning.ACADEMY_STUDIO}) or [play piano]({learning.ACADEMY_STUDIO}#ms-keys-deck) without signing in. The editor and the guest lessons are free. A full course or subscription is optional.
+Older drafts stay in the browser profile and site where they were saved. [Open the original editor](https://elemusic.studio/?studio=local) to export a Studio JSON project. Importing it on Academy sends the file and its name to elemusic.studio for conversion. No public share is needed.
+Guide and conversion service: https://elemusic.studio/
+Canonical URL: {learning.ACADEMY_STUDIO}
 Pronunciation: eleMusic is said Ella-Music and always written eleMusic.
 Open-Source Repository (MIT): https://github.com/eleMusicLabs/eleMusic-free-midi-studio
 GitHub Organization: https://github.com/eleMusicLabs
@@ -692,6 +706,10 @@ See [About eleMusic](https://elemusic.studio/about) for a comparison of the serv
 ## Where can I follow eleMusic?
 
 {FOLLOW_ANSWER}
+
+## {RECORDING_FAQ["q"]}
+
+{RECORDING_FAQ["a"]} [Choose your MIDI in Create](https://create.elemusiclabs.com/local-import) · [Credit terms](https://create.elemusiclabs.com/terms)
 
 ## {DISCORD_FAQ["q"]}
 

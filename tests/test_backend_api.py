@@ -428,7 +428,7 @@ def test_edge_cases_multipart_musicxml_corrupt_inputs_and_backing_guards() -> No
     assert hf_resp.headers.get("X-Robots-Tag") == "noindex"
     assert "X-Frame-Options" not in hf_resp.headers
     assert "https://huggingface.co" in hf_resp.headers.get("Content-Security-Policy", "")
-    assert 'rel="canonical" href="https://elemusic.studio/"' in hf_resp.text
+    assert 'rel="canonical" href="https://eletheory.com/studio"' in hf_resp.text
 
 
 def test_codebase_hygiene_zero_ai_zero_inline_styles_zero_em_dash() -> None:
@@ -632,7 +632,9 @@ def test_social_profiles_and_listening_links_appear_once_per_public_page() -> No
     icons = {node.get("id") for node in symbols.findall("{*}symbol")}
     sitemap = ET.fromstring(client.get("/sitemap.xml").content)
     paths = [loc.text.removeprefix("https://elemusic.studio") for loc in sitemap.findall(".//{*}loc")]
-    assert {"/", "/about", "/privacy", "/free-ringtone-maker", "/songbook"}.issubset(paths)
+    assert "/" not in paths  # Academy lists the canonical editor.
+    paths.append("/")
+    assert {"/about", "/privacy", "/free-ringtone-maker", "/songbook"}.issubset(paths)
     for path in paths:
         html = client.get(path).raise_for_status().text
         assert html.count('id="follow-elemusic"') == 1, path
@@ -710,7 +712,7 @@ def test_company_identity_matches_home_about_and_crawler_text() -> None:
 def test_spoken_name_and_alternate_name() -> None:
     line = "Pronunciation: eleMusic is said Ella-Music and always written eleMusic.\n"
     for path in ("/llms.txt", "/llms-full.txt"):
-        assert "Canonical URL: https://elemusic.studio/\n" + line in client.get(path).text
+        assert "Canonical URL: https://eletheory.com/studio\n" + line in client.get(path).text
     assert _home_organization()["alternateName"] == ["eleMusic Inc."]
 
 
@@ -764,10 +766,10 @@ def test_song_deep_link_names_the_song_and_keeps_the_canonical() -> None:
     linked = client.get("/?song=jingle-bells").text
     assert "<title>Jingle Bells (Chorus) | Play free on elemusic.studio</title>" in linked
     assert '<meta property="og:title" content="Jingle Bells (Chorus) | Play free on elemusic.studio">' in linked
-    assert 'rel="canonical" href="https://elemusic.studio/"' in linked
+    assert 'rel="canonical" href="https://eletheory.com/studio"' in linked
     assert '<meta property="og:url" content="https://elemusic.studio/?song=jingle-bells">' in linked
     unknown = client.get("/?song=not-a-song").text
-    assert '<meta property="og:url" content="https://elemusic.studio/">' in unknown
+    assert '<meta property="og:url" content="https://eletheory.com/studio">' in unknown
     assert "<title>eleMusic Free MIDI Studio: Browser MIDI &amp; Sheet Music Editor</title>" in unknown
 
 
@@ -864,7 +866,8 @@ def test_create_links_offer_direct_signup_across_pages_and_crawler_text() -> Non
     assert "Paid Plans &amp; Create Credits" not in about
     assert "Free games without sign-in" in about and "Optional paid Family room" in about
     locations = re.findall(r"<loc>https://elemusic.studio([^<]+)</loc>", client.get("/sitemap.xml").text)
-    assert "/" in locations and "/songbook/jingle-bells" in locations
+    assert "/" not in locations and "/songbook/jingle-bells" in locations
+    locations.append("/")
     for path in [*locations, "/llms.txt", "/llms-full.txt"]:
         page = client.get(path).raise_for_status().text
         for old in ("#waitlist", "join the waitlist", "create waitlist", "invited?", "waitlist_url"):
@@ -961,3 +964,22 @@ def test_academy_conversions_are_origin_scoped_without_credentials():
     response = client.post("/api/export/midi", json=session, headers={"Origin": academy, "Sec-Fetch-Site": "cross-site"})
     assert response.headers["access-control-allow-origin"] == academy
     assert response.status_code == 200 and response.content.startswith(b"MThd")
+
+
+def test_academy_handoff_only_accepts_public_actions_and_drops_incoming_identifiers():
+    def entry(path):
+        response = client.get(path, headers={"Host": "elemusic.studio"})
+        assert response.status_code == 200
+        return response.context.get("academy_entry")
+
+    academy = "https://eletheory.com/studio"
+    assert entry("/") == academy
+    assert entry("/?utm_source=foo&gclid=private") == academy
+    assert entry("/?song=ode-to-joy&learn=1&utm_id=private") == academy + "?song=ode-to-joy&learn=1"
+    assert entry("/?practice=1") == academy + "?practice=1"
+    assert entry("/?launch=learn&view=split") == academy + "?launch=learn&view=split"
+    for path in ("/?studio=local", "/?launch=handoff", "/?handoffId=private", "/?song=unknown",
+                 "/?song=ode-to-joy&song=ode-to-joy", "/?next=https://example.org", "/?view=private"):
+        assert not entry(path)
+    assert 'src="/static/app/academy-entry.js' not in client.get("/").text
+    assert "academy-entry.js" not in client.get("/s/" + "0" * 24, headers={"Host": "elemusic.studio"}).text

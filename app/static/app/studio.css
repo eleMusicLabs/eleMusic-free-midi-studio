@@ -592,6 +592,25 @@ select.ms-mini-select {
   font-size: 0.83rem;
 }
 
+#ms-status-banner-text { scroll-margin-block: 88px; }
+.ms-create-track {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 12px 0 4px;
+  border-top: 1px solid rgba(143, 193, 181, 0.32);
+  line-height: 1.5;
+  min-width: 0;
+  scroll-margin-block: 88px;
+}
+.ms-create-track > div { flex: 1 1 34rem; min-width: 0; }
+.ms-create-track strong { color: var(--gold-hi); font-size: 1rem; }
+.ms-create-track p { margin: 4px 0 0; }
+.ms-create-track p a { color: var(--gold-hi); text-decoration: underline; }
+.ms-create-track .button { min-height: 44px; max-width: 100%; white-space: normal; text-align: center; }
+
 .ms-status-banner.warn {
   border-color: rgba(229, 196, 103, 0.55);
   background: rgba(34, 28, 14, 0.92);
@@ -1166,6 +1185,13 @@ input[type="range"].ms-synth-slider {
   height: 112px;
 }
 
+/* Black keys are placed by percentage. Labels must never change white key
+   widths, including when the keyboard occupies only one side of a fold. */
+.pop-key {
+  container-type: inline-size;
+  min-width: 0;
+}
+
 .pop-key.white {
   position: relative;
   flex: 1;
@@ -1188,7 +1214,7 @@ input[type="range"].ms-synth-slider {
 }
 
 .pop-key.white:last-child {
-  border-right: 0;
+  border-right-color: transparent;
 }
 
 .pop-key.white.active {
@@ -1356,6 +1382,19 @@ input[type="range"].ms-synth-slider {
   background: rgba(15, 23, 42, 0.85);
   color: #fde68a;
   border: 1px solid rgba(251, 191, 36, 0.45);
+}
+
+@container (max-width: 28px) {
+  .pop-key .kbd-hint { display: none; }
+}
+@container (max-width: 18px) {
+  .pop-key.black .acc-sub { display: none; }
+  .pop-key.black .note-lbl {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    font-size: min(.58rem, 98cqw);
+  }
+  .pop-key.white .note-lbl { font-size: min(.7rem, 77cqw); }
 }
 
 /* ---- Casio Top-Collar LED Lenses & Key-Light Glow States ---- */

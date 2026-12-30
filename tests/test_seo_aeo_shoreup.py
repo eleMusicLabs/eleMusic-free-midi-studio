@@ -52,7 +52,7 @@ def test_new_practice_and_piano_learning_workflows_indexed_and_clean() -> None:
     tree = ET.fromstring(sitemap)
     ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
     locs = {el.text for el in tree.findall("sm:url/sm:loc", ns)}
-    assert len(locs) >= 44
+    assert len(locs) >= 43
 
     for core_path in ("/", "/about"):
         core_html = client.get(core_path).text
@@ -235,7 +235,8 @@ def test_all_sitemap_urls_have_bounded_unique_serp_metadata_and_robots_parity() 
     tree = ET.fromstring(sitemap)
     ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
     locs = [el.text for el in tree.findall("sm:url/sm:loc", ns)]
-    assert len(locs) == 44
+    assert len(locs) == 43
+    assert "https://elemusic.studio/" not in locs
 
     seen_titles: set[str] = set()
     seen_descs: set[str] = set()

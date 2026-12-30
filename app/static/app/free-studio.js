@@ -66,6 +66,8 @@
     if (!box || !txt) { return; }
     clearTimeout(bannerTimer);
     var options = opts || {};
+    var createTrack = dom.byId("ms-create-track");
+    if (createTrack) createTrack.hidden = !options.showCreate;
     if (!message) {
       box.hidden = true;
       txt.textContent = "";
@@ -91,6 +93,8 @@
     var workspace = dom.byId("ms-banner-revise");
     if (workspace) workspace.hidden = !options.showWorkspace;
     box.hidden = false;
+    if (createTrack && options.showCreate) createTrack.scrollIntoView({ block: "nearest" });
+    else if (options.showExportTip) txt.scrollIntoView({ block: "nearest" });
     if (options.autoHideMs && options.autoHideMs > 0) {
       bannerTimer = setTimeout(function () {
         box.hidden = true;
@@ -833,6 +837,7 @@
 
   function captureUndoSnapshot() {
     var snap = {
+      activeTemplateId: webMidi.activeTemplateId,
       practice: Boolean(webMidi.practice), practice_ppq: webMidi.practicePpq,
       grid: dom.byId("ms-q-grid").value, strength: dom.byId("ms-q-strength").value,
       swing: dom.byId("ms-swing").value, humanize: dom.byId("ms-humanize-btn").classList.contains("on"),
@@ -871,6 +876,7 @@
     if (!snap) { return; }
     if (!skipDraftMark) { markMidiDraftChanged(); }
     if (practice && !skipDraftMark) { practice.close(); }
+    webMidi.activeTemplateId = typeof snap.activeTemplateId === "string" ? snap.activeTemplateId : "";
     webMidi.practice = snap.practice === true;
     webMidi.practicePpq = snap.practice_ppq || 480;
     if (snap.grid !== undefined) {
@@ -6934,6 +6940,38 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   }
 
+  // Mirror the obvious local score limits. Create checks ownership, availability
+  // and price after the musician chooses a file. No file or metadata is sent here.
+  function creativeExportHint(sess, bytes) {
+    if (webMidi.activeTemplateId || sess.practice || !dom.byId("ms-create-track")) return null;
+    var parts = Object.keys(sess.tracks).map(function (key) { return sess.tracks[key]; }).concat(sess.custom_parts);
+    var count = 0, end = 0, duration = 0, pitched = false, outsideRange = false;
+    parts.forEach(function (part) {
+      if (!part.active || part.muted) return;
+      var drums = part === sess.tracks.perc || part.patch === "studio_perc" || part.patch === "drum_kit";
+      part.notes.forEach(function (note) {
+        count++;
+        if (!drums) {
+          pitched = true;
+          if (note.pitch < 21 || note.pitch > 108) outsideRange = true;
+        }
+        end = Math.max(end, note.start_q + note.dur_q);
+        duration += note.dur_q;
+      });
+    });
+    if (count > 12000 || bytes > 2097152 || duration > 16 * end || outsideRange) return null;
+    if (!pitched) return "Add a pitched part to use your own music in Create (18+).";
+    var seconds = end * 60 / sess.bpm;
+    if (seconds < 8 || seconds > 300) return "For a studio take in Create (18+), export 8 seconds to 5 minutes of your own music.";
+    return "";
+  }
+
+  function showMidiExport(message, hint) {
+    showStatusBanner(message + (hint ? " " + hint : ""), {
+      showCreate: hint === "", showExportTip: Boolean(hint), showLessons: true, autoHideMs: hint === "" ? 0 : 12000
+    });
+  }
+
   function exportMidiFile(ext, backingOnly, forRevision) {
     flushActiveWebMidiNotes();
     if (totalNotesCount() === 0 && Object.keys(webMidi.chordOverrides || {}).length === 0) {
@@ -6954,8 +6992,11 @@
       dom.byId("web-midi-badge").className = "rec-badge on";
     }
     var message = "Downloaded " + fname + ".";
-    if (forRevision) message += " Open the Beethoven workspace, sign in to Create and choose this file under Import a MIDI arrangement.";
-    showStatusBanner(message, { showWorkspace: forRevision, showLessons: !forRevision, autoHideMs: forRevision ? 0 : 9000 });
+    if (forRevision) {
+      showStatusBanner(message + " Open the Beethoven workspace, sign in to Create and choose this file under Import a MIDI arrangement.", { showWorkspace: true });
+    } else {
+      showMidiExport(message, backingOnly ? null : creativeExportHint(sess, blob.size));
+    }
   }
 
   function renderArrangementStereoAudioBuffer() {
@@ -7068,6 +7109,7 @@
     }
 
     if (fmt === "fmt0_mid") {
+      var hint = creativeExportHint(sess, 0);
       fetch(apiUrl("/api/export/midi"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -7078,7 +7120,7 @@
       }).then(function (blob) {
         var fn = slug + "-" + sess.bpm + "bpm-fmt0.mid";
         triggerBlobDownload(blob, fn);
-        showStatusBanner("Downloaded Single-Track Format-0 MIDI: " + fn, { showLessons: true, autoHideMs: 8000 });
+        showMidiExport("Downloaded Single-Track Format-0 MIDI: " + fn, blob.size > 2097152 ? null : hint);
       }).catch(function (err) {
         showStatusBanner(err.message || "MIDI export failed.", { warn: true });
       });
@@ -7144,6 +7186,7 @@
     if (!sess || typeof sess !== "object") { return; }
     var options = opts || {};
     if (!options.skipUndo) { pushUndoSnapshot(); }
+    webMidi.activeTemplateId = options.templateId || "";
     if (practice && !options.suppressDraft) { practice.close(); }
     webMidi.practice = sess.practice === true;
     webMidi.practicePpq = sess.practice_ppq || 480;
@@ -7389,7 +7432,6 @@
             : (sig0.mode === "minor" ? minList[fifths + 7] : majList[fifths + 7]) || "auto";
         }
       }
-      webMidi.activeTemplateId = "";
       applyImportedWebSession(parsed);
       if (webSheetCtrl && webSheetCtrl.state.viewKind === "roll") {
         setWebMsViewKind("split");
@@ -7429,7 +7471,6 @@
       if (!resp.ok || !data.ok) {
         throw new Error((data && data.message) || "Could not import this file.");
       }
-      webMidi.activeTemplateId = "";
       applyImportedWebSession(data.session);
       if ((ext === "musicxml" || ext === "mxl" || ext === "xml" || ext === "abc") && webSheetCtrl && webSheetCtrl.state.viewKind === "roll") {
         setWebMsViewKind("split");
@@ -7444,7 +7485,6 @@
         var xmlFallback = window.EleSheetLive.parseMusicXmlToSession(await file.text(), stem);
         signal.throwIfAborted();
         if (xmlFallback) {
-          webMidi.activeTemplateId = "";
           applyImportedWebSession(xmlFallback);
           setWebMsViewKind("split");
           showStatusBanner("Imported MusicXML locally: " + name + " (" + totalNotesCount() + " notes).", { autoHideMs: 9000, showLearnCta: totalNotesCount() > 0 });
@@ -7612,8 +7652,7 @@
       .then(function (data) {
         if (options.startup && startupScoreSuperseded) { return false; }
         if (!data || !data.ok || !data.session) { throw new Error("Template not found."); }
-        webMidi.activeTemplateId = tplId;
-        applyImportedWebSession(data.session, options);
+        applyImportedWebSession(data.session, Object.assign({}, options, { templateId: tplId }));
         renderSongbookCards();
         if (!options.silent) {
           var sTitle = data.title || data.session.title || tplId;
@@ -8897,7 +8936,6 @@
     if (webMidi.importAbort) { webMidi.importAbort.abort(); webMidi.importAbort = null; }
     stopWebMidiPlaybackOnly();
     flushActiveWebMidiNotes();
-    webMidi.activeTemplateId = "";
     applyImportedWebSession(sess);
     if (webSheetCtrl && webSheetCtrl.state.viewKind === "roll") {
       setWebMsViewKind("split");
@@ -8938,7 +8976,6 @@
         stopWebMidiPlaybackOnly();
         if (webMidi.vocalRecording) { stopVocalMicCapture(); }
         if (webMidi.recording) { stopWebMidiRec(); }
-        webMidi.activeTemplateId = "";
         restoreSnapshot(savedSnap, true);
         clearTimeout(midiDraft.timer);
         midiDraft.dirty = false;
@@ -9188,7 +9225,6 @@
         commit: function (session) {
           if (webMidi.importAbort) { webMidi.importAbort.abort(); }
           startupScoreSuperseded = true;
-          webMidi.activeTemplateId = "";
           exitLearnMode();
           applyImportedWebSession(session);
         },

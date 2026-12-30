@@ -44,7 +44,7 @@ def test_practice_answers_describe_the_visible_tool():
         assert f'href="{GUIDE}"' in html_text and f'href="{PLAYER}"' in html_text
     launch = client.get(PLAYER).text
     assert "<title>Practice my part" in launch
-    assert f'rel="canonical" href="{SITE_ORIGIN}/"' in launch
+    assert 'rel="canonical" href="https://eletheory.com/studio"' in launch
     assert f'property="og:url" content="{SITE_ORIGIN}{PLAYER}"' in launch
 
 
@@ -75,7 +75,10 @@ def test_public_sitemap_is_reachable_without_scripts_or_a_file():
         assert response.text.count(f'rel="canonical" href="{SITE_ORIGIN}{path}"') == 1
         anchors = set(re.findall(r'<a\b[^>]*?href="(/[^"?#]*)"', response.text))
         links[path] = anchors.intersection(paths)
-    reachable = {"/"} | links["/"]
+    assert "/" not in paths
+    home = client.get("/").text
+    assert 'rel="canonical" href="https://eletheory.com/studio"' in home
+    reachable = set(re.findall(r'href="(/[^"?#]*)"', home)).intersection(paths)
     assert reachable.union(*(links[p] for p in reachable)) == set(paths)
 
 

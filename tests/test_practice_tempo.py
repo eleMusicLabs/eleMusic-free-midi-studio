@@ -26,6 +26,8 @@ def _midi_bpm(raw):
 @pytest.mark.parametrize("studio", [("chromium", 1360), ("webkit", 390)], indirect=True)
 def test_rehearsal_speed_is_temporary(studio):
     _demo(studio)
+    if studio.locator("#ms-tools-button").is_visible():
+        studio.locator("#ms-tools-button").click()
     baseline = _download(studio, "#ms-export-mid-top")
     assert _midi_bpm(baseline) == 88
     pw.expect(studio.locator("#ms-draft-status")).to_have_text("Saved locally in browser", timeout=10000)
@@ -65,6 +67,8 @@ def _expect_transport(page, bpm):
 
 def test_live_rehearsal_tempo_and_exports(studio):
     _demo(studio)
+    if studio.locator("#ms-tools-button").is_visible():
+        studio.locator("#ms-tools-button").click()
     baseline = _download(studio, "#ms-export-mid-top")
     studio.click('#ms-practice-ruler button[aria-label="Start at bar 5"]')
     studio.click("#ms-practice-slower")

@@ -64,7 +64,6 @@ def render_page(home: str, *, academy: bool = False) -> str:
     else:
         page = page.replace('href="/"', f'target="_blank" rel="noopener noreferrer" href="{learning.ACADEMY_STUDIO}"')
         page = page.replace('>MIDI Studio</a>', '>Free Studio at Academy &#8599;</a>')
-        page = page.replace('rel="canonical" href="https://elemusic.studio/"', f'rel="canonical" href="{learning.ACADEMY_STUDIO}"')
     page = re.sub(r'(<a\b[^>]*?)href="/(?!static/|\?|["#])', rf'\1target="_blank" rel="noopener" href="{SITE_ORIGIN}/', page)
     return re.sub(r'href="/(?!static/|\?|["#])', f'href="{SITE_ORIGIN}/', page)
 

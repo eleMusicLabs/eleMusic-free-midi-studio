@@ -4,10 +4,10 @@
   {%- endfor %} co-founded <a href="{{ company_url }}" target="_blank" rel="noopener noreferrer">{{ company_legal }}</a>
 {%- endmacro -%}
 {% macro lesson_link(lesson, placement, label, css="") -%}
-  <a class="{{ css }}" href="{{ lesson.url }}" data-academy="{{ placement }}" target="_blank" rel="noopener noreferrer">{{ label }} &#8599;</a>
+  <a class="{{ css }}" href="{{ lesson.url }}" data-academy="{{ placement }}" target="_blank" rel="noopener noreferrer">{{ label }}&nbsp;&#8599;</a>
 {%- endmacro %}
 {% macro kids_link(label, css="") -%}
-  <a class="{{ css }}" href="{{ learning.KIDS_GAMES }}" target="_blank" rel="noopener noreferrer">{{ label }} &#8599;</a>
+  <a class="{{ css }}" href="{{ learning.KIDS_GAMES }}" target="_blank" rel="noopener noreferrer">{{ label }}&nbsp;&#8599;</a>
 {%- endmacro %}
 {% macro learning_pair(lesson, placement) -%}
   <div class="learning-pair">
@@ -37,6 +37,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  {% if academy_entry %}<script src="/static/app/academy-entry.js?v=2246fc171610" data-destination="{{ academy_entry }}"></script>{% endif %}
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ page_title }}</title>
   <meta name="description" content="{{ page_description }}">
@@ -74,7 +75,7 @@
   <link rel="manifest" href="/manifest.json?v={{ version }}">
   <link rel="alternate" type="text/plain" title="Full Studio reference" href="/llms-full.txt">
   <link rel="alternate" type="text/plain" title="LLMs Summary" href="/llms.txt">
-  <link rel="stylesheet" href="/static/app/studio.css?v=5399104a7899">
+  <link rel="stylesheet" href="/static/app/studio.css?v=d58aa71eff84">
   <link rel="stylesheet" href="/static/app/ele-social.css?v=bdf6f12ef3e4">
   <link rel="stylesheet" href="/static/app/part-practice.css?v=a21bba66b779">
   {% if jsonld %}

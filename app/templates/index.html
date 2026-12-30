@@ -6,8 +6,9 @@
     <div class="studio-hero-copy">
       <h1>Free MIDI Studio &amp; Sheet Music Editor</h1>
       <p class="studio-hero-sub">Play piano, edit scores and export MIDI, PDF or MusicXML. No sign-in.</p>
+      {% if original_editor %}<p class="studio-hero-sub">Your earlier drafts stay here. <a href="{{ learning.ACADEMY_STUDIO }}" target="_blank" rel="noopener noreferrer">Open Free Studio in Academy &#8599;</a></p>{% endif %}
       <div class="lesson-shortcuts">
-        {{ lesson_link(learning.PIANO, "hero", "Free Academy lesson · 13+", "nav-academy") }}
+        {{ lesson_link(learning.PIANO, "hero", "Free lesson · 13+" if academy_host else "Academy · 13+", "nav-academy") }}
         {{ kids_link("Kids games · 4 to 12", "nav-kids") }}
       </div>
     </div>
@@ -83,6 +84,16 @@
         <a id="ms-banner-revise" class="oct-pill" href="https://create.elemusiclabs.com/daw#guide-file" target="_blank" rel="noopener noreferrer" hidden>Open Beethoven workspace &#8599;</a>
         <button id="ms-status-banner-close" type="button" class="oct-pill" aria-label="Dismiss notice">Dismiss</button>
       </div>
+      {% if not shared_slug %}
+      <div id="ms-create-track" class="ms-create-track" hidden>
+        <div>
+          <strong>Hear your MIDI as a studio track · 18+</strong>
+          <p>Wrote it yourself? Choose the saved MIDI in Create, review the notes and select <b>Creative arrangement</b> where available. Check the price before recording. Your private take may change the melody or timing.</p>
+          <p>Eligible new users can get <b>6 free credits</b> on their first verified Google or Apple sign-in. <a href="https://create.elemusiclabs.com/terms" target="_blank" rel="noopener noreferrer">Credit terms</a></p>
+        </div>
+        <a id="ms-create-import" class="button gold-btn" href="https://create.elemusiclabs.com/local-import" target="_blank" rel="noopener noreferrer">Open MIDI import in Create &#8599;</a>
+      </div>
+      {% endif %}
     </div>
 
     <!-- Collapsible Built-In Casio Songbook & Jukebox Drawer -->
@@ -978,6 +989,6 @@
 <script src="/static/app/sheetmusic.js?v=b2fc1679ce18"></script>
 <script src="/static/app/part-score.js?v=8274a531b643"></script>
 <script src="/static/app/part-practice.js?v=644aedb982f1"></script>
-<script src="/static/app/free-studio.js?v=0573cc116fed"></script>
+<script src="/static/app/free-studio.js?v=f11756716a45"></script>
 <script src="/static/app/retro-ringtones.js?v=438f9ffe33e7"></script>
 {% endblock %}

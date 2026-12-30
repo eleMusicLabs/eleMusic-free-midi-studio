@@ -119,3 +119,128 @@ def test_direct_piano_entry_after_score_load(live_server_url, engine):
                 _reachable(page, ["#web-midi-keys"])
                 page.locator("#web-midi-keys .pop-key.white").first.tap()
                 page.close()
+
+
+@pytest.mark.parametrize("engine", ["chromium", "webkit"])
+def test_academy_entry_leaves_drafts_and_local_handoffs_on_their_original_site(engine):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    origin = "https://elemusic.studio"
+    academy = "https://eletheory.com/studio"
+    with TestClient(app, base_url=origin) as client, pw.sync_playwright() as driver:
+        browser_type = getattr(driver, engine)
+        if not Path(browser_type.executable_path).is_file():
+            pytest.skip(f"{engine} not installed")
+        with browser_type.launch() as browser:
+            page = browser.new_page()
+            def serve(route):
+                if route.request.url.startswith(academy):
+                    return route.fulfill(body="academy", content_type="text/plain")
+                if route.request.url == origin + "/seed":
+                    return route.fulfill(body="seed", content_type="text/html")
+                if route.request.resource_type == "document" or "academy-entry.js" in route.request.url:
+                    response = client.get(route.request.url)
+                    return route.fulfill(body=response.content, content_type=response.headers["content-type"])
+                route.fulfill(body="", status=204)
+            page.route("**/*", serve)
+            page.goto(origin + "/?utm_source=example#ms-keys-deck", wait_until="commit")
+            page.wait_for_url(academy + "#ms-keys-deck")
+            page.goto(origin + "/seed")
+            page.evaluate("""() => new Promise((resolve,reject) => {
+              const req = indexedDB.open('elemusic-free-midi-studio-v1',1);
+              req.onupgradeneeded = () => req.result.createObjectStore('drafts');
+              req.onsuccess = () => {
+                const tx = req.result.transaction('drafts','readwrite');
+                tx.objectStore('drafts').put({snapshot:{title:'My draft'}},'active');
+                tx.oncomplete = () => { req.result.close(); resolve(); };
+                tx.onerror = reject;
+              };
+            })""")
+            page.goto(origin + "/", wait_until="networkidle")
+            assert page.url == origin + "/"
+            assert page.locator('a[href="' + academy + '"]').count() > 0
+
+
+@pytest.mark.parametrize("engine", ["chromium", "webkit"])
+def test_piano_keys_stay_aligned_when_badges_are_wider_than_the_keys(live_server_url, engine):
+    with pw.sync_playwright() as driver:
+        browser_type = getattr(driver, engine)
+        if not Path(browser_type.executable_path).is_file():
+            pytest.skip(f"{engine} not installed")
+        with browser_type.launch() as browser:
+            page = browser.new_page(is_mobile=True, has_touch=True, reduced_motion="reduce")
+            page.goto(live_server_url + "/#ms-keys-deck")
+            page.wait_for_selector("#web-midi-keys .pop-key")
+            page.evaluate("document.fonts.ready")
+            for width in (280, 320, 375, 390, 840, 1280):
+                page.set_viewport_size({"width": width, "height": 680})
+                for mode in ("oct1", "wide", "wide61", "stacked"):
+                    page.locator(f'.web-layout-btn[data-layout="{mode}"]').click()
+                    page.locator("#ms-keys-deck").evaluate("el => el.scrollIntoView({block:'start',behavior:'instant'})")
+                    keys = page.locator("#web-midi-keys .pop-key")
+                    assert keys.count() >= 13
+                    missed = keys.evaluate_all("""items => items.filter(el => {
+                        const r = el.getBoundingClientRect();
+                        return !el.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2));
+                    }).map(el => el.dataset.midi)""")
+                    assert not missed, (width, mode, missed)
+
+
+@pytest.mark.parametrize("engine", ["chromium", "webkit"])
+def test_create_invitation_only_for_suitable_midi_exports(live_server_url, engine):
+    with pw.sync_playwright() as driver:
+        browser_type = getattr(driver, engine)
+        if not Path(browser_type.executable_path).is_file():
+            pytest.skip(f"{engine} not installed")
+        with browser_type.launch() as browser:
+            page = browser.new_page(viewport={"width": 320, "height": 568}, reduced_motion="reduce")
+            requests = []
+            page.on("request", lambda req: requests.append(req.url) if req.method == "POST" or "create.elemusiclabs" in req.url else None)
+            page.goto(live_server_url, wait_until="networkidle")
+            invite = page.locator("#ms-create-track")
+            def export(selector="#ms-export-mid-top"):
+                tools = page.locator("#ms-tools-button")
+                if tools.is_visible() and tools.get_attribute("aria-expanded") == "false":
+                    tools.click()
+                with page.expect_download() as download:
+                    page.locator(selector).click()
+                assert download.value.path().read_bytes()[:4] == b"MThd"
+                return download.value.suggested_filename
+            # A Songbook lesson never suggests claiming ownership in Create.
+            export()
+            pw.expect(invite).to_be_hidden()
+            def fixture(ticks):
+                page.evaluate("""ticks => {
+                  const s = window.eleMusicGetCurrentMidiSession();
+                  s.title = "QA file only"; s.bpm = 120; s.bars = 8; s.custom_parts = [];
+                  for (const [k,t] of Object.entries(s.tracks)) {
+                    t.notes = k === "lead" ? [0, ticks].map(q => ({
+                        midi: 60, onset_q: q, dur_q: 1, velocity: 90
+                    })) : [];
+                  }
+                  window.eleMusicLoadMidiSession(s);
+                }""", ticks)
+            fixture(1)
+            export()
+            pw.expect(invite).to_be_hidden()
+            pw.expect(page.locator("#ms-status-banner-text")).to_contain_text("8 seconds")
+            _reachable(page, ["#ms-status-banner-text"])
+            fixture(16)
+            for selector in ("#ms-export-midi-top", "#ms-export-mid-btn"):
+                name = export(selector)
+                pw.expect(invite).to_be_visible()
+                pw.expect(invite).to_contain_text("6 free credits")
+                pw.expect(invite).to_contain_text("18+")
+                pw.expect(page.locator("#ms-export-lessons")).to_be_visible()
+                pw.expect(page.locator("#ms-status-banner-text")).to_contain_text(name)
+                link = page.locator("#ms-create-import")
+                pw.expect(link).to_have_attribute("href", "https://create.elemusiclabs.com/local-import")
+                pw.expect(link).to_have_attribute("rel", "noopener noreferrer")
+                _reachable(page, ["#ms-create-import"])
+                page.locator("#ms-status-banner-close").click()
+                pw.expect(invite).to_be_hidden()
+            export("#ms-revise-song")
+            pw.expect(invite).to_be_hidden()
+            pw.expect(page.locator("#ms-banner-revise")).to_be_visible()
+            assert not requests

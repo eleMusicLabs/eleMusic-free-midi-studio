@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
-from urllib.parse import unquote
+from urllib.parse import unquote, urlencode
 
 mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("font/woff2", ".woff2")
@@ -146,9 +146,31 @@ async def google_search_console_verify() -> PlainTextResponse:
     return PlainTextResponse("google-site-verification: google68ccb77b8a1eaa09.html")
 
 
+def _academy_entry(request: Request, song: dict | None) -> str:
+    """Carry only recognized public actions. A file handoff stays on its own origin."""
+    if request.url.hostname != "elemusic.studio":
+        return ""
+    allowed = {
+        "song": {song["id"]} if song else set(),
+        "launch": {"learn", "practice", "ringtone", "blank", "import-dialog"},
+        "practice": {"1"}, "learn": {"1"}, "ringtone": {"1"},
+        "view": {"split", "roll", "sheet"},
+    }
+    params = {}
+    for key, value in request.query_params.multi_items():
+        if key in {"utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_id", "utm_term", "gclid", "fbclid"}:
+            continue
+        if key in params or value not in allowed.get(key, ()):
+            return ""
+        params[key] = value
+    return learning.ACADEMY_STUDIO + ("?" + urlencode(params) if params else "")
+
+
 @app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
 async def home_page(request: Request) -> Response:
     ctx = _page_context(request, path="/")
+    ctx["canonical_url"] = learning.ACADEMY_STUDIO
+    ctx["original_editor"] = request.url.hostname == "elemusic.studio"
     ctx["jsonld"] = SEO.build_home_jsonld()
     ctx["page_title"] = "eleMusic Free MIDI Studio: Browser MIDI & Sheet Music Editor"
     ctx["page_description"] = (
@@ -163,9 +185,9 @@ async def home_page(request: Request) -> Response:
         ctx["og_url"] = f"{SEO.SITE_ORIGIN}/?practice=1"
     song_id = str(request.query_params.get("song") or "").strip().lower()
     linked_song = next((tpl for tpl in ctx["starter_templates"] if tpl["id"] == song_id), None) if song_id else None
+    ctx["academy_entry"] = _academy_entry(request, linked_song)
     if linked_song:
-        # Link previews of /?song=<id> name the song. The canonical URL stays https://elemusic.studio/ (one indexed
-        # home page); og:url keeps the song, because Facebook re-fetches og:url and builds the preview from that page.
+        # Keep named previews on the original URL so share scrapers can re-fetch the right score.
         ctx["page_title"] = f"{linked_song['title']} | Play free on elemusic.studio"
         ctx["og_url"] = f"{SEO.SITE_ORIGIN}/?song={linked_song['id']}"
     return templates.TemplateResponse(request, "index.html", ctx)
