@@ -49,6 +49,17 @@ CHECKS = (
     Check("studio", "health", "https://elemusic.studio/healthz", "studio"),
     Check("studio", "editor", "https://elemusic.studio/?studio=local", marker="midi studio"),
 )
+
+def reviewer(origin: str) -> Check:
+    if not re.fullmatch(r"https://[a-z0-9][a-z0-9-]{0,61}[a-z0-9]\.onrender\.com", origin):
+        raise ValueError("Missing or invalid review service origin")
+    return Check("youtube-review", "health", origin + "/healthz", "ok")
+
+
+if os.getenv("CHECK_REVIEW") == "true":
+    CHECKS += (reviewer(os.environ.pop("REVIEW_MONITOR_ORIGIN", "")),)
+
+
 FAILURES = {"network", "http", "server", "overload", "invalid", "database"}
 
 

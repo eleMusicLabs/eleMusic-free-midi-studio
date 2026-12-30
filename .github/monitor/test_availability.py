@@ -71,6 +71,14 @@ class AvailabilityTests(unittest.TestCase):
         for rows in ([], [None], [{}], [{**row, "url_expires_at": 1}], [{**row, "url": "bad"}]):
             self.assertEqual(outcome(rows), "invalid")
 
+    def test_review_origin_limited_to_the_public_health_path(self):
+        origin = "https://valid-service.onrender.com"
+        self.assertEqual(a.reviewer(origin).url, origin + "/healthz")
+        for value in ("", origin+"/admin", origin+"?test", origin+".invalid",
+                      "http://service.onrender.com", "https://hidden@service.onrender.com"):
+            with self.assertRaisesRegex(ValueError, "^Missing or invalid review service origin$"):
+                a.reviewer(value)
+
     def test_retry_only_failed_checks(self):
         one, two = a.CHECKS[:2]
         with patch.object(a.time, "sleep") as sleep, patch.object(a, "probe") as probe:
