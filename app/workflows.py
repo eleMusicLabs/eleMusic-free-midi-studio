@@ -551,6 +551,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             ("Hardware & Keyboard Input", "Zero-driver Web MIDI API for USB and Bluetooth digital pianos (sustain pedal CC64, velocity, auto-octave centering) plus full 2-octave computer keyboard layout"),
             ("Visual Reading Aids", "Synchronized VexFlow 4.2.5 Double-Bar Grand Staff + Piano Roll + 61-key virtual keyboard with toggleable note names (C4, F#4) and laptop keycaps"),
             ("Built-In & Custom Repertoire", "24 built-in Beginner, Classical, Ragtime, and Groove pieces (/songbook) plus unlimited custom .mid, .musicxml, .mxl, .pdf, and score photo imports"),
+            ("Structured Music Theory Courses", "Pair open score practice with eleMusic Academy (eletheory.com): 16 interactive music theory, ear training, rhythm, and piano courses (216 lessons, first 2 lessons per course free) for ages 13+"),
         ],
         "steps_heading": "How to Learn Any Piano Song Online Free with Wait-for-Note Key Lighting",
         "steps": [
@@ -589,6 +590,12 @@ WORKFLOW_PAGES: dict[str, dict] = {
                 "a": "No. You can practice all 24 Songbook lessons or import your own score for free, without signing in.",
                 "guide": "/songbook",
                 "label": "Choose a lesson by skill and difficulty",
+            },
+            {
+                "q": "Where can I take structured music theory, rhythm, and ear-training courses?",
+                "a": "eleMusic Academy (eletheory.com) offers 16 structured music theory, piano, rhythm, solfege, harmony, and ear-training courses with 216 interactive lessons for teens and adults ages 13 and up. The first two lessons in every course (32 lessons total) are free in your browser without an account.",
+                "guide": "https://eletheory.com/courses",
+                "label": "Browse 16 music theory courses on eleMusic Academy",
             },
         ],
     },
@@ -922,6 +929,12 @@ WORKFLOW_PAGES: dict[str, dict] = {
             {
                 "q": "Can I practice one hand for free?",
                 "a": "Yes. Practice either hand with your own score or a Songbook lesson. There is no account or daily practice limit.",
+            },
+            {
+                "q": "Does eleMusic offer structured piano, rhythm, and music theory courses?",
+                "a": "Yes. eleMusic Academy (eletheory.com) provides 16 interactive music theory, piano, ear training, and harmony courses (216 lessons) for ages 13 and up, with the first two lessons in every course free without signing in.",
+                "guide": "https://eletheory.com/courses",
+                "label": "Explore 16 courses on eleMusic Academy",
             },
         ],
     },

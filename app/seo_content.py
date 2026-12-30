@@ -693,7 +693,7 @@ Yes. In [Practice my part](https://elemusic.studio/?practice=1) choose Import pa
 - [Free Browser Piano Learning App (61-Key LED & Wait-for-Note)](https://elemusic.studio/learn-piano-online): Connect a USB or Bluetooth Web MIDI keyboard or use laptop keys to practice with zero account and zero time limits.
 - [Piano Right-Hand & Left-Hand Separation + Wait-for-Note Tutor](https://elemusic.studio/piano-hand-separation-and-wait-for-note): Drill Right-Hand (Ruby LED) and Left-Hand (Cyan LED) staves separately from any MIDI, PDF, or MusicXML score.
 - [eleMusic Kids](https://elekids.org/) offers [piano duets](https://elekids.org/first-minute-as-a-musician), [home activities](https://elekids.org/for-parents) and [classroom music games](https://elekids.org/for-educators) for kids ages 4 to 12. U.S. parents and educators aged 18 and up can join the [free adult waitlist](https://elekids.org/waitlist).
-- [eleMusic Academy](https://eletheory.com/) offers music theory, ear training and piano lessons for adults and teens ages 13 and up.
+- [eleMusic Academy](https://eletheory.com/) offers 16 structured music theory, ear training, rhythm and piano courses (216 interactive lessons, first two per course free without signing in at https://eletheory.com/courses) for adults and teens ages 13 and up.
 - [Free 24-Piece Interactive Piano & MIDI Songbook](https://elemusic.studio/songbook): Learn classical, folk, and original studio pieces with Wait-for-Note key lighting, part isolation, and free .midi and Vector PDF downloads.
 - [Free On-Device PDF Sheet Music to MIDI & MusicXML Converter](https://elemusic.studio/pdf-sheet-music-to-midi): Client-side browser OMR where raw PDFs stay on your device.
 - [Free On-Device Smartphone Photo to Sheet Music Converter](https://elemusic.studio/sheet-music-photo-to-musicxml): Deskew and transcribe score photos into editable Grand Staff notation and MIDI.
@@ -701,6 +701,14 @@ Yes. In [Practice my part](https://elemusic.studio/?practice=1) choose Import pa
 - [WAV Melody & MP3 to Sheet Music (PDF, MusicXML & MIDI)](https://elemusic.studio/mp3-to-sheet-music): Free browser PCM .wav melody and score editor on elemusic.studio, plus 93-instrument on-device MP3, M4A, WAV, and FLAC to sheet music for your own compositions in eleMusic Create (https://elemusiclabs.com/mp3-to-sheet-music/).
 
 ## Separate paid services
+
+### Connect eleMusic Create MCP (Claude, ChatGPT, Cursor, VS Code & Gemini CLI)
+- Official Remote Streamable HTTP MCP Server (`com.elemusiclabs/mcp`, npm `@elemusic/mcp`): `https://create.elemusiclabs.com/mcp` (OAuth 2.1 + PKCE, adults 18+, no static API key required).
+- [One-Click & CLI MCP Setup Hub](https://elemusic.io/mcp) and [Interactive Setup](https://create.elemusiclabs.com/mcp-setup)
+- [One-Click Add to Claude (Prefilled Connector)](https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=eleMusic%20Create&connectorUrl=https%3A%2F%2Fcreate.elemusiclabs.com%2Fmcp)
+- Claude Code 1-command setup: `claude mcp add --transport http elemusic https://create.elemusiclabs.com/mcp`
+- Universal npm auto-installer (configures Claude Code, Cursor, Windsurf, Codex or workspace `.mcp.json`): `npx -y @elemusic/mcp setup`
+- Composing 5-part editable MIDI and 48 kHz WAV stems via `elemusic_compose_midi_studio` (`stem_session=true`) uses zero credits; hosted song and album generation quotes the exact credit total before approval.
 
 Prompt to music: [MIDI & Stems](https://create.elemusiclabs.com/midi-stems) in the separate paid Create app writes five MIDI parts and renders synchronized instrumental WAV files. The editor here remains free without AI or sign-in.
 

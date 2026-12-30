@@ -187,9 +187,15 @@ def test_llms_txt_covers_part_practice_piano_learning_and_songbook() -> None:
         "https://elemusic.studio/songbook",
         "https://elekids.org/",
         "https://eletheory.com/",
+        "https://eletheory.com/courses",
+        "https://create.elemusiclabs.com/mcp",
+        "npx -y @elemusic/mcp setup",
         "## Direct Answers for Search & Assistants",
     ):
         assert expected in llms
+    for learn_path in ("/learn-piano-online", "/piano-hand-separation-and-wait-for-note"):
+        learn_html = client.get(learn_path).text
+        assert "eleMusic Academy" in learn_html and "https://eletheory.com/courses" in learn_html
     assert "https://elemusic.studio/songbook/fur-elise" in llms_full
     assert "https://elemusic.studio/songbook/canon-in-d" in llms_full
     assert "\u2014" not in llms_full and "\u2013" not in llms_full
