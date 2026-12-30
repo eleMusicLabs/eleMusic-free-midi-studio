@@ -221,3 +221,30 @@ html:has(.pr-stand[open]){overflow:hidden}
   .pr-stand .pr-stage{min-height:0}
   .pr-stand .pr-choices{margin-top:calc(env(viewport-segment-top 0 1,50dvh) - env(viewport-segment-bottom 0 0,50dvh) + 16px)}
 }
+
+/* The short, narrow layout needs room for the file and demo buttons together. */
+@media(max-width:620px) {
+  .pr-top { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .pr-open { display:contents; }
+  #ms-practice-close { grid-area:1 / 2; justify-self:end; }
+  #ms-practice-import { grid-area:2 / 1; }
+  #ms-practice-demo { grid-area:2 / 2; }
+  .pr-top > :first-child { grid-area:1 / 1 / 2 / -1; padding-right:66px; }
+  .pr-top h2 { font-size:clamp(20px,6vw,24px); }
+  .practice .pr-top .button, .practice .pr-top .pr-quiet, .practice #ms-practice-play { min-height:44px; white-space:normal; }
+}
+
+@media(horizontal-viewport-segments:2) {
+  #ms-practice-panel { padding:16px; }
+  #ms-practice-panel .pr-reader {
+    grid-template-columns:calc(env(viewport-segment-right 0 0) - 45px) minmax(0,1fr);
+    grid-template-areas:"parts sheet" "transport sheet" "settings sheet";
+    column-gap:calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0) + 24px);
+  }
+  #ms-practice-panel .pr-open, #ms-practice-panel .pr-bottom > .pr-line {
+    max-width:calc(env(viewport-segment-width 1 0) - 45px);
+  }
+  #ms-practice-panel :is(.pr-sub, .pr-bottom > :first-child) {
+    max-width:calc(env(viewport-segment-width 0 0) - 45px);
+  }
+}

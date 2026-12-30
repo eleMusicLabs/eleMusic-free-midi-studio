@@ -6124,7 +6124,8 @@
     stopWebMidiPlaybackOnly();
     unlockAudioCtx();
 
-    if (!learnState.active) {
+    var opening = !learnState.active;
+    if (opening) {
       learnState.prevLayout = webMidi.layout;
       learnState.prevViewKind = (webSheetCtrl && webSheetCtrl.state && webSheetCtrl.state.viewKind) || "roll";
     }
@@ -6153,6 +6154,10 @@
       dom.byId("ms-learn-skip-btn").disabled = (learnState.mode !== "wait");
     }
     restartLearnPass();
+    // A lesson can be opened from the songbook or a deep link far above the piano.
+    if (opening) {
+      dom.byId("ms-learn-prompt").scrollIntoView({ block: "start", behavior: "instant" });
+    }
   }
 
   function exitLearnMode() {
@@ -8729,6 +8734,8 @@
 
     function keyboardReservedForControl(ev) {
       var el = ev.target;
+      if (el && el.closest && el.closest(".site-header, .hero-export-cluster") &&
+          (ev.key === "Enter" || ev.key === " " || ev.key === "Tab" || ev.key === "Escape")) { return true; }
       return Boolean(el && (el.isContentEditable || (el.closest && el.closest("input, textarea, select, dialog[open], #ms-practice-panel button, #ms-practice-paper"))));
     }
 

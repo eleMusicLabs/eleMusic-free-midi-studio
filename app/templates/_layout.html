@@ -54,9 +54,9 @@
   <link rel="manifest" href="/manifest.json?v={{ version }}">
   <link rel="alternate" type="text/plain" title="Full Studio reference" href="/llms-full.txt">
   <link rel="alternate" type="text/plain" title="LLMs Summary" href="/llms.txt">
-  <link rel="stylesheet" href="/static/app/studio.css?v={{ version }}">
+  <link rel="stylesheet" href="/static/app/studio.css?v=c5f26675c628">
   <link rel="stylesheet" href="/static/app/ele-social.css?v=bdf6f12ef3e4">
-  <link rel="stylesheet" href="/static/app/part-practice.css?v=b43e7a2476ec">
+  <link rel="stylesheet" href="/static/app/part-practice.css?v=a21bba66b779">
   {% if jsonld %}
   <script type="application/ld+json">{{ jsonld | safe }}</script>
   {% endif %}
@@ -73,7 +73,9 @@
         <span class="free-badge">100% FREE</span>
         <span class="zero-ai-badge">ZERO AI · OPEN SOURCE</span>
       </div>
-      <nav class="header-nav" aria-label="Primary and eleMusic services">
+      <button id="studio-menu-button" class="studio-toggle button quiet small-btn" type="button"
+              aria-controls="studio-navigation" aria-expanded="false" hidden>Menu</button>
+      <nav class="header-nav" id="studio-navigation" aria-label="Primary and eleMusic services">
         <a class="nav-link" href="/">MIDI Studio</a>
         <a class="nav-link" href="/practice-my-part">Part Practice</a>
         <a class="nav-link" href="/learn-piano-online">Learn Piano</a>
@@ -132,6 +134,7 @@
       {% if not social_in_content %}{% include "_social.html" %}{% endif %}
     </div>
   </footer>
+  <script src="/static/app/studio-disclosures.js?v=d1e4463dc7a1"></script>
   <script src="/static/app/social-links.js?v=b6ee878637aa"></script>
   {% block scripts %}{% endblock %}
 </body>

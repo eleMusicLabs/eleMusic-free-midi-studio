@@ -144,7 +144,7 @@ def test_practice_release_consistency():
     assert f'\nversion: "{__version__}"' in (ROOT / "CITATION.cff").read_text()
     home = client.get("/").text
     for asset in ("social-links.js", "free-studio.js", "sheetmusic.js", "part-score.js", "part-practice.js",
-                  "part-practice.css", "ele-social.css"):
+                  "part-practice.css", "ele-social.css", "studio.css", "studio-disclosures.js"):
         digest = hashlib.sha256((ROOT / "app/static/app" / asset).read_bytes()).hexdigest()
         assert asset + "?v=" + digest[:12] in home
     launch = hashlib.sha256((ROOT / "app/static/app/workflow-launch.js").read_bytes()).hexdigest()

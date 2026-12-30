@@ -2842,3 +2842,116 @@ select,
   color: var(--muted);
   line-height: 1.45;
 }
+
+/* Keep a piano link and the three primary tools in reach on a folded screen. */
+.studio-toggle, .studio-intro { display: none; }
+#ms-tools { display: contents; }
+
+@media (min-width: 1100px) and (min-height: 701px) {
+  /* Leave room for both rows of navigation and the instrument tabs above the piano. */
+  #ms-learn-prompt, #workstation-shell, .ms-sticky-transport { scroll-margin-top: 140px; }
+  #ms-keys-deck { scroll-margin-top: 180px; }
+}
+
+@media (max-width: 1099px), (max-height: 700px), (horizontal-viewport-segments: 2), (vertical-viewport-segments: 2) {
+  /* Wrapped sticky bars can occupy the entire window over the instrument. */
+  .site-header, .ms-sticky-transport { position: static; }
+  .header-inner { padding-block: 5px; gap: 6px; }
+  .brand-group { flex: 1; }
+  .brand-link { min-height: 44px; }
+  .studio-toggle { display: inline-flex; }
+  .studio-toggle::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+  .studio-toggle[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
+  .header-nav, .hero-export-cluster, #ms-tools {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .header-nav { padding-bottom: 7px; }
+  .header-nav a { justify-content: center; }
+  .header-nav .nav-pill-studio, .header-nav .nav-pill-fm { grid-column: span 2; }
+  .header-nav a, .header-inner .button, .hero-export-cluster .button {
+    min-height: 44px;
+    padding-inline: 6px;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+  }
+  #ms-tools { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .studio-toggle:not([hidden])[aria-expanded="false"] + .header-nav,
+  #ms-tools-button:not([hidden])[aria-expanded="false"] + #ms-tools { display: none; }
+  .studio-keyboard-tips { display: none; }
+  .studio-intro { display: inline; }
+  #ms-keys-deck, #ms-learn-prompt, #workstation-shell, .ms-sticky-transport { scroll-margin-top: 8px; }
+  .ms-top-command-bar :is(.oct-pill, input.ms-title-input, select.ms-mini-select),
+  .ms-sticky-transport :is(.button, .oct-pill, select.ms-mini-select),
+  .ms-deck-tabs .oct-pill, .ms-view-btn, .ms-learn-bar :is(.oct-pill, select),
+  [data-ms-options="keys"] :is(.oct-pill, select), .rt-modal .button { min-height: 44px; }
+  input.ms-title-input { text-overflow: ellipsis; }
+  .ms-top-command-bar .oct-pill, .rt-modal .button { white-space: normal; }
+  .ms-learn-modes .oct-pill { flex: 1; white-space: normal; }
+  .ms-top-command-bar select.ms-mini-select { width: 100%; font-family: inherit; }
+  .ms-project-fields input.ms-title-input { width: 100%; }
+  .ms-top-command-bar { align-items: flex-start; }
+  .ms-project-fields, .ms-import-template-group { flex: 1 1 270px; }
+}
+
+@media (max-width: 620px) {
+  .brand-link { font-size: clamp(.875rem, 4.5vw, 1.05rem); gap: 6px; }
+  .header-inner .free-badge, .header-inner .zero-ai-badge { display: none; }
+  .header-nav, .hero-export-cluster, #ms-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .studio-hero-copy { flex-basis: 100%; }
+  .piano-oct-group, .piano-layout-group { display: grid; width: 100%; }
+  .piano-oct-group { grid-template-columns: 1fr 1fr 1fr; }
+  .oct-ribbon { grid-column: 1 / -1; grid-row: 2; }
+  .oct-ribbon .oct-pill { flex: 1; padding-inline: 2px; }
+  .piano-layout-group { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .piano-layout-group :is(.toolbar-label, #ms-kbd-map-btn, #ms-note-labels-btn) { grid-column: 1 / -1; }
+  .piano-layout-group .oct-pill { white-space: normal; }
+  .ms-learn-selects .ms-pair { display: grid; grid-template-columns: 52px 1fr; width: 100%; }
+  .ms-learn-actions { width: 100%; }
+  .ms-learn-actions .oct-pill { flex: 1; white-space: normal; padding-inline: 4px; }
+  .rt-modal-inner { padding: 12px; }
+  .rt-modal-header h2 { font-size: 1.1rem; line-height: 1.2; }
+}
+
+@media (max-height: 400px) {
+  .studio-hero-sub { display: none; }
+  .studio-hero h1 { font-size: 1.1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+/* On a spanned device keep the editing controls and instrument on opposite sides. */
+@media (horizontal-viewport-segments: 2) {
+  .header-inner, .page-shell { max-width: none; }
+  .header-inner, .studio-hero, .workstation-shell {
+    --inset: 16px;
+    display: grid;
+    grid-template-columns: calc(env(viewport-segment-right 0 0) - var(--inset) - 12px) minmax(0, 1fr);
+    column-gap: calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0) + 24px);
+    align-items: start;
+  }
+  .header-inner .brand-group { align-self: center; }
+  .header-inner .studio-toggle { justify-self: end; }
+  .header-nav { grid-column: 2; }
+  .header-nav, .hero-export-cluster, #ms-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workstation-shell { --inset: 29px; }
+  .workstation-shell > * { grid-column: 1; }
+  .workstation-shell > .ms-instrument { grid-column: 2; grid-row: 1 / 9; }
+  .ms-stage-dual.split-active, .ms-vocal-grid { grid-template-columns: minmax(0, 1fr); }
+  .rt-modal, .pr-dialog {
+    width: calc(env(viewport-segment-width 1 0) - 24px);
+    margin-right: 12px;
+  }
+}
