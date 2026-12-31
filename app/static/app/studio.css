@@ -3597,6 +3597,28 @@ body:has([data-academy-editor]) .site-header { position: static; }
   [data-academy-editor] .studio-hero h1 { font-size: 1.15rem; }
   [data-academy-editor] .lesson-shortcuts a { padding-inline: 3px; font-size: .82rem; }
 }
+/* Reserve room for open browser bars without resizing while the user scrolls. */
+@media (max-width: 640px) and (max-height: 839px) {
+  [data-academy-editor] { padding-top: 2px; }
+  [data-academy-editor] .studio-hero { row-gap: 4px; margin-bottom: 9px; }
+  [data-academy-editor] .studio-player { width: 42px; height: 42px; }
+  [data-academy-editor] .workstation-shell { row-gap: 5px; padding-block: 5px; }
+  [data-academy-editor] .studio-toolbar { row-gap: 4px; }
+  [data-academy-editor] .studio-playback { padding-block: 1px 5px; }
+  [data-academy-editor] .piano-deck:not(.compact) { height: 114px; }
+  [data-academy-editor] .ms-roll-canvas:not(.roll-size-compact, .roll-size-tall, .roll-size-xl) {
+    height: clamp(130px, 100svh - 595px, 192px);
+  }
+  [data-academy-editor] .ms-roll-canvas.roll-size-compact {
+    height: clamp(110px, 100svh - 630px, 160px);
+  }
+}
+@media (max-width: 640px) and (max-height: 712px) {
+  /* In a single row the notes already show the octave. Keep the label for assistive tech. */
+  [data-academy-editor] .piano-deck-wrap:only-child .piano-deck-tag {
+    position: absolute; width: 1px; height: 1px; clip-path: inset(50%);
+  }
+}
 @media (max-width: 305px) {
   [data-academy-editor] .studio-player { display: none; }
   [data-academy-editor] .studio-panels .oct-pill::after { display: none; }
