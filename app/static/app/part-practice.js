@@ -305,6 +305,9 @@ window.ElePartPractice = function (host) {
     if (!parts.length) throw new Error("No playable parts found.");
     if (state.playingBack) stop();
     const notes = Array.from(new Set(warnings || []));
+    if (session && host.temporaryPractice?.()) {
+      notes.unshift("Temporary rehearsal. Your current project stays separate. Use Save project to keep this rehearsal.");
+    }
     if (parts.length === 1 && !notes.length) notes.push("One line is available. Chords stay together. For separate parts, use individual tracks or written voices.");
     dom.clear(el("warning"));
     for (const message of notes) el("warning").appendChild(dom.make("li","",message));

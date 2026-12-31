@@ -815,7 +815,54 @@
   /* ---- Undo / Redo & IndexedDB Local Draft Storage ---- */
 
   var startupScoreSuperseded = false;
-  var midiDraft = { db: null, ready: false, dirty: false, writing: false, timer: 0, suppressMark: false };
+  var midiDraft = {
+    db: null, ready: false, dirty: false, writing: false, timer: 0, suppressMark: false,
+    revision: null, temporary: null
+  };
+  var storageWarning = "Local saving unavailable. Export your project before leaving.";
+
+  // A rehearsal can use the whole editor without taking ownership of its saved draft.
+  function needsTemporaryPractice() {
+    return !classroom && (midiDraft.temporary || !midiDraft.ready ||
+      midiDraft.revision !== null || midiDraft.dirty || midiDraft.writing);
+  }
+
+  function beginTemporaryPractice() {
+    var snap = captureUndoSnapshot();
+    midiDraft.temporary = {
+      snapshot: snap, undo: webMidi.undoStack, redo: webMidi.redoStack, edited: false
+    };
+    // A pending timer, pagehide or write completion must only flush the original.
+    clearTimeout(midiDraft.timer);
+    saveMidiDraftNow();
+    webMidi.undoStack = [];
+    webMidi.redoStack = [];
+    var notice = dom.byId("ms-practice-protected");
+    if (notice) { notice.hidden = false; }
+    showDraftStatus("Temporary rehearsal. Export to keep changes.");
+  }
+
+  function returnFromPractice() {
+    var previous = midiDraft.temporary;
+    if (!previous) { return; }
+    if (webMidi.recording || webMidi.vocalRecording) {
+      showStatusBanner("Stop recording before returning to your project.", { warn: true });
+      return;
+    }
+    if (previous.edited && !window.confirm("Discard your rehearsal edits and return to the previous project? Cancel to export first.")) { return; }
+    if (webMidi.importAbort) { webMidi.importAbort.abort(); }
+    stopWebMidiPlaybackOnly();
+    if (learnState.active) { exitLearnMode(); }
+    practice.close();
+    webMidi.undoStack = previous.undo;
+    webMidi.redoStack = previous.redo;
+    restoreSnapshot(previous.snapshot, true);
+    midiDraft.temporary = null;
+    var notice = dom.byId("ms-practice-protected");
+    if (notice) { notice.hidden = true; }
+    showDraftStatus(midiDraft.ready ? "Returned to previous project" : storageWarning);
+    dom.byId("ms-practice-open").focus();
+  }
 
   function showDraftStatus(msg) {
     var el = dom.byId("ms-draft-status");
@@ -824,6 +871,10 @@
 
   function markMidiDraftChanged() {
     if (midiDraft.suppressMark) { return; }
+    if (midiDraft.temporary) {
+      midiDraft.temporary.edited = true;
+      return;
+    }
     var restoreBtn = dom.byId("ms-restore-draft-btn");
     if (restoreBtn && !restoreBtn.hidden) {
       restoreBtn.hidden = true;
@@ -939,54 +990,92 @@
     if (practice && webMidi.practice) { practice.open(false); }
   }
 
+  function disableDraftSaving(message) {
+    if (midiDraft.db) { midiDraft.db.close(); }
+    midiDraft.db = null;
+    midiDraft.ready = false;
+    clearTimeout(midiDraft.timer);
+    if (!classroom) { showDraftStatus(message || storageWarning); }
+  }
+
   function saveMidiDraftNow() {
     if (!midiDraft.dirty || !midiDraft.db || midiDraft.writing) { return; }
     midiDraft.dirty = false;
     midiDraft.writing = true;
-    try {
-      var snap = captureUndoSnapshot();
-      var tx = midiDraft.db.transaction(["drafts"], "readwrite");
-      tx.objectStore("drafts").put({ version: 1, savedAt: Date.now(), snapshot: snap }, "active");
-      tx.oncomplete = function () {
-        midiDraft.writing = false;
-        showDraftStatus("Saved locally in browser");
-        if (midiDraft.dirty) { saveMidiDraftNow(); }
-      };
-      tx.onerror = function () {
-        midiDraft.writing = false;
-      };
-    } catch (_e) {
+    var conflict = false;
+    function failed() {
       midiDraft.writing = false;
+      disableDraftSaving(conflict ? "Draft changed in another tab. Export your work before reloading." : storageWarning);
     }
+    try {
+      var snap = midiDraft.temporary ? midiDraft.temporary.snapshot : captureUndoSnapshot();
+      var revision = midiDraft.revision;
+      var updated = Math.max(Date.now(), (revision || 0) + 1);
+      var tx = midiDraft.db.transaction(["drafts"], "readwrite");
+      var store = tx.objectStore("drafts");
+      // Compare and save in one transaction, including the initially empty slot.
+      var current = store.get("active");
+      current.onsuccess = function () {
+        if ((current.result ? current.result.savedAt || 0 : null) !== revision) {
+          conflict = true;
+          tx.abort();
+          return;
+        }
+        try {
+          store.put({ version: 1, savedAt: updated, snapshot: snap }, "active");
+        } catch (_e) { tx.abort(); }
+      };
+      tx.oncomplete = function () {
+        midiDraft.revision = updated;
+        midiDraft.writing = false;
+        if (midiDraft.dirty) { saveMidiDraftNow(); }
+        else if (midiDraft.ready && !midiDraft.temporary) { showDraftStatus("Saved locally in browser"); }
+      };
+      tx.onabort = failed;
+    } catch (_e) { failed(); }
   }
 
   function openLocalDraftDb() {
     return new Promise(function (resolve) {
-      if (classroom || !window.indexedDB) { resolve(null); return; }
+      if (classroom) { resolve(null); return; }
+      var finished = false;
+      var timer = setTimeout(unavailable, 5000);
+      function unavailable() {
+        if (finished) { return; }
+        finished = true;
+        clearTimeout(timer);
+        disableDraftSaving();
+        resolve(null);
+      }
       try {
         var req = window.indexedDB.open("elemusic-free-midi-studio-v1", 1);
         req.onupgradeneeded = function () {
-          try { req.result.createObjectStore("drafts"); } catch (_e) {}
+          req.result.createObjectStore("drafts");
         };
-        req.onerror = function () { resolve(null); };
-        req.onblocked = function () { resolve(null); };
+        req.onerror = req.onblocked = unavailable;
         req.onsuccess = function () {
-          midiDraft.db = req.result;
-          midiDraft.ready = true;
+          var db = req.result;
+          if (finished) { db.close(); return; }
+          midiDraft.db = db;
+          db.onversionchange = db.onclose = function () {
+            if (finished) { disableDraftSaving(); } else { unavailable(); }
+          };
           try {
-            var tx = midiDraft.db.transaction(["drafts"], "readonly");
+            var tx = db.transaction(["drafts"], "readonly");
             var g = tx.objectStore("drafts").get("active");
-            g.onsuccess = function () {
+            tx.onabort = unavailable;
+            tx.oncomplete = function () {
+              if (finished) { return; }
+              finished = true;
+              clearTimeout(timer);
+              midiDraft.revision = g.result ? g.result.savedAt || 0 : null;
+              midiDraft.ready = true;
+              showDraftStatus("Local autosave ready");
               resolve(g.result && g.result.snapshot ? g.result.snapshot : null);
             };
-            g.onerror = function () { resolve(null); };
-          } catch (_e2) {
-            resolve(null);
-          }
+          } catch (_e) { unavailable(); }
         };
-      } catch (_e3) {
-        resolve(null);
-      }
+      } catch (_e) { unavailable(); }
     });
   }
 
@@ -7225,7 +7314,10 @@
   function applyImportedWebSession(sess, opts) {
     if (!sess || typeof sess !== "object") { return; }
     var options = opts || {};
-    if (!options.skipUndo) { pushUndoSnapshot(); }
+    if (options.rehearsal && !midiDraft.temporary && needsTemporaryPractice()) {
+      beginTemporaryPractice();
+      webMidi.undoStack.push(midiDraft.temporary.snapshot);
+    } else if (!options.skipUndo) { pushUndoSnapshot(); }
     webMidi.activeTemplateId = options.templateId || "";
     if (practice && !options.suppressDraft) { practice.close(); }
     webMidi.practice = sess.practice === true;
@@ -8548,6 +8640,10 @@
     });
     if (dom.byId("ms-clean-undo-btn")) {
       dom.byId("ms-clean-undo-btn").addEventListener("click", function () {
+        if (midiDraft.temporary && webMidi.undoStack[webMidi.undoStack.length - 1] === midiDraft.temporary.snapshot) {
+          returnFromPractice();
+          return;
+        }
         if (webMidi.undoStack.length) {
           var cur = captureUndoSnapshot();
           var prev = webMidi.undoStack.pop();
@@ -8735,6 +8831,10 @@
     if (dom.byId("web-midi-undo")) {
       dom.byId("web-midi-undo").addEventListener("click", function () {
         flushActiveWebMidiNotes();
+        if (midiDraft.temporary && webMidi.undoStack[webMidi.undoStack.length - 1] === midiDraft.temporary.snapshot) {
+          returnFromPractice();
+          return;
+        }
         if (webMidi.undoStack.length) {
           var cur = captureUndoSnapshot();
           var snap = webMidi.undoStack.pop();
@@ -9053,6 +9153,10 @@
       var draftTitle = String(savedSnap.title || "Untitled Arrangement");
       showStatusBanner("You have a saved draft: " + draftTitle + ". Editing this song replaces it.", { showRestoreDraft: true });
       btn.onclick = function () {
+        if (midiDraft.temporary) {
+          returnFromPractice();
+          if (midiDraft.temporary) { return; }
+        }
         btn.onclick = null;
         btn.hidden = true;
         if (learnState.active) { exitLearnMode(); }
@@ -9062,12 +9166,6 @@
         restoreSnapshot(savedSnap, true);
         clearTimeout(midiDraft.timer);
         midiDraft.dirty = false;
-        if (midiDraft.db) {
-          try {
-            var tx = midiDraft.db.transaction(["drafts"], "readwrite");
-            tx.objectStore("drafts").put({ version: 1, savedAt: Date.now(), snapshot: captureUndoSnapshot() }, "active");
-          } catch (_e) {}
-        }
         renderSongbookCards();
         document.title = "eleMusic Free MIDI Studio: Free Browser MIDI Editor, Sheet Music & .MIDI Export";
         if (window.history && window.history.replaceState) {
@@ -9378,11 +9476,12 @@
         targetChanged: function () {
           if (learnState.active && learnState.hand === "melody") { restartLearnPass(); }
         },
+        temporaryPractice: needsTemporaryPractice,
         commit: function (session) {
           if (webMidi.importAbort) { webMidi.importAbort.abort(); }
           startupScoreSuperseded = true;
           exitLearnMode();
-          applyImportedWebSession(session);
+          applyImportedWebSession(session, { rehearsal: true });
         },
         changed: function () {
           renderTrackRack();
@@ -9408,7 +9507,12 @@
     }
     var mainEl = dom.byId("main-content");
     var sharedSlug = (mainEl && mainEl.getAttribute("data-shared-slug")) || "";
+    var returnButton = dom.byId("ms-practice-return");
+    if (returnButton) { returnButton.onclick = returnFromPractice; }
+    var confirmPractice = dom.byId("ms-practice-confirm");
+    if (confirmPractice) { confirmPractice.disabled = true; }
     openLocalDraftDb().then(function (savedSnap) {
+      if (confirmPractice) { confirmPractice.disabled = false; }
       var finishStartupLearn = function () {
         receiveAcademyRecording(snapshotHasDraft(savedSnap));
         // A restored draft or starter score can shift the piano after fragment navigation.

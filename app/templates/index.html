@@ -722,13 +722,13 @@
         </select>
         <button id="ms-midi-connect-btn" type="button" class="oct-pill">Scan MIDI Devices</button>
         {% if academy_host %}<a href="https://elemusic.studio/?studio=local" target="_blank" rel="noopener noreferrer">Open an earlier draft from elemusic.studio &#8599;</a>{% endif %}
-        {% if not compact_editor %}<span id="ms-draft-status" class="draft-status" role="status">Auto-saved locally in browser</span>{% endif %}
+        {% if not compact_editor %}<span id="ms-draft-status" class="draft-status" role="status">Checking local storage…</span>{% endif %}
       </div>
       <p id="ms-conditioning-preview" class="ms-cond-readout">Arrangement · 116 BPM 4/4 | Key: C | Play keys, stamp chords, or import sheet music.</p>
     </div>
     {% if compact_editor %}
     </details>
-    <span id="ms-draft-status" class="draft-status" role="status">Auto-saved locally in browser</span>
+    <span id="ms-draft-status" class="draft-status" role="status">Checking local storage…</span>
     {% endif %}
   </section>
 
@@ -939,7 +939,7 @@
 <script src="/static/app/vexflow.js?v={{ version }}"></script>
 <script src="/static/app/sheetmusic.js?v=b2fc1679ce18"></script>
 <script src="/static/app/part-score.js?v=8274a531b643"></script>
-<script src="/static/app/part-practice.js?v=2a535e79f60c"></script>
-<script src="/static/app/free-studio.js?v=1a2629f2c586"></script>
+<script src="/static/app/part-practice.js?v=7a7ee751173f"></script>
+<script src="/static/app/free-studio.js?v=b894c3ef6e1b"></script>
 <script src="/static/app/retro-ringtones.js?v=9ec0ac053170"></script>
 {% endblock %}
