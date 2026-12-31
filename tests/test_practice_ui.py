@@ -324,3 +324,44 @@ def test_reopen_with_one_core_track_solo_does_not_mute_the_other_tracks(studio):
     assert saved["tracks"]["lead"]["solo"]
     assert not saved["tracks"]["bass"]["muted"]
     assert not saved["tracks"]["chords"]["muted"]
+
+
+@pytest.mark.parametrize("studio", [("chromium",1280), ("webkit",375)], indirect=True)
+def test_pickup_stays_before_bar_one_in_rehearsal_and_excerpt(studio):
+    from test_practice_xml import _score, _note
+    data = _score(_note("C",3), *[_note(step) for step in "DEFGAB"])
+    for i in range(1,8):
+        data = data.replace(f'number="{i}"'.encode(),f'number="{i-1}"'.encode())
+    _review(studio, {"name":"pickup.musicxml","mimeType":"application/xml","buffer":data})
+    studio.click("#ms-practice-confirm")
+    def bar(k): return studio.locator("#ms-practice-"+k)
+    pw.expect(bar("bar")).to_have_text("Pickup before bar 1",timeout=3000)
+    studio.locator('#ms-practice-paper [aria-label="Jump to bar 5"]').click()
+    assert float(bar("seek").input_value()) == 17
+    pw.expect(bar("bar")).to_have_text("Bar 5 of 6")
+    bar("from").fill("5")
+    bar("to").fill("6")
+    bar("loop").check()
+    pw.expect(bar("span")).to_contain_text("Bars 5 to 6")
+    pw.expect(studio.locator(".pr-measure.in-loop")).to_have_count(2)
+    def events(selector):
+        return sorted((on,dur,pitch) for name,on,dur,pitch in _midi_notes(_download(studio,selector)))
+    assert events("#ms-practice-midi") == [(0,4,69),(4,4,71)]
+    with wave.open(BytesIO(_download(studio,"#ms-practice-wav"))) as wav:
+        assert wav.getnframes()/wav.getframerate() == pytest.approx(8*.6+.25,abs=.001)
+    saved = _download(studio,"#ms-practice-save")
+    assert json.loads(saved)["practice_pickup"]["quarters"] == 1
+    _review(studio, {"name":"saved.json","mimeType":"application/json","buffer":saved})
+    bar("confirm").click()
+    pw.expect(bar("bar")).to_have_text("Pickup before bar 1")
+    bar("loop").uncheck()
+    assert events("#ms-practice-midi")[0] == (0,1,60)
+    bar("close").click()
+    studio.evaluate("""() => {
+      document.getElementById("ms-range-from").value=5;
+      document.getElementById("ms-range-to").value=6;
+      document.getElementById("ms-range-to").dispatchEvent(new Event("input"))
+    }""")
+    with studio.expect_download() as d:
+        studio.locator("#ms-range-export").evaluate("button=>button.click()")
+    assert sorted((o,t,n) for k,o,t,n in _midi_notes(d.value.path().read_bytes())) == [(0,4,69),(4,4,71)]

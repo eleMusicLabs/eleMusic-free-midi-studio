@@ -208,3 +208,22 @@ def test_shared_repeat_boundary_and_written_tempo_word():
     assert any("tempo word" in w for w in summary["warnings"])
     with pytest.raises(MidiStudioError, match="jumps"):
         _read(music.replace(b"Allegro", b"D.C. al fine"))
+
+
+def test_numbered_pickup_round_trips_without_padding_or_moving_events():
+    data = _score(_note("C",3), _note("E"), _note("G",9))
+    for i in range(1,4):
+        data = data.replace(f'number="{i}"'.encode(),f'number="{i-1}"'.encode())
+    session, summary = _read(data)
+    assert session["practice_pickup"] == dict(meter="4/4", quarters=1, bars=2, end=8)
+    assert any("Pickup" in w and "bar 1" in w for w in summary["warnings"])
+    assert _events(session["custom_parts"][0]) == [[0,1,60],[1,4,64],[5,3,67]]
+    def restore(metadata):
+        return import_parts(json.dumps({**session, "practice_pickup":metadata}).encode(),
+                            ext=".json",fallback_title="Reopened")[0]
+    info = session["practice_pickup"]
+    assert restore(info)["practice_pickup"] == info
+    for bad in [None, [], {**info,"end":7}, {**info,"bars":4096}, {**info,"meter":"3/4"},
+                {**info,"quarters":-1}, {**info,"quarters":True}, {**info,"quarters":"1"}]:
+        assert "practice_pickup" not in restore(bad)
+    assert "practice_pickup" not in _read(data.replace(b'number="2"', b'number="4"'))[0]

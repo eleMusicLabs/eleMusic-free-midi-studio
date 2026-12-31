@@ -71,6 +71,7 @@
     var options = opts || {};
     var createTrack = dom.byId("ms-create-track");
     if (createTrack) createTrack.hidden = !options.showCreate;
+    if (cancelCreateTransfer) cancelCreateTransfer();
     if (!message) {
       box.hidden = true;
       txt.textContent = "";
@@ -839,7 +840,7 @@
     webMidi.redoStack = [];
     var notice = dom.byId("ms-practice-protected");
     if (notice) { notice.hidden = false; }
-    showDraftStatus("Temporary rehearsal. Export to keep changes.");
+    showDraftStatus("Temporary project. Export to keep changes.");
   }
 
   function returnFromPractice() {
@@ -849,7 +850,7 @@
       showStatusBanner("Stop recording before returning to your project.", { warn: true });
       return;
     }
-    if (previous.edited && !window.confirm("Discard your rehearsal edits and return to the previous project? Cancel to export first.")) { return; }
+    if (previous.edited && !window.confirm("Discard your temporary edits and return to the previous project? Cancel to export first.")) { return; }
     if (webMidi.importAbort) { webMidi.importAbort.abort(); }
     stopWebMidiPlaybackOnly();
     if (learnState.active) { exitLearnMode(); }
@@ -870,6 +871,7 @@
   }
 
   function markMidiDraftChanged() {
+    invalidateExport();
     if (midiDraft.suppressMark) { return; }
     if (midiDraft.temporary) {
       midiDraft.temporary.edited = true;
@@ -892,7 +894,7 @@
   function captureUndoSnapshot() {
     var snap = {
       activeTemplateId: webMidi.activeTemplateId,
-      practice: Boolean(webMidi.practice), practice_ppq: webMidi.practicePpq,
+      practice: Boolean(webMidi.practice), practice_ppq: webMidi.practicePpq, practice_pickup: webMidi.practicePickup,
       grid: dom.byId("ms-q-grid").value, strength: dom.byId("ms-q-strength").value,
       swing: dom.byId("ms-swing").value, humanize: dom.byId("ms-humanize-btn").classList.contains("on"),
       legato: dom.byId("ms-legato-btn").classList.contains("on"),
@@ -900,10 +902,10 @@
       composer: (dom.byId("ms-composer") && dom.byId("ms-composer").value) || "",
       tempoMarking: (dom.byId("ms-tempo-marking") && dom.byId("ms-tempo-marking").value) || "auto",
       lyrics: (dom.byId("ms-vocal-lyrics") && dom.byId("ms-vocal-lyrics").value) || "",
-      bpm: (practice && practice.running() ? getScoreBpm() : getMsBpm()),
+      bpm: getScoreBpm(),
       meter: getMsMeter(),
       key: (dom.byId("web-midi-key") && dom.byId("web-midi-key").value) || "auto",
-      bars: getMsBars(),
+      bars: getMsBars(), userShrankBars: Boolean(webMidi.userShrankBars),
       tracks: {},
       customPartIds: webMidi.customPartIds.slice(),
       stepGrid: JSON.parse(JSON.stringify(webMidi.stepGrid)),
@@ -927,12 +929,14 @@
   }
 
   function restoreSnapshot(snap, skipDraftMark) {
+    invalidateExport();
     if (!snap) { return; }
     if (!skipDraftMark) { markMidiDraftChanged(); }
     if (practice && !skipDraftMark) { practice.close(); }
     webMidi.activeTemplateId = typeof snap.activeTemplateId === "string" ? snap.activeTemplateId : "";
     webMidi.practice = snap.practice === true;
     webMidi.practicePpq = snap.practice_ppq || 480;
+    webMidi.practicePickup = snap.practice_pickup || null;
     if (snap.grid !== undefined) {
       dom.byId("ms-q-grid").value = snap.grid;
       dom.byId("ms-q-strength").value = academyEditor && !snap.strength ? "100" : snap.strength;
@@ -940,7 +944,7 @@
       dom.byId("ms-humanize-btn").classList.toggle("on", Boolean(snap.humanize));
       dom.byId("ms-legato-btn").classList.toggle("on", Boolean(snap.legato));
     }
-    webMidi.userShrankBars = false;
+    webMidi.userShrankBars = Boolean(snap.userShrankBars);
     if (snap.title !== undefined && dom.byId("ms-title")) { dom.byId("ms-title").value = snap.title; }
     if (snap.composer !== undefined && dom.byId("ms-composer")) { dom.byId("ms-composer").value = snap.composer; }
     if (snap.tempoMarking !== undefined && dom.byId("ms-tempo-marking")) {
@@ -948,7 +952,10 @@
       if (webSheetCtrl) { webSheetCtrl.setTempoPreset(snap.tempoMarking || "auto"); }
     }
     if (snap.lyrics !== undefined && dom.byId("ms-vocal-lyrics")) { dom.byId("ms-vocal-lyrics").value = snap.lyrics; }
-    if (snap.bpm && dom.byId("web-midi-bpm")) { dom.byId("web-midi-bpm").value = String(snap.bpm); }
+    if (snap.bpm && dom.byId("web-midi-bpm")) {
+      dom.byId("web-midi-bpm").value = String(snap.bpm);
+      reanchorLiveTransportBpm(snap.bpm);
+    }
     if (snap.meter && dom.byId("ms-meter-only")) {
       var mSel = dom.byId("ms-meter-only");
       var hasMOpt = Array.prototype.some.call(mSel.children || [], function (o) { return o.value === snap.meter; });
@@ -4346,6 +4353,13 @@
   }
 
   function updateConditioningPreview() {
+    rememberTiming();
+    if (!rangeFrame && dom.byId("ms-edit-tools")) {
+      rangeFrame = raf(function () {
+        rangeFrame = 0;
+        if (dom.byId("ms-edit-tools").getClientRects().length) previewMidiRange();
+      });
+    }
     if (practice) { practice.refresh(); }
     var elPrev = dom.byId("ms-conditioning-preview");
     if (!elPrev) { return; }
@@ -5408,7 +5422,7 @@
         liveStartQ = liveBounds[0];
         liveEndQ = liveBounds[1];
       }
-      var liveSpanQ = Math.max(liveQpb, liveEndQ - liveStartQ);
+      var liveSpanQ = Math.max(inPractice ? 1 / 32767 : liveQpb, liveEndQ - liveStartQ);
       var elap = Math.max(0, webAudioCtx.currentTime - webMidi.playStartTime);
       var curQ = (webMidi.playOriginQ || 0) + elap / liveSecPerQ;
 
@@ -6795,6 +6809,18 @@
     return out;
   }
 
+  function printedPickup() {
+    var p = webMidi.practicePickup;
+    if (!webMidi.practice || !p || p.meter !== getMsMeter()) return null;
+    var q = quartersPerBar(p.meter);
+    if (!Number.isInteger(p.bars) || p.bars < 1 || p.bars >= 512 ||
+        !Number.isFinite(p.quarters) || p.quarters <= 0 || p.quarters >= q ||
+        !Number.isFinite(p.end) || p.end <= p.quarters + (p.bars-1)*q ||
+        p.end > p.quarters + p.bars*q + 1e-6 || Math.ceil(p.end/q) !== getMsBars()) return null;
+    if (allTrackIds().some(id => webMidi.tracks[id].notes.some(n => n.onset_q+n.dur_q > p.end+.000002))) return null;
+    return {meter:p.meter, quarters:p.quarters, bars:p.bars, end:p.end};
+  }
+
   function serializeWebMidiSession() {
     recomputeAllQuantizedNotes();
     var bpm = (practice && practice.running() ? getScoreBpm() : getMsBpm());
@@ -6859,6 +6885,7 @@
 
     return {
       schema: "elemusic-midi-studio/1",
+      practice_pickup: printedPickup() || undefined,
       practice: webMidi.practice || undefined, practice_ppq: webMidi.practice ? webMidi.practicePpq : undefined,
       title: title,
       composer: composer,
@@ -6903,8 +6930,102 @@
     };
   }
 
+  // Both explicit excerpt downloads and a shortened Bars control use a detached
+  // copy. Work in integer MIDI ticks so a short note at a boundary cannot spill.
+  function selectedMidiRange(first, last, session) {
+    var excerpt = first === undefined;
+    if (excerpt) {
+      first = dom.byId("ms-range-from").valueAsNumber;
+      last = dom.byId("ms-range-to").valueAsNumber;
+      if (!Number.isInteger(first) || !Number.isInteger(last) || first < 1 || last < first || last > 512) return null;
+    }
+    var sess = session || serializeWebMidiSession();
+    var info = { session: sess, first: first, last: last, included: 0, trimmed: 0, omitted: 0 };
+    var tpq = midiTicksPerQuarter(sess);
+    var qpb = quartersPerBar(sess.meter);
+    // User-selected excerpts follow the printed loop. The editor Bars
+    // control continues to describe the underlying MIDI grid.
+    var pickup = excerpt && sess.practice_pickup;
+    if (pickup && last > pickup.bars) return null;
+    var shift = pickup ? pickup.quarters : 0;
+    var start = Math.round((shift + (first - 1) * qpb) * tpq);
+    var end = Math.round(Math.min(shift + last * qpb, pickup ? pickup.end : Infinity) * tpq);
+    delete sess.practice_pickup;
+    sess.bars = last - first + 1;
+    sess.rangeTicks = end - start;
+    Object.values(sess.tracks).concat(sess.custom_parts).forEach(function (part) {
+      part.notes = part.notes.filter(function (note) {
+        var on = Math.round(note.start_q * tpq);
+        var off = Math.max(on + 1, Math.round((note.start_q + note.dur_q) * tpq));
+        var audible = part.active && !part.muted;
+        if (on >= end || off <= start) {
+          if (audible) info.omitted++;
+          return false;
+        }
+        if (audible) {
+          info.included++;
+          if (on < start || off > end) info.trimmed++;
+        }
+        note.start_q = note.onset_q = (Math.max(start, on) - start) / tpq;
+        note.dur_q = (Math.min(end, off) - Math.max(start, on)) / tpq;
+        return true;
+      });
+    });
+    function markers(list) {
+      return list.filter(function (item) {
+        var tick = Math.round((item.bar * qpb + (item.beat_q || 0)) * tpq);
+        return tick >= start && tick < end;
+      }).map(function (item) {
+        var pos = Math.max(0, item.bar * qpb + (item.beat_q || 0) - shift - (first-1)*qpb);
+        return Object.assign({}, item, { bar: Math.floor(pos/qpb) },
+          item.symbol ? { beat_q: pos % qpb } : {});
+      });
+    }
+    sess.sections = markers(sess.sections);
+    sess.chord_overrides = markers(sess.chord_overrides);
+    return info;
+  }
+
+  function midiTicksPerQuarter(sess) {
+    return sess.practice && Number.isInteger(sess.practice_ppq) && sess.practice_ppq > 0 &&
+      sess.practice_ppq <= 32767 ? sess.practice_ppq : 480;
+  }
+
+  function describeMidiRange(info) {
+    return "Bars " + info.first + " to " + info.last + ". " + info.included +
+      " notes included, " + info.trimmed + " shortened, " + info.omitted + " outside.";
+  }
+
+  function previewMidiRange() {
+    var info = selectedMidiRange();
+    var pickup = printedPickup();
+    dom.byId("ms-range-count").textContent = !info ? "Choose whole bars from 1 to " + (pickup ? pickup.bars : 512) + ", in order."
+      : !info.included ? "No audible notes in this range. Check the bars and track mutes."
+      : describeMidiRange(info) + (pickup ? " Printed numbers exclude the pickup." : "");
+    dom.byId("ms-range-export").disabled = !info || !info.included;
+    var warning = dom.byId("ms-bars-warning");
+    var current = webMidi.userShrankBars ? selectedMidiRange(1, getMsBars()) : null;
+    warning.textContent = current && (current.omitted || current.trimmed)
+      ? "Main MIDI export also follows the Bars setting. " + describeMidiRange(current) +
+        " Increase Bars to include the rest." : "";
+  }
+
+  function exportMidiRange() {
+    if (webMidi.recording || webMidi.vocalRecording) {
+      showStatusBanner("Stop recording before downloading an excerpt.", { warn: true });
+      return;
+    }
+    var info = selectedMidiRange();
+    if (!info || !info.included) { previewMidiRange(); return; }
+    var sess = info.session;
+    var blob = serializeSessionToFormat1MidiBlob(sess, false);
+    var file = safeSlug(sess.title) + "-bars-" + info.first + "-" + info.last + "-" + sess.bpm + "bpm.mid";
+    triggerBlobDownload(blob, file);
+    showMidiExport("Downloaded " + file + ". " + describeMidiRange(info), creativeExportHint(sess, blob.size), blob);
+  }
+
   function serializeSessionToFormat1MidiBlob(sess, backingOnly) {
-    var tpq = sess.practice && Number.isInteger(sess.practice_ppq) && sess.practice_ppq > 0 && sess.practice_ppq <= 32767 ? sess.practice_ppq : 480;
+    var tpq = midiTicksPerQuarter(sess);
     var mpqn = Math.round(60000000 / sess.bpm);
     var mParts = sess.meter.split("/");
     var num = Number(mParts[0] || 4);
@@ -6975,7 +7096,7 @@
       t0.push({ tick: chTick, order: 6, bytes: metaText(0x01, "@CHORD:" + chOv.symbol) });
     });
 
-    var tracksBin = [buildTrk(t0, sess.practice ? Math.round(sess.bars * qpbExp * tpq) : 0)];
+    var tracksBin = [buildTrk(t0, sess.rangeTicks || (sess.practice ? Math.round(sess.bars * qpbExp * tpq) : 0))];
     var GM_PROG = {
       piano: 0, vocal_lead: 52, felt_piano: 0, rhodes: 4, solo_violin: 40, strings: 48, flute: 73,
       alto_sax: 65, french_horn: 60, nylon_guitar: 24, harp: 46, pluck: 12, synth: 81,
@@ -7045,11 +7166,11 @@
       if (item.ch !== 9) { evs.push({ tick: 0, order: 2, bytes: [0xc0 | item.ch, GM_PROG[item.patch] || 0] }); }
       item.notes.forEach(function (n) {
         var st = Math.max(0, Math.round(n.start_q * tpq));
-        var en = Math.max(st + (sess.practice ? 1 : 20), Math.round((n.start_q + n.dur_q) * tpq));
+        var en = Math.max(st + (sess.practice || sess.rangeTicks ? 1 : 20), Math.round((n.start_q + n.dur_q) * tpq));
         evs.push({ tick: st, order: 4, bytes: [0x90 | item.ch, n.pitch & 0x7f, Math.max(1, Math.min(127, n.vel || 96))] });
         evs.push({ tick: en, order: 3, bytes: [0x80 | item.ch, n.pitch & 0x7f, 0] });
       });
-      tracksBin.push(buildTrk(evs));
+      tracksBin.push(buildTrk(evs, sess.rangeTicks));
     });
 
     var nTrks = tracksBin.length;
@@ -7073,6 +7194,8 @@
   // and price after the musician chooses a file. No file or metadata is sent here.
   function creativeExportHint(sess, bytes) {
     if (webMidi.activeTemplateId || sess.practice || !dom.byId("ms-create-track")) return null;
+    if (!/^([23]\/2|[2-7]\/4|(?:6|9|12)\/8)$/.test(String(sess.meter)) ||
+        !Number.isInteger(sess.bpm) || sess.bpm < 36 || sess.bpm > 260) return null;
     var parts = Object.keys(sess.tracks).map(function (key) { return sess.tracks[key]; }).concat(sess.custom_parts);
     var count = 0, end = 0, duration = 0, pitched = false, outsideRange = false;
     parts.forEach(function (part) {
@@ -7095,10 +7218,87 @@
     return "";
   }
 
-  function showMidiExport(message, hint) {
+  var cancelCreateTransfer, exportRevision = 0;
+  function invalidateExport() {
+    exportRevision++;
+    if (cancelCreateTransfer) cancelCreateTransfer();
+    var offer = dom.byId("ms-create-track");
+    if (offer) offer.hidden = true;
+  }
+  function offerCreateTransfer(blob) {
+    var button = dom.byId("ms-create-transfer"), label = dom.byId("ms-create-status");
+    if (classroom || !button || !label) return;
+    label.textContent = "";
+    button.hidden = !blob || blob.size > 2097152 ||
+      !["https://eletheory.com","https://elemusic.studio"].includes(location.origin);
+    if (button.hidden) return;
+    var origin = "https://create.elemusiclabs.com";
+    var fallback = "Choose your saved MIDI in Create or export again. Your project is still here.";
+    var receiver, id, end, timer, sending = false;
+    function close(message) {
+      if (cancelCreateTransfer !== cancel) return;
+      clearInterval(timer);
+      window.removeEventListener("message", receive);
+      window.removeEventListener("pagehide", cancel);
+      cancelCreateTransfer = null;
+      button.onclick = null;
+      button.hidden = true;
+      label.textContent = message;
+      receiver = null;
+      blob = null;
+    }
+    function cancel() {
+      if (receiver && !receiver.closed && id) receiver.postMessage({type:"studio-midi-cancel",id:id},origin);
+      close("");
+    }
+    function ping() {
+      if (!receiver || receiver.closed || Date.now() >= end) return close(fallback);
+      // Do not poll an identity provider with a payload. Only the exact Create
+      // origin may receive this music-free offer while the login tab redirects.
+      if (!sending) receiver.postMessage({type:"studio-midi-offer",id:id,expires:end},origin);
+    }
+    async function receive(event) {
+      if (!receiver || event.source !== receiver || event.origin !== origin ||
+          !event.data || event.data.id !== id) return;
+      if (sending && event.data.type === "studio-midi-received") return close("MIDI received. Check the notes in Create before replacing anything.");
+      if (sending && event.data.type === "studio-midi-declined") return close(fallback);
+      if (sending) return;
+      if (event.data.type === "studio-midi-dismiss") return close("Canceled. Choose a saved MIDI or export again.");
+      if (event.data.type !== "studio-midi-request") return;
+      sending = true;
+      try {
+        var bytes = await blob.arrayBuffer();
+        if (!receiver || receiver.closed || Date.now() >= end) return close(fallback);
+        receiver.postMessage({type:"studio-midi-data",id:id,bytes:bytes},origin,[bytes]);
+        end = Math.min(end, Date.now() + 10000);
+      } catch (_) { close(fallback); }
+    }
+    cancelCreateTransfer = cancel;
+    button.onclick = function () {
+      if (!window.confirm("I am 18 or older and own this music. Share this exported MIDI with my Create tab for review after sign-in? No recording or purchase will start.")) return;
+      try {
+        id = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,"0")).join("");
+        receiver = window.open("about:blank","_blank");
+        if (!receiver) return close(fallback);
+        // Keep a handle for a bounded offer while withholding opener access during sign-in.
+        receiver.opener = null;
+        receiver.location.replace(origin + "/local-import?studio=midi");
+        button.hidden = true;
+        label.textContent = "Keep this tab open. You have five minutes from now to sign in and choose Review exported MIDI.";
+        end = Date.now() + 300000;
+        window.addEventListener("message", receive);
+        window.addEventListener("pagehide", cancel, {once:true});
+        timer = setInterval(ping, 1000);
+      } catch (_) { close(fallback); }
+    };
+  }
+
+  function showMidiExport(message, hint, blob) {
+    exportRevision++;
     showStatusBanner(message + (hint ? " " + hint : ""), {
       showCreate: hint === "", showExportTip: Boolean(hint), showLessons: true, autoHideMs: hint === "" ? 0 : 12000
     });
+    if (hint === "") offerCreateTransfer(blob);
   }
 
   function exportMidiFile(ext, backingOnly, forRevision) {
@@ -7108,6 +7308,13 @@
       return;
     }
     var sess = serializeWebMidiSession();
+    if (webMidi.userShrankBars) {
+      var selection = selectedMidiRange(1, sess.bars, sess);
+      if (!selection.included && !(backingOnly && sess.chord_overrides.length)) {
+        showStatusBanner("No audible notes in these bars. Increase Bars or check track mutes.", { warn: true });
+        return;
+      }
+    }
     var blob = serializeSessionToFormat1MidiBlob(sess, Boolean(backingOnly));
     if (!blob || (blob.size <= 40 && backingOnly)) {
       showStatusBanner("Add Chords, Bass, Percussion, or Chord Pads before exporting Harmony .MIDI.", { warn: true });
@@ -7124,7 +7331,7 @@
     if (forRevision) {
       showStatusBanner(message + " Open the Beethoven workspace, sign in to Create and choose this file under Import a MIDI arrangement.", { showWorkspace: true });
     } else {
-      showMidiExport(message, backingOnly ? null : creativeExportHint(sess, blob.size));
+      showMidiExport(message, backingOnly ? null : creativeExportHint(sess, blob.size), blob);
     }
   }
 
@@ -7238,7 +7445,23 @@
     }
 
     if (fmt === "fmt0_mid") {
+      if (webMidi.userShrankBars && !selectedMidiRange(1, sess.bars, sess).included) {
+        showStatusBanner("No audible notes in these bars. Increase Bars or check track mutes.", { warn: true });
+        return;
+      }
+      var requestedRevision = ++exportRevision;
       var hint = creativeExportHint(sess, 0);
+      if (sess.rangeTicks) {
+        // The server's exact-timing mode preserves one-tick releases and trailing
+        // rests. Notes are already quantized and clipped. Do not quantize again.
+        sess.practice_ppq = midiTicksPerQuarter(sess);
+        sess.practice = true;
+        sess.quantize = { grid: "0", strength: 0, swing: 50 };
+        delete sess.tracks.perc.pattern;
+        Object.values(sess.tracks).concat(sess.custom_parts).forEach(function (part) {
+          if (!part.active || part.muted) part.notes = [];
+        });
+      }
       fetch(apiUrl("/api/export/midi"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -7249,7 +7472,8 @@
       }).then(function (blob) {
         var fn = slug + "-" + sess.bpm + "bpm-fmt0.mid";
         triggerBlobDownload(blob, fn);
-        showMidiExport("Downloaded Single-Track Format-0 MIDI: " + fn, blob.size > 2097152 ? null : hint);
+        if (requestedRevision !== exportRevision) return;
+        showMidiExport("Downloaded Single-Track Format-0 MIDI: " + fn, blob.size > 2097152 ? null : hint, blob);
       }).catch(function (err) {
         showStatusBanner(err.message || "MIDI export failed.", { warn: true });
       });
@@ -7312,9 +7536,11 @@
   }
 
   function applyImportedWebSession(sess, opts) {
+    invalidateExport();
     if (!sess || typeof sess !== "object") { return; }
     var options = opts || {};
-    if (options.rehearsal && !midiDraft.temporary && needsTemporaryPractice()) {
+    var selectedExample = options.templateId && !options.suppressDraft;
+    if ((options.rehearsal || options.filePreview || selectedExample) && !midiDraft.temporary && needsTemporaryPractice()) {
       beginTemporaryPractice();
       webMidi.undoStack.push(midiDraft.temporary.snapshot);
     } else if (!options.skipUndo) { pushUndoSnapshot(); }
@@ -7322,6 +7548,7 @@
     if (practice && !options.suppressDraft) { practice.close(); }
     webMidi.practice = sess.practice === true;
     webMidi.practicePpq = sess.practice_ppq || 480;
+    webMidi.practicePickup = sess.practice_pickup || null;
     if (options.suppressDraft) { midiDraft.suppressMark = true; }
     webMidi.userShrankBars = false;
 
@@ -7495,10 +7722,68 @@
     if (practice && webMidi.practice) { practice.open(false); }
   }
 
+  // Open the local reader in a separate tab without a file URL or server request.
+  var cancelAudioTransfer;
+  function openAudioReader(file) {
+    var link = dom.byId("ms-transcribe-link");
+    var fallback = "Open MP3 or recording to MIDI and choose the recording there. Your score is unchanged.";
+    if (cancelAudioTransfer) cancelAudioTransfer();
+    if (!file.size || file.size > 100 * 1024 * 1024) {
+      showStatusBanner("Choose a nonempty recording up to 100 MiB.", {warn:true});
+      return;
+    }
+    if (!link || new URL(link.href).origin !== location.origin || !window.BroadcastChannel) {
+      showStatusBanner(fallback, {warn:true});
+      return;
+    }
+    var channel, timer, sent = false;
+    function finish(message, warn) {
+      if (cancelAudioTransfer !== cancel) return;
+      clearTimeout(timer);
+      if (channel) channel.close();
+      cancelAudioTransfer = null;
+      if (message) showStatusBanner(message, {warn:warn});
+    }
+    function cancel() { finish(); }
+    cancelAudioTransfer = cancel;
+    try {
+      var id = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,"0")).join("");
+      channel = new BroadcastChannel("studio-audio-" + id);
+      channel.onmessage = function (ev) {
+        if (cancelAudioTransfer !== cancel) return;
+        if (!sent && ev.data?.type === "ready") {
+          sent = true;
+          try { channel.postMessage({type:"file", file:file}); }
+          catch (_) { finish(fallback, true); }
+        } else if (sent && ev.data?.type === "received") {
+          finish("Check the recording in Transcribe, then choose Edit in Studio. This project is unchanged.");
+        }
+      };
+      channel.onmessageerror = function () { finish(fallback, true); };
+      timer = setTimeout(function () { finish(fallback, true); }, 30000);
+      showStatusBanner("Opening Transcribe. If the tab is blocked, use MP3 or recording to MIDI in Import.");
+      window.open(link.href + "#studio-audio=" + id, "_blank", "noopener,noreferrer");
+    } catch (_) { finish(fallback, true); }
+  }
+
+  function isLocalRecording(file) {
+    return !classroom && /[.](mp3|m4a|flac)$/i.test(file.name);
+  }
+
   async function importScoreOrMidiFile(file) {
     if (!file) { return; }
+    if (webMidi.importAbort) webMidi.importAbort.abort();
+    if (isLocalRecording(file)) {
+      if (dom.byId("ms-transcribe-link")) {
+        setStudioPanel("studio-import");
+        openAudioReader(file);
+      } else {
+        showStatusBanner("Choose Transcribe audio to MIDI in Academy to open this recording on your device.", {warn:true});
+      }
+      return;
+    }
+    if (cancelAudioTransfer) cancelAudioTransfer();
     startupScoreSuperseded = true;
-    if (webMidi.importAbort) { webMidi.importAbort.abort(); }
     var controller = new AbortController();
     webMidi.importAbort = controller;
     try {
@@ -7530,12 +7815,12 @@
       await practice.read(file);
       return;
     }
-    var photo = await import("/static/app/local-photo.mjs");
+    var photo = await import("/static/app/local-photo.mjs?v=1.3.2");
     signal.throwIfAborted();
     var isPhoto = photo.isScorePhoto(file, headBytes);
     if (isPdf || isPhoto) {
       var kind = photo.isScoreSvg(file, headBytes) ? "SVG score" : isPhoto ? "score photo" : "PDF sheet music";
-      var read = isPhoto ? photo.readPhoto : (await import("/static/app/local-pdf.mjs?v=1.3.1")).readPdf;
+      var read = isPhoto ? photo.readPhoto : (await import("/static/app/local-pdf.mjs?v=1.3.2")).readPdf;
       showStatusBanner("Reading " + kind + " in browser (0%)...", { showCancelImport: true });
       var parsed = await read(file, {
         signal: signal,
@@ -7562,20 +7847,28 @@
         var majList = ["Cb", "Gb", "Db", "Ab", "Eb", "Bb", "F", "C", "G", "D", "A", "E", "B", "F#", "C#"];
         var minList = ["Abm", "Ebm", "Bbm", "Fm", "Cm", "Gm", "Dm", "Am", "Em", "Bm", "F#m", "C#m", "G#m", "D#m", "A#m"];
         if (Number.isInteger(fifths) && fifths >= -7 && fifths <= 7) {
-          parsed.key = isPhoto && !sig0.mode ? detectWebMidiKeyCode(parsed.tracks, fifths)
-            : (sig0.mode === "minor" ? minList[fifths + 7] : majList[fifths + 7]) || "auto";
+          // Keep the written signature. Estimate only the relative mode when
+          // a printed key signature alone cannot distinguish major and minor.
+          var minor = sig0.mode ? sig0.mode === "minor" : detectWebMidiKeyCode(parsed.tracks, fifths).endsWith("m");
+          parsed.key = (minor ? minList : majList)[fifths + 7] || "auto";
         }
       }
-      applyImportedWebSession(parsed);
+      applyImportedWebSession(parsed, {filePreview:true});
       if (webSheetCtrl && webSheetCtrl.state.viewKind === "roll") {
         setWebMsViewKind("split");
       }
       var status = "Imported " + kind + ": " + name + " (" + totalNotesCount() + " notes across " + getMsBars() + " bars).";
       var review = parsed.pdfReview && parsed.pdfReview.rhythmMeasures;
+      var scanned = isPdf && parsed.pdfReview?.scanPages?.length;
+      if (isPdf && parsed.pdfReview?.studioTiming) status += " Restored the note timing saved with this Studio PDF.";
+      if (scanned) status += " Scanned score. Verify every part, note and rhythm against the page before rehearsing.";
+      if (isPdf && parsed.pdfReview?.missingStaffMeasures?.length) status += " A staff may be missing. Try MusicXML or separate MIDI tracks.";
+      if (isPdf && !parsed.pdfReview?.tempoWritten) status += " Check the tempo. The guide uses " + parsed.bpm + " BPM.";
+      if (isPdf && parsed.pdfReview?.signatures?.length && !parsed.pdfReview.signatures[0].mode) status += " Suggested key " + parsed.key + ". Check major or minor against your score.";
       if (review && review.length) {
         status += " Check the notes and timing in " + (review.length === 1 ? "measure " : "measures ") + review.slice(0, 12).join(", ") + (review.length > 12 ? " and later measures." : ".");
       }
-      showStatusBanner(status, { autoHideMs: 9000, showLearnCta: totalNotesCount() > 0 });
+      showStatusBanner(status, { warn: Boolean(scanned), autoHideMs: scanned ? 0 : 9000, showLearnCta: totalNotesCount() > 0 });
       return;
     }
     if (/^image\//i.test(file.type) || /^(?:gif|tiff?|bmp|avif)$/.test(ext)) {
@@ -7605,7 +7898,7 @@
       if (!resp.ok || !data.ok) {
         throw new Error((data && data.message) || "Could not import this file.");
       }
-      applyImportedWebSession(data.session);
+      applyImportedWebSession(data.session, {filePreview:true});
       if ((ext === "musicxml" || ext === "mxl" || ext === "xml" || ext === "abc") && webSheetCtrl && webSheetCtrl.state.viewKind === "roll") {
         setWebMsViewKind("split");
       }
@@ -7619,7 +7912,7 @@
         var xmlFallback = window.EleSheetLive.parseMusicXmlToSession(await file.text(), stem);
         signal.throwIfAborted();
         if (xmlFallback) {
-          applyImportedWebSession(xmlFallback);
+          applyImportedWebSession(xmlFallback, {filePreview:true});
           setWebMsViewKind("split");
           showStatusBanner("Imported MusicXML locally: " + name + " (" + totalNotesCount() + " notes).", { autoHideMs: 9000, showLearnCta: totalNotesCount() > 0 });
           return;
@@ -7801,6 +8094,7 @@
   }
 
   function resetToBlankCanvas() {
+    invalidateExport();
     if (learnState.active) { exitLearnMode(); }
     stopWebMidiPlaybackOnly();
     if (webMidi.vocalRecording) { stopVocalMicCapture(); }
@@ -7809,6 +8103,7 @@
     if (practice) { practice.close(); }
     webMidi.practice = false;
     webMidi.practicePpq = 480;
+    webMidi.practicePickup = null;
     webMidi.activeTemplateId = "";
     webMidi.userShrankBars = false;
     if (dom.byId("ms-title")) { dom.byId("ms-title").value = "Untitled Arrangement"; }
@@ -7936,8 +8231,249 @@
     });
   }
 
+  // A select's change event arrives after its value changes. Remember the last
+  // committed control values across loads, edits, history traversal and drafts.
+  var timingFields = ["ms-meter-only", "ms-bars-select", "web-midi-key", "ms-q-grid",
+    "ms-q-strength", "ms-swing", "web-midi-bpm", "ms-tempo-marking"];
+  var lastTiming = {}, pendingTempo = null, rangeFrame = 0;
+
+  function rememberTiming() {
+    timingFields.forEach(function (id) {
+      var input = dom.byId(id);
+      if (input) lastTiming[id] = input.value;
+    });
+  }
+
+  // This is deliberately a small, local command language. Reject an entire
+  // request if any clause is unknown or would drop a note.
+  function reviewScoreEdit(text, next) {
+    var detected = next.key === "auto";
+    var source = detected ? detectWebMidiKeyCode() : next.key;
+    var minor = source.endsWith("m");
+    var interval = null, bpm = null;
+    var request = text.trim().toLowerCase().replace(/\s+/g, " ").replace(/[.!]$/, "");
+    var unknown = "Try “transpose up 2 semitones” or “set tempo to 96 BPM”. Use one of each at most.";
+    if (!request || request.length > 100) throw Error(unknown);
+    request.split(" and ").forEach(function (clause) {
+      var slower = clause.startsWith("slow it to ");
+      if (slower) clause = "set tempo to " + clause.slice("slow it to ".length);
+      var tempo = /^(?:(?:set |change )?(?:the )?(?:tempo|bpm) (?:to )?)?(\d{2,3}) bpm$/.exec(clause) ||
+        /^(?:set |change )?(?:the )?(?:tempo|bpm) (?:to )?(\d{2,3})$/.exec(clause);
+      if (tempo && bpm === null) {
+        bpm = Number(tempo[1]);
+        if (slower && bpm > next.bpm) throw Error("Choose a lower tempo to slow this score.");
+        if (bpm < 36 || bpm > 260) throw Error("Choose a tempo from 36 to 260 BPM.");
+        return;
+      }
+      if (interval !== null) throw Error(unknown);
+      var move = /^(?:(?:transpose|move) (?:(?:it|this) )?)?(up|down) (a|an|one|two|\d{1,2}) (semitones?|half steps?|whole steps?|octave)$/.exec(clause);
+      var key = /^transpose to ([a-g][#b]?)(m| minor| major)?$/.exec(clause);
+      if (move) {
+        var steps = ({a:1, an:1, one:1, two:2})[move[2]] || Number(move[2]);
+        interval = steps * (move[3] === "octave" ? 12 : move[3].startsWith("whole") ? 2 : 1);
+        if (interval < 1 || interval > 12) throw Error("Transpose by 1 to 12 semitones at a time.");
+        if (move[1] === "down") interval *= -1;
+      } else if (key) {
+        if (key[2] && (key[2] !== " major") !== minor) throw Error("Transposing keeps the original major or minor mode.");
+        var root = normalizeWebKeyCode(key[1][0].toUpperCase() + key[1].slice(1));
+        if (!Number.isInteger(KEY_ROOT_PC[root])) throw Error("Choose a supported key.");
+        interval = (KEY_ROOT_PC[root] - KEY_ROOT_PC[source] + 18) % 12 - 6;
+      } else {
+        throw Error(unknown);
+      }
+    });
+    var summary = [];
+    if (interval) {
+      if (source === "pent") throw Error("Select a major or minor key signature before transposing.");
+      if (next.humanize) throw Error("Turn off Humanize before transposing to keep your note timing.");
+      var destination = Array.from(dom.byId("web-midi-key").options, function (o) { return o.value; }).find(function (key) {
+        return key !== "pent" && key.endsWith("m") === minor && KEY_ROOT_PC[key] === (KEY_ROOT_PC[source] + interval + 12) % 12;
+      });
+      if (!destination) throw Error("Choose a supported major or minor key signature.");
+      var count = 0;
+      Object.entries(next.tracks).forEach(function (entry) {
+        var track = entry[1];
+        if (tidIsPerc(entry[0], track.patch)) return;
+        track.notes.forEach(function (note) {
+          note.midi += interval;
+          if (!Number.isInteger(note.midi) || note.midi < 21 || note.midi > 108)
+            throw Error("This would move a note outside the piano range A0 to C8. Choose a smaller change.");
+          delete note.accPref;
+          count++;
+        });
+      });
+      if (!count) throw Error("Add pitched notes before transposing.");
+      function chord(symbol) {
+        if (/^N\.?C\.?$/i.test(symbol)) return symbol;
+        var match = /^([A-G][#b]?)([^/]*)(?:\/([A-G][#b]?))?$/.exec(symbol);
+        function shifted(name) {
+          var pc = KEY_ROOT_PC[normalizeWebKeyCode(name)];
+          if (!Number.isInteger(pc)) throw Error("Check your chord labels before transposing.");
+          var destPc = (pc + interval + 12) % 12;
+          var flats = ["F", "Bb", "Eb", "Ab", "Db", "Dm", "Gm", "Cm", "Fm", "Bbm", "Ebm"];
+          return (flats.includes(destination) ? FLAT_SPELL : SHARP_SPELL)[destPc] || NOTE_NAMES[destPc];
+        }
+        if (!match) throw Error("Check your chord labels before transposing.");
+        return shifted(match[1]) + match[2] + (match[3] ? "/" + shifted(match[3]) : "");
+      }
+      for (var bar in next.chordOverrides) next.chordOverrides[bar] = chord(next.chordOverrides[bar]);
+      next.subBarChords.forEach(function (item) { item.symbol = chord(item.symbol); });
+      next.key = destination;
+      summary.push((detected ? "Estimated " : "") + KEY_FULL_NAME[source] + " to " + KEY_FULL_NAME[destination] +
+        ". Move " + count + " pitched notes " + (interval > 0 ? "up " : "down ") + Math.abs(interval) +
+        " semitone" + (Math.abs(interval) === 1 ? "" : "s") + " across all tracks. Drums stay unchanged.");
+    }
+    if (bpm && bpm !== next.bpm) {
+      summary.push("Tempo from " + next.bpm + " to " + bpm + " BPM.");
+      next.bpm = bpm;
+    }
+    if (!summary.length) throw Error("Your score already matches that request.");
+    return summary.join(" ");
+  }
+
+  function bindWordEditor() {
+    var input = dom.byId("ms-word-edit"), actions = dom.byId("ms-edit-actions");
+    var preview = dom.byId("ms-edit-preview"), undo = dom.byId("ms-undo-edit");
+    var proposal = null, lastEdit = null, bus = null, timeout = 0;
+    function silence() {
+      clearTimeout(timeout);
+      if (bus) { bus.disconnect(); bus = null; }
+    }
+    function clear(message) {
+      silence();
+      proposal = null;
+      actions.hidden = true;
+      undo.hidden = true;
+      preview.textContent = message;
+    }
+    function ready() {
+      if (webMidi.recording || webMidi.vocalRecording || webMidi.playingBack || learnState.active) {
+        clear("Stop playback, recording or Learn mode before editing.");
+        return false;
+      }
+      return true;
+    }
+    function review() {
+      if (!ready()) return;
+      clear("");
+      var source = captureUndoSnapshot();
+      var copy = JSON.parse(JSON.stringify(source));
+      try {
+        var summary = reviewScoreEdit(input.value, copy);
+        proposal = { source: source, next: copy, summary: summary };
+        preview.textContent = summary + " Compare the opening notes before applying.";
+        actions.hidden = false;
+      } catch (e) { clear(e.message); }
+    }
+    function current() {
+      if (!proposal || !ready()) return false;
+      if (JSON.stringify(captureUndoSnapshot()) !== JSON.stringify(proposal.source)) {
+        clear("Your score changed. Review the edit again.");
+        return false;
+      }
+      return true;
+    }
+    function audition(edited) {
+      if (!current()) return;
+      silence();
+      var score = edited ? proposal.next : proposal.source;
+      var ctx = unlockAudioCtx();
+      if (!ctx) { preview.textContent = "Audio unavailable. Check the browser’s audio settings."; return; }
+      var notes = [];
+      var solo = Object.values(score.tracks).some(function (t) { return t.solo; });
+      Object.entries(score.tracks).forEach(function (pair) {
+        if (pair[1].mute || pair[1].volume === 0 || (solo && !pair[1].solo)) return;
+        pair[1].notes.forEach(function (note) {
+          notes.push({ id: pair[0], note: note });
+        });
+      });
+      notes.sort(function (a, b) { return a.note.onset_q - b.note.onset_q; });
+      bus = ctx.createGain();
+      bus.connect(getPianoOut(ctx));
+      var origin = ctx.currentTime + .06, played = 0;
+      for (var item of notes) {
+        var note = item.note;
+        var offset = (note.onset_q - notes[0].note.onset_q) * 60 / score.bpm;
+        if (offset >= 6 || played >= 96) break;
+        if (playTrackVoice(item.id, note.midi, note.velocity, origin + offset, Math.min(6 - offset, note.dur_q * 60 / score.bpm), bus)) played++;
+      }
+      timeout = setTimeout(silence, 6500);
+      preview.textContent = proposal.summary + (played ? (edited ? " Playing edit." : " Playing original.") : " No audible notes. Check the track mutes.");
+    }
+    input.addEventListener("input", function () { clear(""); });
+    input.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") { event.preventDefault(); review(); }
+    });
+    dom.byId("ms-review-edit").onclick = review;
+    dom.byId("ms-hear-before").onclick = function () { audition(false); };
+    dom.byId("ms-hear-after").onclick = function () { audition(true); };
+    dom.byId("ms-cancel-edit").onclick = function () { clear("Canceled. No edits applied."); input.focus(); };
+    dom.byId("ms-apply-edit").onclick = function () {
+      if (!current()) return;
+      pushUndoSnapshot();
+      lastEdit = webMidi.undoStack[webMidi.undoStack.length - 1];
+      restoreSnapshot(proposal.next);
+      clear("Applied. " + proposal.summary);
+      undo.hidden = false;
+      undo.focus();
+    };
+    undo.onclick = function () {
+      if (!ready()) return;
+      if (webMidi.undoStack[webMidi.undoStack.length - 1] !== lastEdit) {
+        clear("You made another change. Use the editor’s Undo to step back.");
+        return;
+      }
+      dom.byId("web-midi-undo").click();
+      clear("Edit undone.");
+      input.focus();
+    };
+    window.addEventListener("pagehide", silence);
+  }
+
+  function bindScoreEdits() {
+    rememberTiming();
+    var tempo = dom.byId("web-midi-bpm");
+    tempo.addEventListener("input", function () {
+      if (pendingTempo === null) pendingTempo = lastTiming[tempo.id];
+    });
+    timingFields.forEach(function (id) {
+      var field = dom.byId(id);
+      if (!field) return;
+      field.addEventListener("change", function () {
+        var before = field === tempo && pendingTempo !== null ? pendingTempo : lastTiming[id];
+        if (field === tempo) {
+          pendingTempo = null;
+          if (!tempo.value || !tempo.validity.valid) {
+            tempo.value = before;
+            reanchorLiveTransportBpm(getScoreBpm());
+            showStatusBanner("Use a whole number from 36 to 260 BPM. The original tempo is unchanged.", { warn: true });
+            updateConditioningPreview();
+            return;
+          }
+        }
+        var after = field.value;
+        if (before === after) return;
+        // Capture all dependent values, including bars inferred from the old meter.
+        field.value = before;
+        try { pushUndoSnapshot(); } finally { field.value = after; }
+        lastTiming[id] = after;
+        syncWebMidiReadout(null);
+      });
+    });
+    var tools = dom.byId("ms-edit-tools");
+    if (!tools) return;
+    bindWordEditor();
+    ["ms-range-from", "ms-range-to"].forEach(function (id) {
+      dom.byId(id).addEventListener("input", previewMidiRange);
+    });
+    dom.byId("ms-range-export").addEventListener("click", exportMidiRange);
+    var timingButton = document.querySelector('[aria-controls="studio-timing"]');
+    if (timingButton) timingButton.addEventListener("click", previewMidiRange);
+  }
+
   function bindAllControls() {
     bindStudioPanels();
+    bindScoreEdits();
     /* Keyboard Control, Keyboard Map & Note Names Toggles */
     if (dom.byId("ms-kbd-toggle-btn")) {
       dom.byId("ms-kbd-toggle-btn").addEventListener("click", function () {
@@ -8140,6 +8676,13 @@
     if (dom.byId("ms-new-blank-btn")) {
       dom.byId("ms-new-blank-btn").addEventListener("click", resetToBlankCanvas);
     }
+    var micLink = dom.byId("ms-import-mic");
+    if (micLink && !classroom) micLink.addEventListener("click", function () {
+      setStudioPanel(null);
+      document.querySelector('[data-ms-deck="vocal"]').click();
+      dom.byId("ms-vocal-rec-btn").focus();
+      dom.byId("ms-vocal-deck").scrollIntoView({block:"center"});
+    });
     ["ms-import-open-btn", "ms-import-open-top"].forEach(function (id) {
       var btn = dom.byId(id);
       if (btn && !btn.hasAttribute("data-studio-panel") && dom.byId("ms-import-file")) {
@@ -8176,12 +8719,16 @@
         var f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
         if (!f) return;
         // Dragging a file bypasses the chooser and its upload disclosure.
-        if (academyEditor && !classroom && dom.byId("studio-import").hidden &&
+        if (!isLocalRecording(f) && academyEditor && !classroom && dom.byId("studio-import").hidden &&
             !window.confirm(dom.byId("ms-import-privacy").textContent + "\n\nImport this file?")) return;
         importScoreOrMidiFile(f);
       });
-      shell.addEventListener("input", markMidiDraftChanged);
-      shell.addEventListener("change", markMidiDraftChanged);
+      function draftInput(event) {
+        // A picker change is not a project edit. Commit only a successful import.
+        if (!event.target.closest("#ms-edit-tools, #ms-import-file, #ms-template-select")) markMidiDraftChanged();
+      }
+      shell.addEventListener("input", draftInput);
+      shell.addEventListener("change", draftInput);
     }
 
     /* Exports (.MIDI, .MID, Harmony .MIDI, Sheet Music PDF/MusicXML/MXL/SVG/PNG/ABC/WAV/JSON, Share Link) */
@@ -8625,7 +9172,11 @@
           var sum = 0;
           for (var i = 1; i < webMidi.tapTimes.length; i++) { sum += webMidi.tapTimes[i] - webMidi.tapTimes[i - 1]; }
           var bpm = Math.max(40, Math.min(220, Math.round(60000 / (sum / (webMidi.tapTimes.length - 1)))));
-          if (dom.byId("web-midi-bpm")) { dom.byId("web-midi-bpm").value = String(bpm); }
+          if (bpm !== getScoreBpm()) {
+            pushUndoSnapshot();
+            dom.byId("web-midi-bpm").value = String(bpm);
+            syncWebMidiReadout(null);
+          }
           reanchorLiveTransportBpm(bpm);
           dom.byId("web-midi-tap").textContent = "Tap (" + bpm + " BPM)";
           updateConditioningPreview();
@@ -8692,6 +9243,7 @@
       if (dom.byId(id)) {
         dom.byId(id).addEventListener("change", function () {
           recomputeAllQuantizedNotes();
+          updateConditioningPreview();
           if (id === "ms-swing" && hasActiveStepGridCells()) {
             syncStepGridToPercTrack();
           } else {
@@ -8732,6 +9284,10 @@
       var b = dom.byId(id);
       if (!b) { return; }
       b.addEventListener("click", function () {
+        if (id === "ms-legato-btn" || id === "ms-humanize-btn") {
+          pushUndoSnapshot();
+          syncWebMidiReadout(null);
+        }
         b.classList.toggle("on");
         if (id === "ms-loop-btn") { b.textContent = "Loop: " + (b.classList.contains("on") ? "On" : "Off"); }
         if (id === "ms-legato-btn" || id === "ms-humanize-btn") {
@@ -8952,7 +9508,7 @@
       var el = ev.target;
       if (el && el.closest && el.closest(".site-header, .hero-export-cluster, [data-studio-panel], .studio-options summary") &&
           (ev.key === "Enter" || ev.key === " " || ev.key === "Tab" || ev.key === "Escape")) { return true; }
-      return Boolean(el && (el.isContentEditable || (el.closest && el.closest("input, textarea, select, dialog[open], #ms-practice-panel button, #ms-practice-paper"))));
+      return Boolean(el && (el.isContentEditable || (el.closest && el.closest("input, textarea, select, dialog[open], #ms-edit-tools button, #ms-practice-panel button, #ms-practice-paper"))));
     }
 
     function handleCapsLock(ev) {
@@ -9462,7 +10018,7 @@
     if (window.ElePartPractice && dom.byId("ms-practice-panel")) {
       practice = window.ElePartPractice({
         dom: dom, state: webMidi, tracks: allTrackIds, bars: getMsBars, bpm: getScoreBpm,
-        qpb: function () { return quartersPerBar(getMsMeter()); },
+        pickup: printedPickup, qpb: function () { return quartersPerBar(getMsMeter()); },
         url: apiUrl, audio: unlockAudioCtx, voice: playSynthVoice, stop: stopWebMidiPlaybackOnly,
         play: playWebMidiRec, seek: setWebPlayheadQ, clean: cleanTrackName, slug: safeSlug,
         download: triggerBlobDownload, snapshot: serializeWebMidiSession, midi: serializeSessionToFormat1MidiBlob,

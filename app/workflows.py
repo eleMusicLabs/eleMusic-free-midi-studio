@@ -728,7 +728,7 @@ WORKFLOW_PAGES: dict[str, dict] = {
             },
             {
                 "q": "Can choir directors export all four SATB learning mixes for their singers?",
-                "a": "Yes. Select Soprano and download My part louder or My part only as Guide WAV, then switch the dropdown to Alto, Tenor, Bass, and Without me to download clean rehearsal files for the whole choir at zero cost.",
+                "a": "Yes. Select Soprano and download My part louder or My part only as Guide WAV, then choose Alto, Tenor and Bass in turn. For a backing track, select the singer’s part and press Without me before downloading. Check each file before rehearsal.",
             },
             {
                 "q": "Does the SATB isolator synthesize sung words or instrumental guide tones?",

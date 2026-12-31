@@ -888,6 +888,19 @@ def normalize_session(raw: dict) -> dict:
     computed_bars = max(1, int(math.ceil(max_end_q / q_per_bar - 1e-6))) if max_end_q > 0 else 4
     n_bars = max(computed_bars, min(512, explicit_bars)) if explicit_bars > 0 else computed_bars
 
+    # Saved XML practice projects may carry an anacrusis. Invalid or stale
+    # hints never trim music, change the project grid or invent extra measures.
+    pickup = raw.get("practice_pickup")
+    practice_timing = {}
+    if practice and isinstance(pickup, dict) and pickup.get("meter") == meter:
+        count, first, end = (pickup.get(field) for field in ("bars", "quarters", "end"))
+        if (type(count) is int and 1 <= count < 512
+                and type(first) in (int, float) and 0 < first < q_per_bar
+                and type(end) in (int, float) and 0 < end <= n_bars * q_per_bar
+                and end >= max_end_q - 0.000002 and end > (n_bars - 1) * q_per_bar
+                and first + (count - 1) * q_per_bar < end <= first + count * q_per_bar + 1e-6):
+            practice_timing["practice_pickup"] = {"meter": meter, "quarters": first, "bars": count, "end": end}
+
     # Expand step pattern across bars if `perc` has an active step pattern and no explicit notes yet
     perc_t = tracks_out["perc"]
     if perc_t["pattern"] and not perc_t["notes"]:
@@ -1006,6 +1019,7 @@ def normalize_session(raw: dict) -> dict:
         **({
             "practice": True,
             "practice_ppq": max(1, min(32767, _safe_int(raw.get("practice_ppq"), PPQ_DEFAULT))),
+            **practice_timing,
         } if practice else {}),
         "bpm": bpm,
         "meter": meter,

@@ -801,7 +801,7 @@
   }
 
   /* Master Transcription Pipeline: MIDI Studio Tracks -> Complete Engraved Grand Staff Score Model */
-  function transcribeScoreModel(snapshot) {
+  function transcribeScoreModel(snapshot, forPdf) {
     var meterInfo = parseMeterInfo(snapshot.meter);
     var totalBars = Math.max(1, Number(snapshot.bars) || 8);
     var totalScoreTicks = totalBars * meterInfo.barTicks;
@@ -936,6 +936,7 @@
       tempoLabel: italianTempoForBpm(snapshot.bpm, snapshot.tempoLabel),
       meter: meterInfo,
       key: keyInfo,
+      ...(forPdf ? {pdfNotes:rawPool} : {}),
       bars: totalBars,
       measures: measures
     };
@@ -1963,6 +1964,26 @@
     };
   }
 
+  // PDF comments let Studio recover the pitches and timings behind the engraving.
+  // Include only the selected score's pitched notes. Never store project, author,
+  // track names or any free text here. The printed PDF remains self-contained.
+  function scoreTimingMap(model, pages) {
+    var notes = model.pdfNotes;
+    if (!notes?.length || notes.length > 12000 || model.bars > 512 || pages > 64) return "";
+    var lines = [["%eleMusic-score-1", "00000000", pages, model.bars, model.meter.str,
+      model.bpm, model.key.fifths, Number(model.key.minor), notes.length].join(" ")];
+    var end = Math.round(model.bars * model.meter.qPerBar * 1e6);
+    var parts = new Map();
+    for (var note of notes) {
+      if (!parts.has(note.trackId)) parts.set(note.trackId, parts.size);
+      var start = Math.round(Math.max(0, note.onsetQ) * 1e6);
+      var duration = Math.min(end - start, Math.round(note.durQ * 1e6));
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(duration) || duration < 1) return "";
+      lines.push(["%n", parts.get(note.trackId), note.staff === "bass" ? 1 : 0, note.midi, start, duration].join(" "));
+    }
+    return lines.join("\n") + "\n";
+  }
+
   function exportVectorPdfBytes(scoreModel) {
     /* US Letter portrait: 612 x 792 pt; 5.6pt concert staff space (logicalW=1092) fits 3-4 dense bars/line cleanly */
     var VF = getVexFlow();
@@ -2052,6 +2073,8 @@
 
     var pdfHeader = "%PDF-1.4\n";
     var offsets = [0];
+    var timing = scoreTimingMap(scoreModel, totalPages);
+    pdfHeader += timing;
     var bodyParts = [pdfHeader];
     var bytePos = pdfHeader.length;
     for (var oi = 0; oi < objects.length; oi++) {
@@ -2073,6 +2096,15 @@
     var u8 = new Uint8Array(fullAscii.length);
     for (var bi = 0; bi < fullAscii.length; bi++) {
       u8[bi] = fullAscii.charCodeAt(bi) & 0xff;
+    }
+    if (timing) {
+      // FNV-1a is a stale-data check, not an authenticity claim. A reprinted
+      // or edited file must use the reader for the current visible score.
+      var sum = 2166136261;
+      for (var byte of u8) sum = Math.imul(sum ^ byte, 16777619);
+      var tag = (sum >>> 0).toString(16).padStart(8,"0");
+      var checkAt = "%PDF-1.4\n%eleMusic-score-1 ".length;
+      for (var j = 0; j < 8; j++) u8[checkAt+j] = tag.charCodeAt(j);
     }
     return u8;
   }
@@ -3354,7 +3386,7 @@
     }
 
     function exportFormat(fmt) {
-      var model = buildCurrentScoreModel();
+      var model = transcribeScoreModel(collectHostSnapshot(), fmt === "pdf");
       if (fmt === "pdf") {
         var pdfBytes = exportVectorPdfBytes(model);
         return downloadBytes(pdfBytes, "application/pdf", ".pdf");

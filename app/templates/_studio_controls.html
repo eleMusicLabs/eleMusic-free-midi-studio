@@ -43,11 +43,11 @@
 
 {% macro import_files() %}
   <button id="ms-import-open-btn" aria-describedby="ms-import-privacy" type="button" class="oct-pill ms-import-btn-accent" title="Import a score photo (SVG, JPEG, PNG, WebP, or device-supported HEIC), PDF sheet music, MusicXML (.musicxml/.mxl/.xml), MIDI (.mid/.midi), ABC (.abc), WAV (.wav), or JSON">{{ 'Choose file' if compact_editor else 'Import Sheet / MIDI' }}</button>
-  <input id="ms-import-file" aria-describedby="ms-import-privacy" type="file" accept=".svg,image/svg+xml,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf,.musicxml,.mxl,.xml,.mid,.midi,.abc,.wav,.json,.elemusic-midi,.elemusic-score" hidden>
+  <input id="ms-import-file" aria-describedby="ms-import-privacy" type="file" accept=".svg,image/svg+xml,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf,.musicxml,.mxl,.xml,.mid,.midi,.abc,.wav{% if academy_host %},.mp3,.m4a,.flac{% endif %},.json,.elemusic-midi,.elemusic-score" hidden>
 {% endmacro %}
 
 {% macro privacy() %}
-  <p id="ms-import-privacy" class="hint">PDFs, SVG scores and score photos are read on this device. For MIDI, MusicXML (including MXL), ABC, WAV and Studio JSON, the editor sends the selected file and its name to elemusic.studio for conversion. <a href="/privacy">File privacy</a></p>
+  <p id="ms-import-privacy" class="hint">PDFs, SVG scores and score photos are read on this device. {% if academy_host %}Choose file opens MP3, M4A and FLAC locally. For a local WAV, use the recording link above instead. {% endif %}For MIDI, MusicXML (including MXL), ABC, WAV and Studio JSON, the editor sends the selected file and its name to elemusic.studio for conversion. <a href="/privacy">File privacy</a></p>
 {% endmacro %}
 
 {% macro midi_controls() %}
@@ -76,8 +76,8 @@
       <option value="5/4">5/4</option>
     </select>
   </label>
-  <label><span>Key</span>
-    <select id="web-midi-key" class="ms-mini-select">
+  <label><span>Key signature</span>
+    <select id="web-midi-key" class="ms-mini-select" aria-describedby="ms-key-help">
       <option value="auto" selected>Auto Key</option>
       <option value="C">C Maj</option>
       <option value="G">G Maj</option>

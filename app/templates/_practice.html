@@ -25,6 +25,10 @@
           <label>Your part <select id="ms-practice-part"></select></label>
           <button class="pr-quiet" type="button" id="ms-practice-edit">Edit parts</button>
         </div>
+        <div id="ms-practice-coach" class="pr-sub" hidden>
+          <button type="button" class="pr-quiet" id="ms-practice-crossing">Set up Alto · bars 5 and 6 at 75%</button>
+          <span>Press Play. Try Without me next. On beat 3 you still hear G from Soprano. Start at bar 4 to hear the lead-in.</span>
+        </div>
         <div class="pr-modes" role="group" aria-label="Practice mix">
           <button type="button" data-practice-mix="solo">My part only</button>
           <button type="button" data-practice-mix="focus">My part louder</button>
@@ -74,6 +78,8 @@
           <button type="button" class="pr-quiet" id="ms-practice-slower">75%</button>
           <button type="button" class="pr-quiet" id="ms-practice-normal">Original</button>
         </div>
+        <button id="ms-practice-pickup" type="button" class="pr-quiet" hidden>Start with pickup before bar 1</button>
+        <p id="ms-practice-offset" class="pr-sub" hidden>These bars follow playback. A pickup, partial bar or repeat can shift printed bar numbers. Listen before exporting.</p>
         <div class="pr-line pr-repeat">
           <label><input type="checkbox" id="ms-practice-loop"> Loop bars</label>
           <input id="ms-practice-from" type="number" min="1" value="1" inputmode="numeric" aria-label="First bar">
@@ -101,7 +107,7 @@
 </section>
 <div id="ms-practice-protected" class="practice" hidden>
   <div class="pr-line">
-    <span role="status">Temporary rehearsal. Export your edits before returning or leaving.</span>
+    <span role="status">Temporary project. Your earlier draft stays separate. Export your edits before returning or leaving.</span>
     <button id="ms-practice-return" type="button" class="pr-quiet">Return to my project</button>
   </div>
 </div>
