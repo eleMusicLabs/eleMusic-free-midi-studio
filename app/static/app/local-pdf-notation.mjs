@@ -696,6 +696,29 @@ function markOctaveClefs(staff, words) {
   });
 }
 
+// Accept an explicit BPM heading above the first stave. Body lyrics, single
+// numbers and competing suggestions are not tempo declarations.
+function headingTempo(page) {
+  const staff = page.staves[0];
+  if (!staff) return;
+  const words = (page.words || []).filter(w => w.y < staff.top - staff.gap && w.text.trim())
+    .sort((a,b) => a.y-b.y || a.x-b.x);
+  const lines = [];
+  for (const word of words) {
+    if (!lines.length || word.y - lines.at(-1)[0].y > staff.gap * .4) lines.push([]);
+    lines.at(-1).push(word);
+  }
+  const values = new Set();
+  for (const line of lines) {
+    const text = line.sort(byX).map(w=>w.text.trim()).join(" ");
+    for (const match of text.matchAll(/(?:^|[\s·|,(])(\d{2,3})\s*BPM(?=$|[\s·|,)])/gi)) {
+      const bpm = Number(match[1]);
+      if (bpm >= 36 && bpm <= 260) values.add(bpm);
+    }
+  }
+  return values.size === 1 ? [...values][0] : undefined;
+}
+
 export function readNotationPages(pages, {previousMeter, previousFifths, signal, practice=false}={}) {
   const practiceSystems=[];
   const tracks = {};
@@ -865,6 +888,8 @@ export function readNotationPages(pages, {previousMeter, previousFifths, signal,
       lineState=states;
     }
   }
+  // A notated metronome with an explicit beat unit takes priority.
+  if (!bpm && pages[0]?.pageNumber !== undefined && pages[0].pageNumber === 1) bpm = headingTempo(pages[0]);
   sustainTies(ties,continuations);
   for (const role of Object.keys(tracks)) tracks[role]=tracks[role].filter(n=>!continuations.has(n));
   if (!Object.values(tracks).some(notes=>notes.length)) throw Error('Could not identify pitched notes on the printed staves.');

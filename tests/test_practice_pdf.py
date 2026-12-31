@@ -109,7 +109,7 @@ def test_pdf_cancel_invalid_and_disguised(live_server_url):
         assert not posted
 
 
-@pytest.mark.parametrize("filename", ["four.pdf", "paired.pdf", "four-scan.pdf", "paired-scan.pdf"])
+@pytest.mark.parametrize("filename", ["four.pdf", "paired.pdf", "four-scan.pdf", "paired-scan.pdf", "tenor-scan.pdf"])
 def test_three_quarter_score(live_server_url, filename):
     """Same 48 original quarter notes printed on four and two staves."""
     from collections import Counter
@@ -129,7 +129,7 @@ def test_three_quarter_score(live_server_url, filename):
             pw.expect(page.locator("#web-midi-notes")).to_have_text(re.compile(r"Notes: [1-9]"))
             page.set_input_files("#ms-practice-file", FIXTURES / filename)
             pw.expect(page.locator("#ms-practice-review")).to_be_visible(timeout=35000)
-            if filename == "four-scan.pdf":
+            if filename in ("four-scan.pdf", "tenor-scan.pdf"):
                 names = page.locator("[data-practice-name]")
                 first = names.first.input_value()
                 page.click("#ms-practice-satb")
@@ -179,3 +179,45 @@ def test_pdf_review_handles_ambiguity_and_limits(live_server_url):
                 assert fragment in warnings
             for expected, error in zip(("single time", "layout changes", "12 lines", "512 bars"), result[1:]):
                 assert expected in error
+
+
+@pytest.mark.parametrize("engine", ["chromium", "webkit"])
+def test_scanned_choir_rhythm_pickup_and_tempo(live_server_url, engine):
+    """Independent note tuples catch bar shifts, split holds and cross-voice dot errors."""
+    from base64 import b64encode
+
+    pitches = [
+        [67,69,71, 72,71,69, 67,65,67, 69,67,65],
+        [64,65,67, 69,67,65, 69,69,67, 65,64,62],
+        [55,60,59, 57,59,60, 59,57,59, 60,59,57],
+        [48,50,52, 53,52,50, 52,53,55, 53,52,50],
+    ]
+    with pw.sync_playwright() as driver, getattr(driver, engine).launch() as browser:
+        page = browser.new_page()
+        page.goto(live_server_url)
+        for exercise in ("tie", "rhythm", "partial", "partial-144", "tempo", "tempo-300"):
+            name = exercise.split("-")[0]
+            data = b64encode((FIXTURES / (exercise + "-scan.pdf")).read_bytes()).decode()
+            result = page.evaluate("""async b => {
+              const {readPracticePdf} = await import('/static/app/practice-pdf.mjs');
+              return readPracticePdf(new File([Uint8Array.from(atob(b), x => x.charCodeAt(0))], 'exercise.pdf'));
+            }""", data)
+            session = result["session"]
+            assert any("Scanned" in line for line in result["summary"]["warnings"])
+            assert session["meter"] == "3/4"
+            assert session["bpm"] == (72 if name == "tempo" else 120)
+            assert len(session["custom_parts"]) == 4
+            assert session["bars"] == (5 if name == "partial" else 4)
+            if name == "partial":
+                assert session["practice_pickup"] == dict(meter="3/4", quarters=1, bars=4, end=13)
+            else:
+                assert "practice_pickup" not in session
+            for i, part in enumerate(session["custom_parts"]):
+                expected = [(m, t, 1) for t, m in enumerate(pitches[i])]
+                if name == "partial":
+                    expected = [([64, 60, 60, 55][i], 0, 1)] + [(m, t+1, d) for m,t,d in expected]
+                if i == 1 and name == "tie":
+                    expected[2:4] = [(69, 2, 2)]
+                if i == 1 and name == "rhythm":
+                    expected[:2] = [(64, 0, 1.5), (65, 1.5, .5)]
+                assert [(n["midi"], n["onset_q"], n["dur_q"]) for n in part["notes"]] == expected, (name, i)

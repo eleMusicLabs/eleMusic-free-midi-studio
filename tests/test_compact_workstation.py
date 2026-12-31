@@ -260,7 +260,7 @@ def test_create_invitation_only_for_suitable_midi_exports(live_server_url, engin
                 pw.expect(page.locator("#ms-export-lessons")).to_be_visible()
                 pw.expect(page.locator("#ms-status-banner-text")).to_contain_text(name)
                 link = page.locator("#ms-create-import")
-                pw.expect(link).to_have_attribute("href", "https://create.elemusiclabs.com/local-import")
+                pw.expect(link).to_have_attribute("href", "https://create.elemusiclabs.com/local-import?studio=midi")
                 pw.expect(link).to_have_attribute("rel", "noopener noreferrer")
                 _reachable(page, ["#ms-create-import"])
                 page.locator("#ms-status-banner-close").click()

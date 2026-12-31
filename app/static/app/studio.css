@@ -765,6 +765,9 @@ kbd {
   gap: 6px;
 }
 
+/* Let the edit field shrink with its panel when a phone uses larger text. */
+#ms-edit-tools > div { min-width: 0; overflow-wrap: anywhere; }
+
 .ms-bar-box {
   display: flex;
   flex-wrap: wrap;

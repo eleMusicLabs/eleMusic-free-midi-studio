@@ -1,7 +1,7 @@
 /* Convert local PDF notation into Studio's ordinary editable practice parts.
    PDF glyphs have no voice IDs. Stems belong to the written line even during
    crossings. Never split a single-stem chord just by sorting its pitches. */
-import {readPdf} from "./local-pdf.mjs?v=1.3.1";
+import {readPdf} from "./local-pdf.mjs?v=1.3.2";
 
 const METERS = new Set(["4/4","2/4","3/4","5/4","6/8","9/8","12/8"]);
 const SATB = ["Soprano","Alto","Tenor","Bass"];
@@ -156,30 +156,47 @@ export function practiceFromScore(decoded,title) {
     return {id:"part_"+(i+1),name,source_label:line.source_label,role:"counter",
       patch:"piano",pan:0,volume:.9,notes};
   });
-  const bars = Math.max(decoded.bars,Math.ceil((end-.000001)/bar));
+  const starts = pdf.measureStarts || [];
+  const pickup = starts[1], length = decoded.lengthQ;
+  const cleanOpening = !pdf.skippedScans?.length && !pdf.missingStaffMeasures?.length &&
+    !pdf.unsplit && !review.combined && !pdf.rhythmMeasures?.some(i => i !== 1);
+  // Keep the written pickup only when independent staves establish it
+  // and all subsequent printed barlines share a single regular spacing.
+  const verifiedPickup = cleanOpening && starts.length === decoded.bars && starts[0] === 0 &&
+    pickup > EPS && pickup < bar-EPS && starts.slice(1).every((q,i) => Math.abs(q-pickup-i*bar) < EPS) &&
+    Number.isFinite(length) && length >= end-EPS && length > starts.at(-1) && length <= starts.at(-1)+bar+EPS &&
+    (!pdf.scanPages?.length || (decoded.practiceSystems?.[0]?.staves.length >= 2 &&
+      decoded.practiceSystems[0].staves.every(staff => staff.notes.some(note => note.onset_q < pickup-EPS))));
+  const bars = verifiedPickup ? Math.ceil((length-EPS)/bar) : Math.max(decoded.bars,Math.ceil((end-.000001)/bar));
   if (!Number.isInteger(bars) || bars < 1 || bars > 512)
     throw Error("Choose a PDF excerpt with up to 512 bars.");
   const warnings = [];
   if (pdf.skippedScans?.length) warnings.push("Skipped " + numbered("page",pdf.skippedScans) + ". Check for missing music.");
   if (pdf.scanPages?.length) warnings.push("Scanned music can miss notes or shift rhythms. Check against the page before practicing.");
-  if (pdf.missingStaffMeasures?.length) warnings.push("Check for missing parts in "+numbered("bar",pdf.missingStaffMeasures)+".");
+  if (pdf.missingStaffMeasures?.length) warnings.push("Check for missing parts in "+numbered("bar",pdf.missingStaffMeasures)+
+    ". A staff may be missing. If you cannot find every line, try MusicXML or separate MIDI tracks.");
   if (review.combined) warnings.push("Some voices could not be separated. Use MusicXML or separate MIDI tracks for individual lines.");
   if (review.satb) warnings.push("Suggested SATB from the printed stems. Listen and correct the names.");
   if (review.inferred.size) warnings.push("Check inferred voices in "+numbered("bar",review.inferred)+".");
   if (pdf.rhythmMeasures?.length) warnings.push("Check timing in "+numbered("bar",pdf.rhythmMeasures)+".");
   if (pdf.repeats) warnings.push("Repeats are played as written once.");
-  if (pdf.measureStarts?.some((start,i)=>Math.abs(start-i*bar)>.01))
+  if (verifiedPickup) warnings.push("Check the pickup before bar 1 against the printed score.");
+  else if (pdf.measureStarts?.some((start,i)=>Math.abs(start-i*bar)>.01))
     warnings.push("A partial measure may shift bar numbers.");
   const bpm = Math.max(36,Math.min(260,Math.round(decoded.bpm || 120)));
   if (!pdf.tempoWritten || decoded.timingChanges || bpm !== decoded.bpm)
     warnings.push("Steady guide tempo "+bpm+" BPM. Adjust it in Practice.");
   if (!warnings.length) warnings.push("Check each line against the printed score.");
   const fifths = pdf.signatures?.[0]?.fifths;
-  const key = ["Cb","Gb","Db","Ab","Eb","Bb","F","C","G","D","A","E","B","F#","C#"][fifths+7] || "auto";
+  const keys = pdf.signatures?.[0]?.mode === "minor"
+    ? ["Abm","Ebm","Bbm","Fm","Cm","Gm","Dm","Am","Em","Bm","F#m","C#m","G#m","D#m","A#m"]
+    : ["Cb","Gb","Db","Ab","Eb","Bb","F","C","G","D","A","E","B","F#","C#"];
+  const key = keys[fifths+7] || "auto";
   return {ok:true,session:{
     title:clean(title) || "PDF rehearsal", practice:true, pdf_parts:true, practice_ppq:960,
     suggest_satb:parts.length===4 && !review.satb && parts.some((p,i)=>p.name!==SATB[i]),
     meter,bpm,bars,key,tracks:{},custom_parts:parts,
+    ...(verifiedPickup ? {practice_pickup:{meter, quarters:pickup, bars:starts.length-1, end:length}} : {}),
     quantize:{grid:"0",strength:0,humanize:0,legato_lead:false}
   },summary:{warnings}};
 }

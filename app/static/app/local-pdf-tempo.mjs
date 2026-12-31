@@ -25,26 +25,30 @@ function templates() {
   const result = [];
   for (const font of ['serif', 'sans-serif'])
     for (const weight of ['normal', 'bold'])
-      for (const size of [24, 36]) {
+      for (const size of [18, 20, 22, 24, 26, 28, 30, 32, 34, 36]) {
         ctx.font = weight + ' ' + size + 'px ' + font;
         for (let digit = 0; digit < 10; digit++) {
           ctx.clearRect(0, 0, 48, 48);
           ctx.fillText(String(digit), 4, 38);
           const pixels = ctx.getImageData(0, 0, 48, 48).data;
-          const ink = (x, y) => Number(pixels[4 * (y * 48 + x) + 3] >= 96);
-          let l = 48,
-            r = 0,
-            t = 48,
-            b = 0;
-          for (let y = 0; y < 48; y++)
-            for (let x = 0; x < 48; x++)
-              if (ink(x, y)) {
-                l = Math.min(l, x);
-                r = Math.max(r, x);
-                t = Math.min(t, y);
-                b = Math.max(b, y);
-              }
-          result.push({ digit, grid: sample({ l, r, t, b }, ink), aspect: (r - l + 1) / (b - t + 1) });
+          // Antialiasing varies with ink weight and raster resolution.
+          // Reuse each rendered digit at three coverage thresholds.
+          for (const alpha of [96, 160, 208]) {
+            const ink = (x, y) => Number(pixels[4 * (y * 48 + x) + 3] >= alpha);
+            let l = 48,
+              r = 0,
+              t = 48,
+              b = 0;
+            for (let y = 0; y < 48; y++)
+              for (let x = 0; x < 48; x++)
+                if (ink(x, y)) {
+                  l = Math.min(l, x);
+                  r = Math.max(r, x);
+                  t = Math.min(t, y);
+                  b = Math.max(b, y);
+                }
+            result.push({ digit, grid: sample({ l, r, t, b }, ink), aspect: (r - l + 1) / (b - t + 1) });
+          }
         }
       }
   return (digitTemplates = result);
@@ -96,7 +100,11 @@ function readDigits(bounds, ink) {
       scores[ref.digit] = Math.max(scores[ref.digit], fit);
     }
     const ranked = scores.map((fit, digit) => ({ fit, digit })).sort((a, b) => b.fit - a.fit);
-    const result = ranked[0].fit >= 0.83 && ranked[0].fit - ranked[1].fit >= 0.025 ? ranked[0] : null;
+    // A distinct numeral can differ from the browser font in stroke weight.
+    // Only accept a lower absolute fit with a much wider winning margin.
+    const margin = ranked[0].fit - ranked[1].fit;
+    const result = (ranked[0].fit >= .83 && margin >= .025) ||
+      (ranked[0].fit >= .80 && margin >= .09) ? ranked[0] : null;
     segments.set(key, result);
     return result;
   }
@@ -212,7 +220,7 @@ export function scanQuarterTempo(page, staff) {
       if (boxes.some((q) => q !== beat && q.l > beat.r && q.r < a.l && q.b >= beat.t && q.t <= beat.b))
         continue;
       // A half-note head has a white interior; a flag branches near the upper stem.
-      let hollow = false;
+      let interiorWhite = 0;
       for (let y = beat.t + Math.floor(0.68 * bh); y < beat.b; y++) {
         let first = -1,
           last = -1;
@@ -222,9 +230,10 @@ export function scanQuarterTempo(page, staff) {
             last = x;
           }
         if (first >= 0 && last - first > bw * 0.45)
-          for (let x = first + 1; x < last; x++) if (!ink(x, y)) hollow = true;
+          for (let x = first + 1; x < last; x++) if (!ink(x, y)) interiorWhite++;
       }
-      if (hollow) continue;
+      // Allow a one-pixel notch where the stem meets a filled head.
+      if (interiorWhite > 1 || (interiorWhite && bw < 12)) continue;
       let group = null;
       for (const q of boxes
         .filter((q) => q.l > Math.max(a.r, z.r) && q.t <= mid && q.b >= mid)

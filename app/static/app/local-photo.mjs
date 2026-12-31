@@ -292,8 +292,8 @@ function deskew(pixels, angle, phaseX, phaseY, brighten) {
 }
 
 export async function recognizePhoto(pixels, signal) {
-  const {recognize} = await import('./local-pdf-omr.mjs');
-  const {scanQuarterTempo} = await import('./local-pdf-tempo.mjs');
+  const {recognize} = await import('./local-pdf-omr.mjs?v=1.3.2');
+  const {scanQuarterTempo} = await import('./local-pdf-tempo.mjs?v=1.3.2');
   levelPaper(pixels);
   const angle = staffTilt(pixels);
   if (!angle) return recognize(pixels, {signal, scanQuarterTempo});

@@ -19,15 +19,23 @@ Want to practice a piece? [Isolate a choir part](https://elemusic.studio/choir-p
 
 **Live Web App** [Free Studio in Academy](https://eletheory.com/studio) | **Hugging Face Space:** [elemusic/eleMusic-free-midi-studio](https://huggingface.co/spaces/elemusic/eleMusic-free-midi-studio) | **Organization:** [eleMusicLabs](https://github.com/eleMusicLabs)
 
-**eleMusic Free MIDI Studio** is a standalone, 100% free, zero-AI browser multi-track MIDI workstation, VexFlow 4.2.5 Double-Bar Piano Grand Staff sheet music editor, PDF/MusicXML/MIDI score importer, computer keyboard + hardware Web MIDI controller console, and unrestricted `.midi` / `.mid` + printable Vector PDF & MusicXML exporter.
+**eleMusic Free MIDI Studio** is a free browser-based multi-track MIDI workstation, VexFlow 4.2.5 Double-Bar Piano Grand Staff sheet music editor, PDF/MusicXML/MIDI score importer, computer keyboard + hardware Web MIDI controller console, and unrestricted `.midi` / `.mid` + printable Vector PDF & MusicXML exporter.
 
 ---
 
 Adult musicians can [play ear games and trade feedback on the eleMusic Discord](https://elemusic.io/discord). Try two bass lines under your own melody and ask which one gives it more room.
 
+## Turn a recording into editable notes
+
+Open [Academy Transcribe](https://eletheory.com/studio/transcribe) and choose an MP3, M4A, FLAC or WAV you have permission to use. Files can be up to 10 minutes and 100 MiB. A downloaded note detector reads the recording on your device. In the Academy web editor you can also drop an MP3, M4A or FLAC to open Transcribe. For a local WAV, choose it in Transcribe. Ordinary WAV import in the editor sends the file and filename to elemusic.studio.
+
+Listen for missed notes and check the tempo. Choose **Edit in Studio** to copy the notes and tempo into a new tab. If the browser blocks the tab, choose **Save MIDI**. Importing that MIDI in the editor sends the file and filename to elemusic.studio.
+
 ## Hear your own MIDI as a recording
 
-If you are 18 or older, export a MIDI file with a pitched part and 8 seconds to 5 minutes of music you wrote. [Open the file importer in Create](https://create.elemusiclabs.com/local-import), select your file and review the notes. Where available, Creative arrangement makes a private take that can change the melody or timing. Review the credit price before approval. Eligible new users may receive [6 free credits on their first verified Google or Apple sign-in](https://create.elemusiclabs.com/terms). Opening Create sends no MIDI.
+If you are 18 or older, export a MIDI file with a pitched part and 8 seconds to 5 minutes of music you wrote. When available, choose **Review this MIDI in Create**, confirm ownership and keep Studio open while you sign in. Choose **Review exported MIDI** in Create to receive the exported file directly from the Studio tab. Check the title, composer and track names before sharing. The link carries no music. The offer lasts five minutes, including sign-in. You can always [open the file importer in Create](https://create.elemusiclabs.com/local-import) and choose your downloaded MIDI.
+
+Check the notes, rights, processing and credit price before approving a recording. Review alone costs no credits. Where available, Creative arrangement makes a private take that can change the melody or timing. Eligible new users may receive [6 free credits on their first verified Google or Apple sign-in](https://create.elemusiclabs.com/terms).
 
 ## Privacy and sharing
 

@@ -110,3 +110,21 @@ def test_written_meter_precedes_fallback_for_two_simultaneous_lines(reader, digi
     assert result["meter"] == expected
     assert result["lengthQ"] == 3
     assert result["rhythmReviewMeasures"] == []
+
+
+@pytest.mark.parametrize("words,expected", [
+    ([("Practice · 104 BPM", 12)], 104),
+    ([("104", 12), ("bpm", 12)], 104),
+    ([("112 BPM", 12), ("90 BPM", 18)], 120),
+    ([("Study 104", 12)], 120),
+    ([("780 BPM", 12)], 120),
+    ([("104 BPM", 96)], 120),
+])
+def test_only_clear_tempo_in_the_heading_sets_playback(reader, words, expected):
+    page = _staff()
+    page["pageNumber"] = 1
+    page["words"] = [dict(text=text, x=120+index*20, width=18, y=y) for index, (text, y) in enumerate(words)]
+    _note(page, 200, 65, 1)
+    result = reader(page, False)
+    assert result["bpm"] == expected
+    assert result["tempoWritten"] == (expected == 104)

@@ -35,6 +35,14 @@
       {% if compact_editor %}
       <button id="ms-tools-button" type="button" class="button quiet small-btn" data-studio-panel aria-controls="ms-tools" aria-expanded="false">Export</button>
       <div id="studio-import" class="studio-panel" hidden>
+        {% if academy_host %}
+        <div id="ms-audio-choices" class="pr-line">
+          <a id="ms-transcribe-link" class="button gold-btn small-btn" href="{{ learning.TRANSCRIBE }}" target="_blank" rel="noopener noreferrer">MP3 or recording to MIDI &#8599;</a>
+          <button type="button" class="oct-pill" id="ms-import-mic">Record a melody</button>
+          <p class="hint">Use this link to keep MP3, WAV, M4A or FLAC on your device. Choose audio you own or have permission to use.</p>
+        </div>
+        <strong id="ms-score-types">PDF, score photo, MIDI or project</strong>
+        {% endif %}
         {{ controls.privacy() }}
         {{ controls.import_files() }}
       </div>
@@ -122,10 +130,12 @@
       <div id="ms-create-track" class="ms-create-track" hidden>
         <div>
           <strong>Hear your MIDI as a studio track · 18+</strong>
-          <p>Wrote it yourself? Choose the saved MIDI in Create, review the notes and select <b>Creative arrangement</b> where available. Check the price before recording. Your private take may change the melody or timing.</p>
+          <p>Wrote it yourself? Review a copy of this export in Create. Keep this tab open while you sign in. Check the notes, ownership and price before recording. A creative arrangement may change the melody or timing.</p>
           <p>Eligible new users can get <b>6 free credits</b> on their first verified Google or Apple sign-in. <a href="https://create.elemusiclabs.com/terms" target="_blank" rel="noopener noreferrer">Credit terms</a></p>
         </div>
-        <a id="ms-create-import" class="button gold-btn" href="https://create.elemusiclabs.com/local-import" target="_blank" rel="noopener noreferrer">Open MIDI import in Create &#8599;</a>
+        <button type="button" id="ms-create-transfer" class="button gold-btn" hidden>Review this MIDI in Create &#8599;</button>
+        <span role="status" id="ms-create-status"></span>
+        <a id="ms-create-import" class="button quiet" href="https://create.elemusiclabs.com/local-import?studio=midi" target="_blank" rel="noopener noreferrer">Choose downloaded MIDI instead &#8599;</a>
       </div>
       {% endif %}
     </div>
@@ -315,6 +325,38 @@
       <div id="studio-timing" class="studio-panel" hidden>
         <div class="ms-arrangement-controls" role="group" aria-label="Tempo, meter, key and bars">{{ controls.meter() }}</div>
       {% endif %}
+      <div class="ms-bar-box" id="ms-edit-tools">
+        <div>
+          <strong>Transpose or change tempo</strong>
+          <p class="hint" id="ms-key-help">Key signature changes the notation. Move the notes with a local edit below.</p>
+          <div class="ms-ctrl-group">
+            <label for="ms-word-edit">Edit in words</label>
+            <input type="text" class="ms-mini-select" id="ms-word-edit" maxlength="100" size="24" autocomplete="off"
+                   aria-describedby="ms-edit-examples" placeholder="Transpose up 2 semitones">
+            <button type="button" class="oct-pill" id="ms-review-edit">Review edit</button>
+          </div>
+          <p class="hint" id="ms-edit-examples">Try “transpose to A”, “down 2 semitones” or “set tempo to 96 BPM”. Combine a pitch change and tempo with “and”.</p>
+          <div role="status" id="ms-edit-preview"></div>
+          <div class="ms-ctrl-group" id="ms-edit-actions" hidden>
+            <button type="button" class="oct-pill" id="ms-hear-before">Hear original</button>
+            <button type="button" class="oct-pill" id="ms-hear-after">Hear edit</button>
+            <button type="button" class="oct-pill" id="ms-apply-edit">Apply edit</button>
+            <button type="button" class="oct-pill" id="ms-cancel-edit">Cancel</button>
+          </div>
+          <button type="button" class="oct-pill" id="ms-undo-edit" hidden>Undo edit</button>
+        </div>
+        <div>
+          <strong>Download a MIDI excerpt</strong>
+          <p class="hint">Choose the first and last bar. Held notes stop at the edges. Your full project stays intact.</p>
+          <div class="ms-ctrl-group">
+            <label>First bar <input type="number" class="ms-num-input" id="ms-range-from" value="1" min="1" max="512" inputmode="numeric"></label>
+            <label>Last bar <input type="number" class="ms-num-input" id="ms-range-to" value="4" min="1" max="512" inputmode="numeric"></label>
+            <button type="button" class="oct-pill" id="ms-range-export" aria-describedby="ms-range-count">Download bars</button>
+          </div>
+          <p class="hint" id="ms-range-count" role="status"></p>
+          <p class="hint" id="ms-bars-warning" role="status"></p>
+        </div>
+      </div>
       <!-- Groove, Quantize, Metronome & Deterministic Score Cleaner -->
       <div class="ms-bar-box">
         <div class="ms-ctrl-group">
@@ -937,9 +979,9 @@
 
 {% block scripts %}
 <script src="/static/app/vexflow.js?v={{ version }}"></script>
-<script src="/static/app/sheetmusic.js?v=b2fc1679ce18"></script>
-<script src="/static/app/part-score.js?v=8274a531b643"></script>
-<script src="/static/app/part-practice.js?v=7a7ee751173f"></script>
-<script src="/static/app/free-studio.js?v=b894c3ef6e1b"></script>
+<script src="/static/app/sheetmusic.js?v=298300669fe4"></script>
+<script src="/static/app/part-score.js?v=599b79bf9691"></script>
+<script src="/static/app/part-practice.js?v=485a197af837"></script>
+<script src="/static/app/free-studio.js?v=3fa62afce5cd"></script>
 <script src="/static/app/retro-ringtones.js?v=9ec0ac053170"></script>
 {% endblock %}

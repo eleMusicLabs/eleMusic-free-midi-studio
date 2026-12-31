@@ -10,7 +10,7 @@ window.ElePartScore = function (options) {
   const playhead = dom.make("span","pr-playhead");
   let view = "score", following = true, active = -1, position = 0, target = 0;
   let lines = [], shown = [], measures = [], systems = [], selection = "", total = 0;
-  let loopStart = 0, loopEnd = 0;
+  let loopStart = 0, loopEnd = 0, leadingRest = 0;
   let meter, key, width = 0, scale = 1, frame = 0, observer, unavailable = false;
 
   function clear() {
@@ -39,15 +39,18 @@ window.ElePartScore = function (options) {
     clear();
     switchView("timeline");
   }
-  function refresh(groups, bars) {
+  function refresh(groups, bars, pickup = 0) {
     clear();
-    total = bars;
+    total = bars + Number(!!pickup);
     unavailable = false;
     if (!groups.length) return close();
     try {
       if (!VF || !sheet?.collectBeamsAndTuplets || !window.IntersectionObserver || bars > 512) throw new Error("Notation unavailable");
       const tracks = groups.flatMap(group => group.ids.map(id => ({group, track:state.tracks[id]})));
       meter = sheet.parseMeterInfo(dom.byId("ms-meter-only").value);
+      // Align just the displayed score with its printed bar lines. The
+      // playback, export and saved project have no extra rest at the start.
+      leadingRest = pickup ? meter.qPerBar - pickup : 0;
       key = sheet.detectKeyFromNotes(tracks.flatMap(({track}) => track.notes),dom.byId("web-midi-key").value);
       // Guard against very large sustained clusters before expanding across barlines.
       let segments = 0;
@@ -61,9 +64,9 @@ window.ElePartScore = function (options) {
         }
         if (segments > 100000 || low < 21 || high > 108) throw new Error("Use timeline");
         const clef = sum / track.notes.length < 60 ? "bass" : "treble";
-        const notes = track.notes.map(note => ({...note, staffOverride:clef}));
+        const notes = track.notes.map(note => ({...note, onset_q:note.onset_q+leadingRest, staffOverride:clef}));
         const score = sheet.transcribeScoreModel({
-          bars, meter:meter.str, key:key.vf, quantizeGrid:"0", tracks:[{id:track.id,notes}]
+          bars:total, meter:meter.str, key:key.vf, quantizeGrid:"0", tracks:[{id:track.id,notes}]
         });
         const name = group.ids.length > 1 ? track.displayName || track.name || track.id : group.name;
         const above = Math.max(0,high - (clef === "bass" ? 62 : 81));
@@ -168,11 +171,12 @@ window.ElePartScore = function (options) {
         button.type = "button";
         button.tabIndex = -1;
         button.dataset.index = i;
-        button.setAttribute("aria-label","Jump to bar " + (i+1));
-        button.appendChild(dom.make("span","",String(i+1)));
+        const number = leadingRest ? i : i+1;
+        button.setAttribute("aria-label",number ? "Jump to bar " + number : "Jump to pickup");
+        button.appendChild(dom.make("span","",number ? String(number) : "Pickup"));
         button.style.left = label + x*ratio + "px";
         button.style.width = span*ratio + "px";
-        button.onclick = () => { setFollow(true); jump(i*meter.qPerBar); reveal(); };
+        button.onclick = () => { setFollow(true); jump(Math.max(0,i*meter.qPerBar-leadingRest)); reveal(); };
         element.appendChild(button);
         const bar = {system, button, index:i, x, span};
         measures.push(bar);
@@ -313,6 +317,7 @@ window.ElePartScore = function (options) {
   function tick(q) {
     position = q;
     if (!measures.length) return;
+    q += leadingRest;
     const bar = Math.min(total-1,Math.max(0,Math.floor(q/meter.qPerBar)));
     const m = measures[bar];
     if (bar !== active) {

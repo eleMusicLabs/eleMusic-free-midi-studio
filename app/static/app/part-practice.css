@@ -41,6 +41,8 @@
 .pr-lane[data-level="0.22"] canvas{opacity:.52}
 .practice #ms-practice-seek{display:block;min-height:28px;margin:4px 0 0;width:100%;padding:0;accent-color:var(--accent);cursor:pointer}
 
+#ms-practice-coach:not([hidden]){display:grid;gap:5px;margin-block:6px 10px}
+.pr-stand #ms-practice-coach:not([hidden]){display:none}
 .pr-repeat input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);margin:0}
 #ms-practice-play{min-width:80px}
 #ms-practice-bar{font-variant-numeric:tabular-nums;color:var(--accent-hi);margin-left:auto;font-size:13px}
@@ -164,6 +166,10 @@ html:has(.pr-stand[open]){overflow:hidden}
   .pr-reader{
     grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;
     grid-template-areas:"parts" "transport" "sheet" "settings";gap:9px;scroll-margin-top:80px
+  }
+  #ms-practice-panel .pr-reader{
+    grid-template-rows:auto auto auto minmax(0,1fr);
+    grid-template-areas:"parts" "transport" "settings" "sheet"
   }
   .pr-transport,.pr-settings{border:0;padding:0}
   .pr-modes{grid-template-columns:repeat(4,minmax(0,1fr))}

@@ -203,7 +203,7 @@ def _tempo(score: XML.Score, warnings: list[str]) -> int:
     return result
 
 
-def _timeline(score: XML.Score, warnings: list[str]) -> tuple[str, list, int]:
+def _timeline(score: XML.Score, warnings: list[str]) -> tuple[str, list, int, dict | None]:
     order = _play_order(score)
     if len(order) != score.measure_count:
         warnings.append("Written repeats are expanded. Bar numbers follow playback order.")
@@ -240,9 +240,20 @@ def _timeline(score: XML.Score, warnings: list[str]) -> tuple[str, list, int]:
         clock += length
         if clock > 512 * bar:
             raise MidiStudioError(_TOO_LONG)
-    if partial:
+    # Only an explicit zero followed by consecutive printed numbers gives
+    # an unambiguous offset. Never pad the actual performance with silent beats.
+    pickup = None
+    if (1 < len(timeline) <= 512 and order == list(range(score.measure_count))
+            and 0 < timeline[1][1] < bar
+            and all(m.number == str(m.index) for p in score.parts for m in p.measures)
+            and all(t == timeline[1][1] + (i - 1) * bar for i, t in timeline[1:])
+            and 0 < clock - timeline[-1][1] <= bar):
+        pickup = {"meter": meter, "quarters": float(timeline[1][1]),
+                  "bars": len(timeline) - 1, "end": float(clock)}
+        warnings.append("Pickup before bar 1. Rehearsal loops use the printed bar numbers.")
+    elif partial:
         warnings.append("Pickup or partial measures are kept. The MIDI bar grid starts on the first beat heard.")
-    return meter, timeline, math.ceil(clock / bar)
+    return meter, timeline, math.ceil(clock / bar), pickup
 
 
 def _part_lines(part: XML.Part, timeline: list, warnings: list[str]) -> list[dict]:
@@ -345,7 +356,7 @@ def _resolution(voices: list[dict], warnings: list[str]) -> int:
 def _from_score(data: bytes, title: str) -> tuple[dict, list[str]]:
     score = _read_score(data)
     warnings = []
-    meter, timeline, bars = _timeline(score, warnings)
+    meter, timeline, bars, pickup = _timeline(score, warnings)
     bpm = _tempo(score, warnings)
     voices = []
     for part in score.parts:
@@ -380,7 +391,7 @@ def _from_score(data: bytes, title: str) -> tuple[dict, list[str]]:
             fifths = XML.sounding_fifths(fifths, first.transpose_chromatic)
         key = XML.fifths_name(fifths, mode)
     session = ME.normalize_session({
-        "practice": True, "practice_ppq": _resolution(voices, warnings),
+        "practice": True, "practice_ppq": _resolution(voices, warnings), "practice_pickup": pickup,
         "title": score.title or title, "composer": score.composer,
         "meter": meter, "key": key, "bpm": bpm, "bars": bars,
         "quantize": {"grid": "0", "strength": 0, "humanize": 0, "legato_lead": False},

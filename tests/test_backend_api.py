@@ -541,6 +541,9 @@ def test_file_chooser_discloses_local_and_service_conversions_before_selection()
         assert "file and its name to elemusic.studio for conversion" in client.get(route).text
     privacy = client.get("/privacy").text
     assert "file bytes and filename" in privacy and "single-track Format-0 MIDI" in privacy
+    assert 'href="https://eletheory.com/studio/transcribe"' in privacy and "keep a WAV local" in privacy
+    assert "Review exported MIDI" in privacy and "five minutes" in privacy
+    assert "no music, filename or project ID" in privacy and "title, composer and track names" in privacy
     assert "sends the file and its name" in client.get("/llms.txt").text
     assert "33-tool" not in client.get("/online-midi-editor").text.lower()
     assert "entire recording and filename" in client.get("/free-ringtone-maker").text

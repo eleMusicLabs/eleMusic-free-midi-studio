@@ -20,6 +20,8 @@ window.ElePartPractice = function (host) {
   const tempoBpm = () => originalBpm === bpm() && rehearsalBpm !== null ? rehearsalBpm : bpm();
   let request = null, auditions = [], previewTimer = 0, paintFrame = 0;
   let visible = false, total = 1, perBar = 4, lineSignature = "";
+  let pickup = 0, pieceEnd = 4;
+  const barStart = bar => pickup + (bar-1)*perBar;
   const running = () => visible && groups.length > 0 && !host.lesson();
   const hasChoice = id => groups.some(group => group.id === id);
   const selected = tid => groups.some(g => g.id === select.value && g.ids.includes(tid));
@@ -35,7 +37,7 @@ window.ElePartPractice = function (host) {
   function range() {
     const a = bound(el("from").value, 1, total);
     const b = bound(el("to").value, a, total);
-    return loop() ? [(a-1) * perBar, b * perBar] : [0, total * perBar];
+    return loop() ? [barStart(a), Math.min(pieceEnd,barStart(b+1))] : [0, pieceEnd];
   }
 
   // One post-synth gain per line lets held notes follow changes with no reattack.
@@ -77,31 +79,32 @@ window.ElePartPractice = function (host) {
     const label = {all:"All parts", solo:group.name + " only", focus:group.name + " louder", minus:"Without " + group.name};
     el("mix-label").textContent = label[mix];
     const [a,b] = range();
-    score?.loop(a/perBar,loop() ? b/perBar : 0);
+    const from = Number(el("from").value), to = Number(el("to").value);
+    score?.loop(from-1+Number(!!pickup), loop() ? to+Number(!!pickup) : 0);
     const band = el("region");
-    band.setAttribute("x",String(1000*a/(total*perBar)));
-    band.setAttribute("width",loop() ? String(1000*(b-a)/(total*perBar)) : "0");
+    band.setAttribute("x",String(1000*a/pieceEnd));
+    band.setAttribute("width",loop() ? String(1000*(b-a)/pieceEnd) : "0");
     const muted = groups.some(g => g.ids.some(id => level(id) > 0 && silent(id)));
-    el("span").textContent = (loop() ? "Bars " + (1+a/perBar) + " to " + b/perBar : "Whole piece") +
+    el("span").textContent = (loop() ? "Bars " + from + " to " + to : "Whole piece") +
       " · " + tempoBpm() + " BPM" + (muted ? " · Check muted or solo tracks in the mixer" : "");
     el("bpm").value = tempoBpm();
     el("normal").textContent = "Original " + originalBpm;
     el("slower").title = "Set tempo to " + bound(originalBpm * .75,36,260) + " BPM";
-    el("seek").max = total * perBar;
+    el("seek").max = pieceEnd;
     tick(state.playheadQ || 0);
   }
   function tick(q) {
     if (!visible) return;
-    const bar = Math.min(total, Math.floor(q/perBar) + 1);
+    const bar = q < pickup ? 0 : Math.min(total, Math.floor((q-pickup)/perBar+1e-8) + 1);
     if (lastBar !== bar) {
-      el("bar").textContent = "Bar " + bar + " of " + total;
+      el("bar").textContent = bar ? "Bar " + bar + " of " + total : "Pickup before bar 1";
       el("seek").setAttribute("aria-valuetext", el("bar").textContent);
       lastBar = bar;
     }
     score?.tick(q);
     el("seek").value = q;
     const cursor = el("cursor");
-    const pos = String(Math.max(0,Math.min(1000,1000*q/(total*perBar))));
+    const pos = String(Math.max(0,Math.min(1000,1000*q/pieceEnd)));
     cursor.setAttribute("x1",pos);
     cursor.setAttribute("x2",pos);
     const action = state.playingBack ? "Pause" : "Play";
@@ -121,10 +124,10 @@ window.ElePartPractice = function (host) {
         const notes = group.ids.flatMap(id => state.tracks[id].notes);
         const low = notes.reduce((m,n) => Math.min(m,n.midi),127);
         const high = notes.reduce((m,n) => Math.max(m,n.midi),0);
-        const scale = w / (total * perBar);
+        const scale = w / pieceEnd;
         ctx.fillStyle = "#344047";
         const stride = Math.max(1, Math.ceil(total / 64));
-        for (let j = 0; j < total; j+=stride) ctx.fillRect(j*w/total,0,1,h);
+        for (let j = 0; j < total; j+=stride) ctx.fillRect(barStart(j+1)*scale,0,1,h);
         ctx.fillStyle = ["#aee0d4","#f4d582","#a6cafa","#e9b7bd"][i%4];
         for (const n of notes) {
           const y = high === low ? .5 : (high-n.midi)/(high-low);
@@ -155,10 +158,16 @@ window.ElePartPractice = function (host) {
     }
     const old = select.value, oldTotal = total;
     perBar = qpb();
-    total = bars();
+    const timing = host.pickup?.();
+    pickup = timing?.quarters || 0;
+    total = timing?.bars || bars();
+    pieceEnd = timing?.end || total*perBar;
+    lastBar = -1;
+    el("pickup").hidden = !timing;
+    if (timing) el("offset").hidden = true;
     el("title").textContent = dom.byId("ms-title").value;
     el("from").max = el("to").max = total;
-    if (!el("loop").checked && oldTotal !== total) el("to").value = total;
+    if (!el("loop").checked && (force || oldTotal !== total)) el("to").value = total;
     el("from").value = bound(el("from").value,1,total);
     el("to").value = bound(el("to").value,Number(el("from").value),total);
     const map = new Map();
@@ -171,6 +180,11 @@ window.ElePartPractice = function (host) {
       map.get(key).ids.push(id);
     }
     groups = Array.from(map.values());
+    if (demoParts && (groups.length !== 4 || groups.some((g,i)=>state.tracks[g.id] !== demoParts[i]) ||
+        groups.map(g=>g.name).join(",") !== "Soprano,Alto,Tenor,Bass" || total !== 8 || perBar !== 4)) {
+      demoParts = null;
+      el("coach").hidden = true;
+    }
     el("work").hidden = !groups.length;
     el("empty").hidden = Boolean(groups.length);
     const counts = new Map();
@@ -179,7 +193,7 @@ window.ElePartPractice = function (host) {
       counts.set(g.name,index);
       if (index > 1) g.name += " ("+index+")";
     }
-    const sig = JSON.stringify([total,perBar,groups]);
+    const sig = JSON.stringify([total,perBar,pickup,pieceEnd,groups]);
     if (force || lineSignature !== sig) {
       lineSignature = sig;
       dom.clear(el("ruler"));
@@ -189,7 +203,7 @@ window.ElePartPractice = function (host) {
         mark.type = "button";
         mark.title = "Start at bar " + bar;
         mark.setAttribute("aria-label",mark.title);
-        mark.onclick = () => { score?.resume(); jump((bar-1)*perBar); };
+        mark.onclick = () => { score?.resume(); jump(barStart(bar)); };
         const cell = document.createElement("td");
         cell.setAttribute("width",String(Math.min(every,total-bar+1)*100/total)+"%");
         cell.appendChild(mark);
@@ -209,7 +223,7 @@ window.ElePartPractice = function (host) {
       }
       select.value = hasChoice(old) ? old : (groups[0]?.id || "");
     }
-    if (score) score.refresh(groups,total); else draw();
+    if (score) score.refresh(groups,total,pickup); else draw();
     updateMix();
   }
   function open(scroll) {
@@ -263,6 +277,8 @@ window.ElePartPractice = function (host) {
     visible = false;
     rehearsalBpm = null;
     groups = [];
+    demoParts = null;
+    el("coach").hidden = el("offset").hidden = true;
     mix = "all";
     panel.hidden = true;
     el("open").setAttribute("aria-expanded","false");
@@ -297,7 +313,10 @@ window.ElePartPractice = function (host) {
     button.textContent = "Stop";
     previewTimer = setTimeout(stopPreview,(length+.45)*1000);
   }
-  function reviewLines(session, warnings) {
+  // Only offer the shortcut for the unmodified built-in exercise. Never infer
+  // a singer from an imported track label or a user-controlled filename.
+  let demoParts = null;
+  function reviewLines(session, warnings, demo = false) {
     if (state.recording || state.vocalRecording) return tell("Stop recording before reviewing parts.");
     const list = session ? Object.entries(session.tracks).map(([id,t]) => ({...t,id,name:t.display_name || state.tracks[id]?.short || id}))
       .concat(session.custom_parts) : tracks().map(id => state.tracks[id]);
@@ -343,7 +362,7 @@ window.ElePartPractice = function (host) {
       el("rows").appendChild(row);
       return {tr,fieldName,group};
     });
-    pending = {session,rows};
+    pending = {session,rows,demo,offset:notes.some(n => /pickup|partial measure|bar numbers follow/i.test(n))};
     const suggest = session?.pdf_parts && session.suggest_satb && rows.length === 4;
     el("satb-options").hidden = !suggest;
     if (suggest) {
@@ -391,6 +410,11 @@ window.ElePartPractice = function (host) {
     if (session) {
       host.commit(session);
       if (!visible) open(false);
+      demoParts = pending.demo && groups.map(g=>g.name).join(",")==="Soprano,Alto,Tenor,Bass"
+        ? groups.map(g=>state.tracks[g.id]) : null;
+      el("coach").hidden = !demoParts;
+      el("offset").hidden = !!pickup || !pending.offset;
+      select.focus({preventScroll:true});
       scrollToPractice(reader);
       if (groups.length === 1) tell("This project contains one playable group. Use Edit parts to review its lines.");
     } else {
@@ -431,7 +455,7 @@ window.ElePartPractice = function (host) {
           if (!signal.aborted) tell("Reading PDF on this device · " + bound(ratio*100,0,100) + "%");
         };
         onProgress(0);
-        const {readPracticePdf} = await import("/static/app/practice-pdf.mjs?v=1.3.1");
+        const {readPracticePdf} = await import("/static/app/practice-pdf.mjs?v=1.3.2");
         signal.throwIfAborted();
         data = await readPracticePdf(file,{signal,onProgress});
       } else {
@@ -465,8 +489,9 @@ window.ElePartPractice = function (host) {
     const song = snapshot();
     song.bpm = tempoBpm();
     const [a,b] = range();
-    song.bars = Math.round((b-a)/perBar);
-    const start = a/perBar;
+    song.bars = Math.ceil((b-a)/perBar-1e-8);
+    song.rangeTicks = Math.round((b-a)*(song.practice_ppq || 480));
+    const start = loop() ? Number(el("from").value)-1 : 0;
     for (const key of ["sections","chord_overrides"]) {
       song[key] = song[key].filter(s => s.bar >= start && s.bar < start + song.bars)
         .map(s => ({...s,bar:s.bar-start}));
@@ -521,7 +546,7 @@ window.ElePartPractice = function (host) {
   // Continuous phase across block edges, a short attack and a release on every note.
   async function renderGuide(song,quarters,progress) {
     const sr = 44100, seconds = 60/song.bpm;
-    const duration = song.bars * quarters * seconds;
+    const duration = song.rangeTicks / (song.practice_ppq || 480) * seconds;
     if (duration > 900) throw new Error("For guides longer than 15 minutes, loop a shorter section or download the complete MIDI.");
     const frames = Math.ceil((duration + .25)*sr);
     const header = new ArrayBuffer(44);
@@ -607,7 +632,20 @@ window.ElePartPractice = function (host) {
         id:"part_"+(i+1),name,patch:"piano",volume:.92,role:"counter",
         notes:events.map(([onset_q,dur_q,midi]) => ({onset_q,dur_q,midi,velocity:88}))
       }))
-    },["Try Alto at bar 5. It crosses above Soprano, then both meet on G."]);
+    },["Try Alto at bar 5. Alto starts above Soprano, moves below on beat 2 and meets Soprano on G on beat 3."],true);
+  };
+  el("crossing").onclick = () => {
+    if (!demoParts || state.recording || state.vocalRecording) return;
+    if (state.playingBack) stop();
+    mix = "solo";
+    choose(groups[1].id);
+    el("loop").checked = true;
+    el("from").value = 5;
+    el("to").value = 6;
+    tempo(originalBpm * .75);
+    loopChanged();
+    el("play").focus({preventScroll:true});
+    scrollToPractice(reader);
   };
   el("edit").onclick = () => { cancelRead(); reviewLines(null); };
   el("cancel").onclick = () => review.close();
@@ -626,6 +664,7 @@ window.ElePartPractice = function (host) {
     if (state.playingBack) stop(); else play();
     tick(state.playheadQ);
   };
+  el("pickup").onclick = () => { score?.resume(); jump(0); };
   el("rewind").onclick = () => { score?.resume(); jump(range()[0]); };
   el("seek").oninput = () => { score?.resume(); jump(Number(el("seek").value)); };
   el("bpm").onchange = () => tempo(el("bpm").value || tempoBpm());
