@@ -688,7 +688,7 @@ def _build_sitemap_xml() -> str:
         ("/choir-practice-tracks", "2026-12-30", "monthly", "0.9"),
         ("/practice-my-part", "2026-12-30", "weekly", "0.9"),
         ("/minus-one-practice-track-maker", "2026-12-30", "weekly", "0.9"),
-        ("/satb-vocal-part-isolator", "2026-12-30", "weekly", "0.9"),
+        ("/satb-vocal-part-isolator", "2026-12-31", "weekly", "0.9"),
         ("/pdf-choir-and-ensemble-rehearsal", "2026-12-30", "weekly", "0.9"),
         ("/sheet-music-tempo-changer-and-looper", "2026-12-30", "weekly", "0.9"),
         ("/learn-piano-online", "2026-12-30", "weekly", "0.9"),

@@ -677,16 +677,15 @@ WORKFLOW_PAGES: dict[str, dict] = {
             "Practice one SATB choir part from a PDF, MusicXML or MIDI score. Check shared staves, follow voice crossings and save a free instrumental WAV or MIDI guide."
         ),
         "lead": (
-            "Open a score and select a voice to hear an instrumental guide for that line. "
-            "MusicXML with written voices or MIDI with separate tracks works best when the alto goes above the soprano. "
-            "For a PDF, check each suggested part against the page."
+            "Hear one written part at a time. Can you keep singing alto "
+            "when the other three voices come in?"
         ),
         "drop_title": "Choose or drop a choral PDF, MusicXML, MXL or MIDI score",
         "drop_hint": "Up to 25 MB. PDFs stay on this device. Studio receives MIDI, MusicXML, MXL and project files with their filenames for conversion.",
         "accept": ".mid,.midi,.musicxml,.mxl,.xml,.json,.elemusic-midi,.pdf,application/pdf",
         "button_label": "Choose choral score",
         "launch_href": "/?practice=1",
-        "launch_label": "Open SATB Part Isolator",
+        "launch_label": "Try the free choir example",
         "handoff_view": "roll",
         "handoff_practice": True,
         "specs_heading": "Choral Voicing, Shared-Staff & Harmony Learning Capabilities",
@@ -700,19 +699,23 @@ WORKFLOW_PAGES: dict[str, dict] = {
         "steps_heading": "How to isolate Soprano, Alto, Tenor, or Bass from a score",
         "steps": [
             {
-                "name": "Load your choral score or try the four-voice demo",
-                "text": "Drop a MuseScore / Finale / Dorico .mxl or .musicxml file, multi-track .mid, or choral PDF above, or click Open SATB Part Isolator and select Try four voices.",
+                "name": "Choose an example or your own score",
+                "text": "Choose Try the free choir example, then Try four voices. For your own music, choose a score with separate written voices or MIDI tracks. Check each suggested PDF part against the page.",
             },
             {
                 "name": "Confirm the lines",
                 "text": "Press Listen on each line. Check the labels and select Start practicing. For two soprano lines, give each a distinct name so you can practice them individually.",
             },
             {
-                "name": "Test the crossing",
-                "text": "In the example, loop bars 4 to 6 and select Alto. Listen with My part only, then watch Full score with All parts. At bar 5, follow the alto above the soprano and back to a shared note. Try singing it with Without me.",
+                "name": "Take away the guide",
+                "text": "Select Alto in the example. Loop bars 5 and 6 at 75% speed. Press My part only, then Play. Switch to Without me and sing your line. Use All parts to check where the alto crosses above the soprano.",
             },
         ],
         "faqs": [
+            {
+                "q": "Can I hear just the alto part without uploading a score?",
+                "a": "Yes. Open the free choir example, choose Try four voices, then Start practicing. Select Alto, choose My part only and press Play. You can try every part without a file or an account.",
+            },
             {
                 "q": "What if I see two parts instead of four?",
                 "a": "Two printed staves can carry four voices. Look for opposing stems on each staff. If both notes share a stem, Studio may keep them together. Ask for MusicXML with the four voices written separately or a MIDI export with one track per section.",

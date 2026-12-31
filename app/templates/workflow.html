@@ -11,6 +11,14 @@
     <span class="section-kicker">{{ workflow.kicker }}</span>
     <h1>{{ workflow.h1 }}</h1>
     <p class="wf-lead">{{ workflow.lead }}</p>
+    {% set choir_example = workflow.slug == "satb-vocal-part-isolator" %}
+    {% if choir_example %}
+    <div class="wf-cta-row">
+      <a class="button gold-btn" href="{{ workflow.launch_href }}" aria-describedby="choir-example-steps">{{ workflow.launch_label }}</a>
+    </div>
+    <p id="choir-example-steps">No file or account needed. Choose <strong>Try four voices</strong>, then <strong>Start practicing</strong>.
+      Select <strong>Alto</strong> and loop bars 5 and 6. Play <strong>My part only</strong>, then try <strong>Without me</strong>.</p>
+    {% endif %}
     <section
       id="wf-dropzone"
       class="wf-dropzone"
@@ -29,11 +37,13 @@
           <button id="wf-pick-file-btn" type="button" class="button quiet">{{ workflow.button_label }}</button>
           {% else %}
           <button id="wf-pick-file-btn"{% if workflow.handoff_practice %} aria-describedby="wf-drop-hint"{% endif %} type="button" class="button gold-btn">{{ workflow.button_label }}</button>
+          {% if not choir_example %}
           <a class="button quiet" href="{{ workflow.launch_href }}">{{ workflow.launch_label }}</a>
+          {% endif %}
           {% endif %}
           <input id="wf-file-input" type="file" accept="{{ workflow.accept }}" hidden>
         </div>
-        {% if workflow.handoff_practice %}
+        {% if workflow.handoff_practice and not choir_example %}
         <p class="wf-drop-hint">No score handy? Open Practice my part and choose <strong>Try four voices</strong>. Select Alto and jump to bar 5 to hear it cross above Soprano.</p>
         {% endif %}
         <p id="wf-status-msg" class="wf-status-msg" role="status" aria-live="polite" hidden></p>

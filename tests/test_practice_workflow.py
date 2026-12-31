@@ -140,3 +140,66 @@ def test_invalid_files_and_unavailable_handoff_storage_never_trigger_ordinary_im
         assert page.url == live_server_url + "/?practice=1"
         expect(page.locator("#ms-practice-review")).to_be_hidden()
         assert not uploaded
+
+
+def test_satb_example_is_first_and_matches_the_visible_instructions():
+    client = TestClient(app)
+    path = "/satb-vocal-part-isolator"
+    canonical = "https://elemusic.studio" + path
+    html = client.get(path).text
+    assert f'rel="canonical" href="{canonical}"' in html
+    assert "<title>Free SATB Vocal Part Isolator (Soprano to Bass) | eleMusic</title>" in html
+    body = unescape(html.split("<main", 1)[1].split("</main>", 1)[0])
+    assert body.count('href="/?practice=1"') == 1
+    assert body.index('href="/?practice=1"') < body.index('id="wf-dropzone"')
+    assert 'aria-describedby="choir-example-steps"' in body
+    assert "No file or account needed" in body
+    assert body.index("Try four voices") < body.index("Start practicing") < body.index("My part only")
+    assert 'aria-describedby="wf-drop-hint"' in body and 'href="/privacy"' in body
+    assert 'href="https://eletheory.com/courses/intervals/direction"' in body
+    assert 'id="choir-example-steps"' not in client.get(PATH).text
+    graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)[1])["@graph"]
+    nodes = {node["@id"]: node for node in graph if "@id" in node}
+    for question in nodes[canonical + "#faq"]["mainEntity"]:
+        assert question["name"] in body and question["acceptedAnswer"]["text"] in body
+    for step in nodes[canonical + "#howto"]["step"]:
+        assert step["name"] in body and step["text"] in body
+    assert "bars 5 and 6 at 75%" in body and "bars 4 to 6" not in body
+
+
+@browser_test
+@pytest.mark.parametrize("engine,width", [("chromium", 1280), ("webkit", 375)])
+def test_satb_rehearsal_with_no_file(live_server_url, engine, width):
+    with sync_playwright() as pw:
+        driver = getattr(pw, engine)
+        if not Path(driver.executable_path).is_file():
+            pytest.skip(f"{engine} not installed")
+        with driver.launch(headless=True) as browser:
+            page = browser.new_page(viewport={"width": width, "height": 667})
+            imports = []
+            page.on("request", lambda r: imports.append(r) if "/api/import" in r.url else None)
+            page.goto(live_server_url + "/satb-vocal-part-isolator")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            start = page.get_by_role("link", name="Try the free choir example")
+            expect(start).to_be_in_viewport(ratio=1)
+            start.click()
+            page.click("#ms-practice-demo")
+            page.click("#ms-practice-confirm")
+            page.select_option("#ms-practice-part", label="Alto")
+            for name, number in (("from", "5"), ("to", "6")):
+                field = page.locator("#ms-practice-" + name)
+                field.fill(number)
+                field.blur()
+            page.check("#ms-practice-loop")
+            page.click("#ms-practice-slower")
+            expect(page.locator("#ms-practice-bpm")).to_have_value("66")
+            page.click('[data-practice-mix="solo"]')
+            expect(page.locator("#ms-practice-mix-label")).to_have_text("Alto only")
+            page.click("#ms-practice-play")
+            expect(page.locator("#ms-practice-bar")).to_contain_text("Bar 5")
+            page.click('[data-practice-mix="minus"]')
+            expect(page.locator("#ms-practice-mix-label")).to_have_text("Without Alto")
+            page.click("#ms-practice-play")
+            expect(page.locator('[data-academy="practice"]')).to_have_attribute(
+                "href", re.compile(r"^https://eletheory\.com/courses/intervals/direction(?:\?|$)"))
+            assert not imports
