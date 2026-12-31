@@ -7811,6 +7811,12 @@
     var magic = String.fromCharCode.apply(null, Array.from(headBytes));
     var isPdf = ext === "pdf" || /^application\/(?:x-)?pdf\b/i.test(file.type) || magic.indexOf("%PDF-") !== -1;
     signal.throwIfAborted();
+    // A dropped local practice project goes through the same review as the picker.
+    if (classroom && practice && ext === "json" && !isPdf) {
+      if (dom.byId("ms-practice-panel").hidden) practice.open(true);
+      await practice.read(file);
+      return;
+    }
     if (isPdf && practice && !dom.byId("ms-practice-panel").hidden) {
       await practice.read(file);
       return;
@@ -7882,6 +7888,8 @@
 
     showStatusBanner("Importing " + name + "...", {});
     try {
+      // Keep the existing local XML fallback below. Never send a restricted import.
+      if (classroom) throw Error("Open a PDF, score image or uncompressed MusicXML. For a saved rehearsal, choose Practice and then Import PDF or project.");
       var rawBuf = await file.arrayBuffer();
       signal.throwIfAborted();
       var resp = await fetch(apiUrl("/api/import"), {
@@ -9738,6 +9746,10 @@
   function openPracticeHandoff(id) {
     if (!practice) { return; }
     practice.open(true);
+    if (classroom) {
+      practice.tell("Choose Import PDF or project to open your file on this device. Your current score is unchanged.");
+      return;
+    }
     function retry() {
       practice.tell("Choose Import parts to reopen the file. Your current score is unchanged.");
     }
@@ -10051,6 +10063,11 @@
     connectWebMidiControllers(false);
     var pianoEntry = window.location.hash === "#ms-keys-deck" && !window.location.search && ["/", "/studio"].includes(window.location.pathname);
     if (!classroom) consumeWorkflowLaunchParams();
+    else {
+      // A link saved before a hold must not consume the personal handoff slot.
+      var entry = new URLSearchParams(window.location.search);
+      if (entry.get("launch") === "handoff" && entry.get("practice") === "1") openPracticeHandoff("");
+    }
 
     if (window.ResizeObserver && dom.byId("web-midi-canvas")) {
       new ResizeObserver(function () { drawWebPianoRoll(); }).observe(dom.byId("web-midi-canvas"));

@@ -986,3 +986,41 @@ def test_academy_handoff_only_accepts_public_actions_and_drops_incoming_identifi
         assert not entry(path)
     assert 'src="/static/app/academy-entry.js' not in client.get("/").text
     assert "academy-entry.js" not in client.get("/s/" + "0" * 24, headers={"Host": "elemusic.studio"}).text
+
+
+def test_arrangement_links_and_api_responses_are_not_cached(monkeypatch, tmp_path):
+    monkeypatch.setenv("SHARE_DB_PATH", str(tmp_path / "privacy.sqlite3"))
+    monkeypatch.delenv("SHARE_S3_BUCKET", raising=False)
+    music = {"title": "Local privacy check", "bpm": 100, "bars": 1, "tracks": {
+        "lead": {"notes": [{"midi": 60, "onset_q": 0, "dur_q": 1, "velocity": 80}]}
+    }}
+    saved = client.post("/api/share", json={"session": music})
+    assert saved.status_code == 200
+    slug = saved.json()["slug"]
+    for response in (saved, client.get(f"/api/share/{slug}"), client.get(f"/s/{slug}"),
+                     client.head(f"/s/{slug}"), client.get("/s/expired"), client.get("/api/share/expired")):
+        assert response.headers.get("Cache-Control") == "private, no-store"
+        assert response.headers.get("Referrer-Policy") == "no-referrer"
+        assert "noindex" in response.headers.get("X-Robots-Tag", "")
+    assert client.get("/").headers["Referrer-Policy"] == "no-referrer"
+    assert "private" not in client.get("/sitemap.xml").headers["Cache-Control"]
+
+
+def test_worker_errors_do_not_return_filename_stderr_or_command(monkeypatch):
+    import subprocess
+    from app import ringtone_rip as worker
+
+    monkeypatch.setattr(worker, "capability_info", lambda: {"available": True})
+    monkeypatch.setattr(worker, "check_rate_limit", lambda _: None)
+    monkeypatch.setattr(worker, "check_and_record_rate_limit", lambda _: None)
+    for exc in (ValueError("private-sample.wav"), subprocess.TimeoutExpired(["worker", "private-sample.wav"], 1),
+                PermissionError("private-sample.wav"), worker.UpstreamRipError("private-sample.wav")):
+        def fail(*args, **kwargs):
+            raise exc
+
+        monkeypatch.setattr(worker, "transcribe_audio_bytes", fail)
+        response = client.post("/api/ringtone/transcribe", content=b"synthetic", headers={"X-File-Name": "private-sample.wav"})
+        assert response.status_code in (400, 502, 503)
+        assert response.json()["ok"] is False
+        assert "private-sample" not in response.text
+        assert "no-store" in response.headers["Cache-Control"]

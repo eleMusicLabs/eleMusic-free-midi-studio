@@ -185,7 +185,19 @@ class SecurityMiddleware(BaseHTTPMiddleware):
             response.headers.setdefault("Content-Security-Policy", CSP_POLICY)
             response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        # The URL itself grants access. Avoid caching copies or passing the
+        # path to subresources and external destinations after sharing.
+        if request.url.path == "/api/share" or request.url.path.startswith(("/api/share/", "/s/")):
+            response.headers["Cache-Control"] = "private, no-store"
+            response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["X-Robots-Tag"] = "noindex"
+        elif request.url.path == "/":
+            # The editor can switch to a share URL with history.replaceState.
+            response.headers["Referrer-Policy"] = "no-referrer"
+        else:
+            response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        if request.url.path == "/api/ringtone/transcribe":
+            response.headers["Cache-Control"] = "private, no-store"
         response.headers.setdefault("Permissions-Policy", PERMISSIONS_POLICY)
         if proto == "https" or host.endswith("elemusic.studio"):
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload")

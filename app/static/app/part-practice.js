@@ -434,6 +434,85 @@ window.ElePartPractice = function (host) {
     tell("Import canceled. Your project is unchanged.");
     el("import").focus();
   };
+  const localOnly = document.documentElement.hasAttribute("data-classroom");
+  // Restricted editors have no server import. Accept only complete Studio saves,
+  // and validate before review so a damaged file cannot replace a good score.
+  function readPracticeProject(raw) {
+    const invalid = new Error("Choose a Studio JSON file from Save project or Export. Your current project is unchanged.");
+    function check(ok) { if (!ok) throw invalid; }
+    const text = value => typeof value === "string" && value.length <= 1024;
+    const number = (v,min,max) => Number.isFinite(v) && v >= min && v <= max;
+    const integer = (v,min,max) => Number.isInteger(v) && number(v,min,max);
+    let song;
+    try {
+      song = JSON.parse(raw, (key,value) => {
+        check(!Object.hasOwn(Object.prototype,key) && key !== "prototype");
+        if (typeof value === "number") check(Number.isFinite(value));
+        return value;
+      });
+    } catch { throw invalid; }
+    check(song?.schema === "elemusic-midi-studio/1" && (song.practice === true || song.practice === undefined));
+    // Export > Studio JSON uses the same schema without the practice marker.
+    song.practice = true;
+    check(text(song.title) && text(song.composer) && text(song.key_code) && text(song.tempo_marking));
+    song.key = song.key_code;
+    // Regular arrangements omit PPQ.
+    if (song.practice_ppq === undefined) song.practice_ppq = 480;
+    check(integer(song.bars,1,512) && number(song.bpm,36,260) && integer(song.practice_ppq,1,32767));
+    check(["2/4","3/4","4/4","5/4","6/8","9/8","12/8"].includes(song.meter));
+    const [beats,unit] = song.meter.split("/").map(Number);
+    const bar = 4*beats/unit, limit = bar*512 + .000002;
+    const q = song.quantize;
+    check(text(q?.grid) && number(q.strength,0,100) && number(q.swing,0,100));
+    // Save project already baked in timing and velocity. Never swing or humanize twice.
+    song.quantize = {grid:"0",strength:100,swing:50,humanize:false,legato_lead:false};
+    check(typeof song.vocal_meta?.lyrics === "string");
+    check(Array.isArray(song.sections) && song.sections.length <= 512 &&
+      song.sections.every(s => integer(s?.bar,0,511) && text(s.label)));
+    check(Array.isArray(song.chord_overrides) && song.chord_overrides.length <= 16384 &&
+      song.chord_overrides.every(c => integer(c?.bar,0,511) && number(c.beat_q,0,256) && text(c.symbol)));
+
+    const core = ["lead","chords","bass","perc","counter","vocal"];
+    const ids = new Set(core);
+    check(song.tracks && Object.keys(song.tracks).length === ids.size &&
+      core.every(id => Array.isArray(song.tracks[id]?.notes)));
+    check(Array.isArray(song.custom_parts) && song.custom_parts.length <= 12);
+    for (const part of song.custom_parts) {
+      check(text(part?.name) && text(part.id) && /^[a-zA-Z0-9_-]{1,64}$/.test(part.id) && !ids.has(part.id) &&
+        !Object.hasOwn(Object.prototype,part.id) && part.id !== "prototype");
+      ids.add(part.id);
+    }
+    let end = 0;
+    for (const [index,track] of [...Object.values(song.tracks), ...song.custom_parts].entries()) {
+      check(Array.isArray(track.notes) && track.notes.length <= (index < core.length ? 20000 : 8000));
+      check(text(track.patch) && number(track.volume,0,2) && number(track.pan,-1,1));
+      for (const key of ["display_name","practice_group","source_label","role"]) {
+        if (track[key] != null) check(text(track[key]));
+      }
+      if (track.synth) check(Object.entries(track.synth).every(([key,value]) => key === "macro" ? text(value)
+        : ["cutoff","reso","attack","release","detune"].includes(key) && number(value,0,100)));
+      if (track.pattern) check(Object.values(track.pattern).every(row => Array.isArray(row) &&
+        row.length <= 16 && row.every(v => number(v,0,127))));
+      for (const n of track.notes) {
+        check(integer(n?.midi,0,127) && number(n.onset_q,0,limit) && number(n.dur_q,0,limit) &&
+          n.dur_q > 0 && integer(n.velocity,1,127));
+        end = Math.max(end,n.onset_q+n.dur_q);
+        if (n.voice != null) check(integer(n.voice,1,128));
+        for (const key of ["articulation","accPref","staffOverride","staff"]) {
+          if (n[key] != null) check(text(n[key]));
+        }
+      }
+    }
+    check(end > 0 && end <= limit);
+    song.bars = Math.max(song.bars, Math.ceil(end/bar - 1e-6));
+    const p = song.practice_pickup;
+    if (p != null) check(p.meter === song.meter && integer(p.bars,1,511) &&
+      number(p.quarters,0,bar) && p.quarters > 0 && p.quarters < bar &&
+      number(p.end,end-.000002,song.bars*bar) && p.end > (song.bars-1)*bar &&
+      p.end > p.quarters+(p.bars-1)*bar && p.end <= p.quarters+p.bars*bar+1e-6);
+    return song;
+  }
+
   async function read(file) {
     if (!file || !visible || review.open) return;
     cancelRead();
@@ -450,7 +529,21 @@ window.ElePartPractice = function (host) {
       signal.throwIfAborted();
       const pdf = /\.pdf$/i.test(file.name) || /^application\/(?:x-)?pdf\b/i.test(file.type) || header.includes("%PDF-");
       let data;
-      if (pdf) {
+      if (localOnly && /\.json$/i.test(file.name)) {
+        const raw = await file.text();
+        signal.throwIfAborted();
+        const session = readPracticeProject(raw);
+        const warnings = [];
+        if (session.composer && !dom.byId("ms-composer")) {
+          warnings.push("This editor omits the composer name. Keep the original file.");
+        }
+        if (session.vocal_meta.lyrics && !dom.byId("ms-vocal-lyrics")) {
+          warnings.push("This editor omits lyric text. Keep the original file.");
+        }
+        data = {ok:true,session,summary:{warnings}};
+      } else if (localOnly && !/^\s*%PDF-\d\.\d/.test(header)) {
+        return tell("Choose a PDF or a saved practice project. Your current project is unchanged.");
+      } else if (pdf) {
         const onProgress = ratio => {
           if (!signal.aborted) tell("Reading PDF on this device · " + bound(ratio*100,0,100) + "%");
         };
@@ -458,7 +551,7 @@ window.ElePartPractice = function (host) {
         const {readPracticePdf} = await import("/static/app/practice-pdf.mjs?v=1.3.2");
         signal.throwIfAborted();
         data = await readPracticePdf(file,{signal,onProgress});
-      } else {
+      } else if (!localOnly) {
         if (!/\.(midi?|mxl|musicxml|xml|json|elemusic-midi)$/i.test(file.name)) {
           return tell("Choose PDF, MIDI, MusicXML, MXL or a Studio project.");
         }
@@ -522,7 +615,8 @@ window.ElePartPractice = function (host) {
         const saved = snapshot();
         saved.practice = true;
         download(new Blob([JSON.stringify(saved)],{type:"application/json"}),title+"-practice.json");
-        tell("Saved all tracks and labels. Open the project with Import parts.");
+        tell(localOnly ? "Saved all tracks and labels. Reopen with Import PDF or project."
+          : "Saved all tracks and labels. Open the project with Import parts.");
         return;
       }
       const song = arrangement();

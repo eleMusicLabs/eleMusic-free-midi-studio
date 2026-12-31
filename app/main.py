@@ -817,20 +817,21 @@ async def api_ringtone_transcribe(request: Request) -> JSONResponse:
         try:
             payload = await run_in_threadpool(_run_rip)
             return JSONResponse(payload)
-        except PermissionError as exc:
+        except PermissionError:
             request.state.studio_disabled = True
             if recorded_ts is not None:
                 RR.refund_global_rate_limit_hit(recorded_ts)
-            return JSONResponse({"ok": False, "error": "clean_rip_disabled", "message": str(exc)}, status_code=503)
-        except RR.UpstreamRipError as exc:
+            return JSONResponse({"ok": False, "error": "clean_rip_disabled", "message": "Server transcription is unavailable. Use local analysis."}, status_code=503)
+        except RR.UpstreamRipError:
             if recorded_ts is not None:
                 RR.refund_global_rate_limit_hit(recorded_ts)
-            return JSONResponse({"ok": False, "error": "upstream_unavailable", "message": str(exc)}, status_code=502)
+            return JSONResponse({"ok": False, "error": "upstream_unavailable", "message": "The transcription service is temporarily unavailable. Use local analysis."}, status_code=502)
         except (ME.MidiStudioError, ValueError, TypeError, subprocess.TimeoutExpired) as exc:
             if recorded_ts is not None:
                 RR.refund_global_rate_limit_hit(recorded_ts)
             if isinstance(exc, subprocess.TimeoutExpired):
                 diagnostics._report("server", "api_ringtone_transcribe", "timeout")
-            return JSONResponse({"ok": False, "error": "transcribe_failed", "message": str(exc)}, status_code=400)
+            # The exception may contain the source filename, command or worker output.
+            return JSONResponse({"ok": False, "error": "transcribe_failed", "message": "We could not transcribe this recording. Try local analysis or choose a different file."}, status_code=400)
     finally:
         _RINGTONE_RIP_SEM.release()
