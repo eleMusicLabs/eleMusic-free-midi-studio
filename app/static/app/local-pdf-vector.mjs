@@ -296,6 +296,94 @@ function classifyUnknownStamp(mask, inkX0, inkY0, inkW, inkH, staff) {
   return best;
 }
 
+// Studio's PDF recorder paints Bravura as filled outlines, not text. Compare
+// the actual drawing commands with the bundled renderer, including every
+// control point. A bounding box alone cannot distinguish a rest from a note.
+function studioTemplates(VF) {
+  const templates = new Map();
+  let path = [], x, y;
+  const ctx = {
+    beginPath() { path = []; },
+    moveTo(a,b) { x=a; y=b; path.push(0,x,y); },
+    lineTo(a,b) { x=a; y=b; path.push(1,x,y); },
+    bezierCurveTo(a,b,c,d,e,f) { x=e; y=f; path.push(2,a,b,c,d,x,y); },
+    quadraticCurveTo(a,b,c,d) {
+      this.bezierCurveTo((x+2*a)/3, (y+2*b)/3, (c+2*a)/3, (d+2*b)/3, c,d);
+    },
+    fill() {}, stroke() {}, save() {}, restore() {}, setLineWidth() {}, setFont() {}
+  };
+  function add(label) {
+    if (!templates.has(path.length)) templates.set(path.length, []);
+    templates.get(path.length).push({label, path});
+  }
+  const labels = ['gClef','fClef','noteheadBlack','noteheadWhole','noteheadHalf',
+    'accidentalSharp','accidentalNatural','accidentalFlat','restWhole','restHalf','restQuarter',
+    'rest8th','rest16th','flag8thUp','flag8thDown','flag16thUp','flag16thDown',
+    ...Array.from({length:10}, (_,i) => 'timeSig' + i)];
+  for (const label of labels) {
+    VF.Glyph.renderGlyph(ctx, 0, 0, VF.NOTATION_FONT_SCALE, label);
+    add(label);
+  }
+  // These marks are drawn directly rather than taken from the music font.
+  for (const [label,r] of [['augmentationDot',2], ['metNoteQuarterUp',3.3], ['metAugmentationDot',1.3]]) {
+    const k = 0.55228475*r;
+    path = [0,r,0, 2,r,k,k,r,0,r, 2,-k,r,-r,k,-r,0, 2,-r,-k,-k,-r,0,-r, 2,k,-r,r,-k,r,0];
+    add(label);
+  }
+  const connector = new VF.StaveConnector(new VF.Stave(0,0,100), new VF.Stave(0,94,100));
+  connector.setType(VF.StaveConnector.type.BRACE).setContext(ctx).draw();
+  add('brace');
+  return templates;
+}
+
+function matchStudioPath(packed, {label, path}, scale, height) {
+  const left = packed[1] - path[1]*scale, top = height - packed[2] - path[2]*scale;
+  let min = Infinity, max = -Infinity, low = Infinity, high = -Infinity;
+  for (let i=0; i<path.length;) {
+    const op = path[i];
+    if (packed[i++] !== op) return null;
+    for (let n=op===2 ? 3 : 1; n>0; --n) {
+      const x=packed[i], y=height-packed[i+1];
+      // PDF coordinates are rounded to hundredths of a point.
+      if (!Number.isFinite(x+y) || Math.abs(x-left-path[i]*scale) > .04 ||
+          Math.abs(y-top-path[i+1]*scale) > .04) return null;
+      min=Math.min(min,x); max=Math.max(max,x);
+      low=Math.min(low,y); high=Math.max(high,y);
+      i+=2;
+    }
+  }
+  return {label, x:label.startsWith('flag') ? left : (min+max)/2,
+    y:label==='brace' ? (low+high)/2 : top, size:'normal'};
+}
+
+function studioOutlines(paths, staves, viewport) {
+  const VF = globalThis.Vex?.Flow;
+  if (!VF || !staves.length || staves.length>10 || staves.length%2) return [];
+  const gap = staves[0].gap, result = [];
+  if (staves.some(st=>Math.abs(st.gap-gap)>.01)) return [];
+  let templates;
+  try { templates = studioTemplates(VF); }
+  catch { return []; } // Another VexFlow build may use different glyphs.
+  for (const p of paths) {
+    if (!p?.length) return [];
+    // Filled rectangles are stems and bar lines, already handled by pathSegments.
+    if (p.length===13 && p[0]===0 && p[3]===1 && p[6]===1 && p[9]===1 && p[12]===4 &&
+        p[1]===p[10] && p[2]===p[5] && p[4]===p[7] && p[8]===p[11]) continue;
+    let glyph;
+    for (const template of templates.get(p.length) || []) {
+      glyph=matchStudioPath(p,template,gap/10,viewport.height);
+      if (glyph) break;
+    }
+    // Never pass a partial set of symbols to the notation reader.
+    if (!glyph) return [];
+    result.push(glyph);
+  }
+  if (!result.some(g=>g.label.startsWith('notehead')) ||
+      !staves.every((st,i)=>result.some(g=>g.label===(i%2?'fClef':'gClef') &&
+        g.x>=st.left && g.x<=st.left+4*gap && g.y>=st.top && g.y<=st.bottom))) return [];
+  return result;
+}
+
 export async function extractVectorPage(page, pdfjs, {signal,practice=false}={}) {
   signal?.throwIfAborted();
   const viewport = page.getViewport({scale:1});
@@ -430,9 +518,15 @@ export async function extractVectorPage(page, pdfjs, {signal,practice=false}={})
     leading:0, rise:0, hScale:1, charSpace:0, wordSpace:0, dashed:false, fill:'#000000', stroke:'#000000',
     fillAlpha:1, strokeAlpha:1, renderMode:0};
   const move = (x,y) => { s.x = s.lineX += x; s.lineY += y; };
+  // Studio writes untransformed letter pages. Keep only references to their
+  // visible fills, and never retain more paths than the glyph budget.
+  const studioPage = viewport.width===612 && viewport.height===792 && !viewport.rotation &&
+    text.items.some(item=>item.transform?.[4]===42 && item.transform[5]===22 && /- Page \d+ of \d+$/.test(item.str));
+  let studioPaths = studioPage ? [] : null;
   for (let i=0; i<ops.fnArray.length; ++i) {
     const op = ops.fnArray[i], a = ops.argsArray[i] || [];
     if ((i & 2047) === 0) signal?.throwIfAborted();
+    if (op===O.transform || op===O.paintFormXObjectBegin || op===O.setGState) studioPaths=null;
     switch (op) {
       case O.save:
       case O.paintFormXObjectBegin:
@@ -457,6 +551,10 @@ export async function extractVectorPage(page, pdfjs, {signal,practice=false}={})
         }
         break;
       case O.constructPath:
+        if (studioPaths && a[0]!==O.stroke) {
+          if (a[0]!==O.fill || s.fill==='#ffffff' || studioPaths.length>=maxElements) studioPaths=null;
+          else studioPaths.push(a[1]?.[0]);
+        }
         pathSegments(segments,curves,a[1]?.[0],s,
           strokes.has(a[0]) && s.stroke !== '#ffffff' && s.strokeAlpha>0,
           fills.has(a[0]) && s.fill !== '#ffffff' && s.fillAlpha>0);
@@ -549,6 +647,9 @@ export async function extractVectorPage(page, pdfjs, {signal,practice=false}={})
     if (!item.str?.trim() || fontFamilies.get(item.fontName)) continue;
     const [x,y] = point(viewport.transform,item.transform[4],item.transform[5]);
     words.push({text:item.str,x,y,width:Math.abs(item.width || 0)});
+  }
+  if (studioPaths?.length && !hasImages && !glyphs.length) {
+    for (const g of studioOutlines(studioPaths,staves,viewport)) glyphs.push(g);
   }
   // LilyPond prints a metronome note as a head plus a separately drawn stem.
   // Require the printed equals/number and a real stem above the staff. A tempo

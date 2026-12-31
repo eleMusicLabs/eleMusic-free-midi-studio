@@ -60,13 +60,15 @@
   {% set preview = practice_preview or (workflow and workflow.handoff_practice) %}
   {% set preview_path = "/static/brand/choir-practice.png" if preview else "/og-image.png" %}
   {% set preview_alt = "Practice my part in eleMusic Free MIDI Studio. Alto is highlighted at bar five of a four-part choir score with My part only selected." if preview else "Free MIDI Studio: play piano on your keyboard, turn sheet music into MIDI, make ringtones. Free, no login, open source. elemusic.studio by eleMusic Inc." %}
+  {% set preview_url = academy_preview or (site_origin ~ preview_path ~ "?v=" ~ version) %}
+  {% if academy_preview %}{% set preview_alt = "eleMusic Academy Free Studio. Online piano, MIDI editor and sheet music." %}{% endif %}
   <meta property="og:type" content="website">
   <meta property="og:locale" content="en_US">
   <meta property="og:site_name" content="{{ site_name }}">
   <meta property="og:title" content="{{ page_title }}">
   <meta property="og:description" content="{{ page_description }}">
   {% if not omit_canonical %}<meta property="og:url" content="{{ og_url or canonical_url }}">{% endif %}
-  <meta property="og:image" content="{{ site_origin }}{{ preview_path }}?v={{ version }}">
+  <meta property="og:image" content="{{ preview_url }}">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -75,7 +77,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{{ page_title }}">
   <meta name="twitter:description" content="{{ page_description }}">
-  <meta name="twitter:image" content="{{ site_origin }}{{ preview_path }}?v={{ version }}">
+  <meta name="twitter:image" content="{{ preview_url }}">
   <meta name="twitter:image:alt" content="{{ preview_alt }}">
   <meta name="twitter:site" content="@elemusiclabs">
 
@@ -85,7 +87,7 @@
   <link rel="manifest" href="/manifest.json?v={{ version }}">
   <link rel="alternate" type="text/plain" title="Full Studio reference" href="/llms-full.txt">
   <link rel="alternate" type="text/plain" title="LLMs Summary" href="/llms.txt">
-  <link rel="stylesheet" href="/static/app/studio.css?v=1fd9a058cbbc">
+  <link rel="stylesheet" href="/static/app/studio.css?v=a746587c727f">
   <link rel="stylesheet" href="/static/app/ele-social.css?v=bdf6f12ef3e4">
   <link rel="stylesheet" href="/static/app/part-practice.css?v=38bf97718af6">
   {% if jsonld %}
@@ -101,7 +103,7 @@
           <img class="brand-mark" src="/favicon.svg?v={{ version }}" alt="" width="26" height="26">
           <span>{{ 'eleMusic Academy' if academy_host else 'eleMusic Free MIDI Studio' }}</span>
         </a>
-        {% if not academy_host %}
+        {% if not compact_editor %}
         <span class="free-badge">100% FREE</span>
         <span class="zero-ai-badge">OPEN SOURCE EDITOR</span>
         {% endif %}
@@ -115,7 +117,7 @@
         {{ lesson_link(learning.PIANO, "header", "Free Academy lesson · 13+", "nav-academy") }}
         {% endif %}
         {{ kids_link("Kids games · 4 to 12", "nav-kids") }}
-        {% if academy_host %}
+        {% if compact_editor %}
         <a class="nav-link nav-transcribe" href="{{ learning.TRANSCRIBE }}">Transcribe</a>
         <a class="nav-link" href="https://eletheory.com/courses">Academy courses</a>
         <a class="nav-link nav-scores" href="{{ learning.SCORES }}">Scores</a>
@@ -186,7 +188,8 @@
       {% if not social_in_content %}{% include "_social.html" %}{% endif %}
     </div>
   </footer>
-  <script src="/static/app/studio-disclosures.js?v=d1e4463dc7a1"></script>
+  {% if editor_faults_url %}<script src="{{ editor_faults_url }}" data-editor></script>
+  {% endif %}<script src="/static/app/studio-disclosures.js?v=d1e4463dc7a1"></script>
   <script src="/static/app/social-links.js?v=036e6dbeffeb"></script>
   {% block scripts %}{% endblock %}
 </body>

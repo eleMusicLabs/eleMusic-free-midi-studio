@@ -39,9 +39,11 @@ def academy_page() -> str:
     request = Request({"type": "http", "path": "/", "headers": [], "query_string": b""})
     ctx = _page_context(request)
     ctx.update(
-        academy_host=True, canonical_url=learning.ACADEMY_STUDIO,
-        page_title="Free MIDI Studio | Online Piano & Sheet Music | eleMusic Academy",
-        page_description="Play piano, edit MIDI, read PDF scores and rehearse a part in eleMusic Academy’s Free Studio. Save MIDI or sheet music and try a free lesson without signing in.",
+        academy_host=True, compact_editor=True, canonical_url=learning.ACADEMY_STUDIO,
+        diagnostics_enabled=False, editor_faults_url="/static/faults.js?v=1",
+        page_title=seo_content.ACADEMY_TITLE, page_description=seo_content.ACADEMY_DESCRIPTION,
+        guide_title=seo_content.ACADEMY_GUIDE, guide_steps=seo_content.ACADEMY_STEPS,
+        faq_items=seo_content.ACADEMY_FAQS, academy_preview=seo_content.ACADEMY_PREVIEW,
         site_name="eleMusic Academy", jsonld=seo_content.build_home_jsonld(academy=True),
         create_public=False, clean_ringtone_rip_available=True,
     )
@@ -69,6 +71,7 @@ def render_page(home: str, *, academy: bool = False) -> str:
     page = re.sub(r'href="/(?!static/|\?|["#])', f'href="{SITE_ORIGIN}/', page)
     if academy:
         page = page.replace(f'href="{learning.CLASSROOM}"', 'href="/schools"')
+        page = page.replace(f'href="{SITE_ORIGIN}/llms.txt"', 'href="https://eletheory.com/llms.txt"')
     return page
 
 
@@ -76,7 +79,15 @@ def export(destination: Path, *, academy: bool = False) -> None:
     if destination.resolve().is_relative_to(STATIC.parent.parent):
         raise ValueError("Choose a destination outside the source tree")
     with patch.dict("os.environ", ELEMUSIC_CREATE_PUBLIC="0"), TestClient(app) as client:
-        page = render_page(academy_page() if academy else client.get("/").raise_for_status().text, academy=academy)
+        if academy:
+            home = academy_page()
+        else:
+            # Share the compact editor while preserving the Space's Studio identity and links.
+            response = client.get("/").raise_for_status()
+            home = templates.env.get_template("index.html").render(
+                response.context, compact_editor=True, diagnostics_enabled=False,
+            )
+        page = render_page(home, academy=academy)
         catalog = client.get("/api/templates").raise_for_status()
         songs = catalog.json()["templates"]
         folder = destination / "static" / "templates"

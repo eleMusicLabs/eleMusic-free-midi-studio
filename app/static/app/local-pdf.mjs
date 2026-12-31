@@ -1,6 +1,6 @@
 import {recognize} from "./local-pdf-omr.mjs?v=1.3.0";
 import {scanQuarterTempo} from "./local-pdf-tempo.mjs";
-import {extractVectorPage} from "./local-pdf-vector.mjs?v=1.3.0";
+import {extractVectorPage} from "./local-pdf-vector.mjs?v=1.3.1";
 import {formatPdfLyricItems, readNotationPages} from "./local-pdf-notation.mjs?v=1.3.0";
 
 // Keep this choice stable: the older build itself polyfills Promise.withResolvers.

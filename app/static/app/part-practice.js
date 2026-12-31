@@ -428,7 +428,7 @@ window.ElePartPractice = function (host) {
           if (!signal.aborted) tell("Reading PDF on this device · " + bound(ratio*100,0,100) + "%");
         };
         onProgress(0);
-        const {readPracticePdf} = await import("/static/app/practice-pdf.mjs?v=1.3.0");
+        const {readPracticePdf} = await import("/static/app/practice-pdf.mjs?v=1.3.1");
         signal.throwIfAborted();
         data = await readPracticePdf(file,{signal,onProgress});
       } else {

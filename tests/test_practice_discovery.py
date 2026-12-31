@@ -235,6 +235,11 @@ def test_open_source_space_includes_free_rehearsal(tmp_path, monkeypatch):
     assert "eleMusic: Technology for Musicians" in page.split("<footer", 1)[1]
     assert '<link rel="canonical" href="https://eletheory.com/studio">' in page
     assert 'href="https://eletheory.com/studio">Free Studio at Academy' in page
+    assert 'data-academy-editor' in page and 'id="studio-edit" class="studio-panel" hidden' in page
+    assert '<span>eleMusic Free MIDI Studio</span>' in page and 'id="academy-lessons"' not in page
+    assert '/static/band/' not in page and '/static/faults.js' not in page
+    assert f'href="{SITE_ORIGIN}/llms.txt"' in page
+    assert 'data-academy-editor' not in client.get("/").text
     assert f'href="{SITE_ORIGIN}{GUIDE}"' in page
     assert 'id="ms-practice-open"' in page and 'id="ms-practice-create"' not in page
     assert page.count('href="https://elemusic.io/discord"') == 1
@@ -314,6 +319,11 @@ def test_academy_build_keeps_the_complete_editor_and_its_local_catalog(tmp_path)
     assert 'data-clean-rip-available="true"' in page
     assert 'src="/static/brand/favicon.svg?' in page
     assert 'href="/schools"' in page and 'href="https://elemusic.studio/schools"' not in page
+    assert 'data-academy-editor' in page and '<span>eleMusic Academy</span>' in page
+    assert 'title="LLMs Summary" href="https://eletheory.com/llms.txt"' in page
+    assert f'title="Full Studio reference" href="{SITE_ORIGIN}/llms-full.txt"' in page
+    faults = '<script src="/static/faults.js?v=1" data-editor></script>'
+    assert page.count(faults) == 1 and page.index(faults) < page.index('/static/app/studio-disclosures.js')
     assert 'data-classroom' in (tmp_path / "static/app/free-studio.js").read_text()
     assert 'id="rt-clean-rip-privacy"' in page
     assert 'id="ms-practice-create"' not in page and 'name="google-site-verification"' not in page
@@ -326,3 +336,28 @@ def test_academy_build_keeps_the_complete_editor_and_its_local_catalog(tmp_path)
         assert (tmp_path / ("static/templates/" + song["id"] + ".json")).is_file()
     for name in ASSETS:
         assert (tmp_path / "static" / name).read_bytes() == (ROOT / "app/static" / name).read_bytes()
+
+
+def test_academy_search_answers_match_the_visible_editor():
+    from app import learning
+    from tools.export_space import academy_page, render_page
+
+    page = render_page(academy_page(), academy=True)
+    nodes = graph(page)
+    url = learning.ACADEMY_STUDIO
+    web = nodes[url + "#page"]
+    assert web["url"] == url
+    assert web["mainEntity"]["@id"] == SITE_ORIGIN + "/#app"
+    assert f'<title>{web["name"]}</title>' in html.unescape(page)
+    visible = html.unescape(page.split("<main ", 1)[1].split("</main>", 1)[0])
+    assert web["description"] in visible
+    assert web["image"] == "https://eletheory.com/static/studio-share.png"
+    assert page.count('content="' + web["image"] + '"') == 2
+    for question in nodes[url + "#faq"]["mainEntity"]:
+        assert question["name"] in visible and question["acceptedAnswer"]["text"] in visible
+    howto = nodes[url + "#howto"]
+    assert howto["name"] in visible
+    for step in howto["step"]:
+        assert step["name"] in visible and step["text"] in visible
+    assert "Import Sheet / MIDI" not in json.dumps(howto)
+    assert SITE_ORIGIN + "/#create-mcp-connector" not in nodes

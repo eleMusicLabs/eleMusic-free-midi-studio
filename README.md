@@ -116,9 +116,11 @@ Includes a turnkey [`render.yaml`](render.yaml) blueprint for deploying as a sta
 
 [Free Studio](https://eletheory.com/studio) is the browser editor in [eleMusic Academy](https://eletheory.com/). Start with a [free piano lesson for ages 13+](https://eletheory.com/courses/piano/find-middle-c) or [music games for ages 4 to 12](https://elekids.org/practice). The editor and those activities work without an account.
 
-In the Academy layout, choose Song to start a new piece, Edit for score or piano roll tools, Tracks for instruments and mixing, and Timing for tempo and meter. Open Import to review the file notice before choosing a score. The keyboard player illustration comes from Academy's `static/band/keys.svg`. Check the exported layout in `tests/test_compact_workstation.py` and Academy's `tests/test_phone_layouts.py`.
+On Academy and the Hugging Face Space, choose Song to start a new piece, Edit for score or piano roll tools, Tracks for instruments and mixing, and Timing for tempo and meter. Open Import to review the file notice before choosing a score. Academy provides its own keyboard player, editor diagnostics and link preview in `static/band/keys.svg`, `static/faults.js` and `static/studio-share.png`. Check the exported layout in `tests/test_compact_workstation.py` and Academy's `tests/test_phone_layouts.py`.
 
 Use `python -m tools.export_space --academy ../elemusic-academy` from a tested checkout to update the Academy editor, local catalog and browser assets together. Review the generated `studio/`, `static/app/`, `static/brand/`, `static/fonts/` and `static/templates/` changes in Academy. Keep the editor scripts byte-identical, include the notices and verify the canonical URL, the public API origin and file workflows before release. Academy serves its own editor code. The conversion and share APIs stay at elemusic.studio. Studio sends no Academy credentials to them.
+
+Studio reads its own exported PDF outlines on the device. PDF groups voices by staff and may flag measures for review. To preserve track assignments, save a project or MIDI file too.
 
 The editor remembers drafts separately per site and browser profile. To move an earlier draft, [open the original editor](https://elemusic.studio/?studio=local), export a Studio JSON project, then import that file in Academy. The import sends the project to elemusic.studio for conversion. No share link is necessary.
 

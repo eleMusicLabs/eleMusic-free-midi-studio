@@ -183,6 +183,42 @@ RECORDING_FAQ = {
     ),
 }
 
+ACADEMY_TITLE = "Free MIDI Studio and Sheet Music Editor | eleMusic Academy"
+ACADEMY_DESCRIPTION = (
+    "Play piano online, record and edit MIDI or practice a choir part in Free Studio. "
+    "Import a score and export MIDI, printable PDF or MusicXML. No sign-in required."
+)
+ACADEMY_PREVIEW = "https://eletheory.com/static/studio-share.png"
+ACADEMY_GUIDE = "How to record piano and print sheet music in Free Studio"
+ACADEMY_STEPS = (
+    ("Start a piece", "Open Song and choose New Blank. To work from a score instead, choose Import, read the file notice and select Choose file."),
+    ("Record and edit", "Choose Record, play the piano keys, then choose Stop. Move notes in Piano roll and switch to Sheet music to check the score."),
+    ("Save your music", "Open Export. Choose Export Sheet Music (PDF) to print, Export .MIDI to keep editing the performance or Export MusicXML to edit the notation."),
+)
+ACADEMY_FAQS = (
+    {
+        "q": "Where is the free MIDI editor in eleMusic Academy?",
+        "a": "Choose Free Studio between Piano and Scores on the Academy website, or go to eletheory.com/studio. You can play piano, edit notes and download sheet music without signing in.",
+    },
+    {
+        "q": "Can I turn a PDF score into MIDI without uploading it?",
+        "a": "Yes. Choose Import, then Choose file and select the PDF. Free Studio reads PDFs, SVG scores and score photos on this device. Check the notes and rhythms against the original before exporting MIDI. For other imports, including MIDI, MusicXML, MXL, ABC, WAV and Studio JSON, the editor sends the file and its name to elemusic.studio for conversion.",
+        "guide": "https://eletheory.com/privacy#studio",
+        "label": "How Studio handles files",
+    },
+    {
+        "q": "How can I hear just my choir part?",
+        "a": "Choose Practice, try the four-voice example or import a score with separate parts. Choose Start practicing, select your line and choose My part only. Switch to Without me to sing with the other parts.",
+        "guide": learning.SCORES,
+        "label": "Open Scores",
+    },
+    {
+        "q": "Where is my draft if I used a different browser or site?",
+        "a": "Drafts stay in the browser profile and on the site where you made them. Return to that editor, export your Studio project and import the file in Free Studio on Academy.",
+    },
+    *LEARNING_FAQS,
+)
+
 FAQ_ITEMS = (
     *LEARNING_FAQS,
     RECORDING_FAQ,
@@ -529,19 +565,42 @@ def build_home_jsonld(*, academy: bool = False) -> str:
                     "name": item["q"],
                     "acceptedAnswer": {"@type": "Answer", "text": item["a"]},
                 }
-                for item in FAQ_ITEMS
+                for item in (ACADEMY_FAQS if academy else FAQ_ITEMS)
             ],
         },
     ]
     if academy:
+        page_id = learning.ACADEMY_STUDIO + "#page"
+        graph = [node for node in graph if node.get("@id") != f"{SITE_ORIGIN}/#create-mcp-connector"]
+        graph.append({
+            "@type": "WebPage", "@id": page_id, "url": learning.ACADEMY_STUDIO,
+            "name": ACADEMY_TITLE, "description": ACADEMY_DESCRIPTION, "inLanguage": "en",
+            "isPartOf": {"@id": "https://eletheory.com/#website"},
+            "mainEntity": {"@id": f"{SITE_ORIGIN}/#app"},
+            "hasPart": [{"@id": learning.ACADEMY_STUDIO + suffix} for suffix in ("#howto", "#faq")],
+            "image": ACADEMY_PREVIEW, "isAccessibleForFree": True,
+        })
         for node in graph:
             if node.get("@type") == "WebSite":
                 node.update({"@id": "https://eletheory.com/#website", "url": "https://eletheory.com/", "name": "eleMusic Academy"})
             elif node.get("@id") == f"{SITE_ORIGIN}/#app":
                 node["url"] = learning.ACADEMY_STUDIO
-                node["isPartOf"] = {"@id": "https://eletheory.com/#website"}
-            elif node.get("@type") in ("HowTo", "FAQPage"):
-                node["@id"] = learning.ACADEMY_STUDIO + "#" + node["@id"].split("#")[-1]
+                node.update(
+                    alternateName=["Free Studio", "eleMusic MIDI Studio"],
+                    description=ACADEMY_DESCRIPTION, mainEntityOfPage={"@id": page_id},
+                    isPartOf={"@id": "https://eletheory.com/#website"}, image=ACADEMY_PREVIEW,
+                    browserRequirements="Web Audio support. An external MIDI keyboard also requires Web MIDI.",
+                )
+            elif node.get("@type") == "HowTo":
+                node.update({
+                    "@id": learning.ACADEMY_STUDIO + "#howto", "name": ACADEMY_GUIDE,
+                    "step": [
+                        {"@type": "HowToStep", "position": i, "name": name, "text": text}
+                        for i, (name, text) in enumerate(ACADEMY_STEPS, start=1)
+                    ],
+                })
+            elif node.get("@type") == "FAQPage":
+                node["@id"] = learning.ACADEMY_STUDIO + "#faq"
     return safe_json_for_script({"@context": "https://schema.org", "@graph": graph})
 
 

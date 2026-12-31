@@ -1,6 +1,7 @@
 """Free Studio navigation, live piano anchors and rehearsal controls across resizes."""
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -426,7 +427,8 @@ def test_example_titles_and_tempos_fit_closed_picker(live_server_url, engine):
 
 
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])
-def test_academy_playback_and_file_controls(live_server_url, engine):
+@pytest.mark.parametrize("host", ["academy", "space"])
+def test_static_playback_and_file_controls(live_server_url, engine, host, tmp_path):
     """Use the exported editor, including its default song and touch controls."""
     with pw.sync_playwright() as driver:
         browser_type = getattr(driver, engine)
@@ -435,8 +437,27 @@ def test_academy_playback_and_file_controls(live_server_url, engine):
         with browser_type.launch() as browser:
             page = browser.new_page(viewport={"width": 390, "height": 844},
                                     has_touch=True, is_mobile=True, reduced_motion="reduce")
-            _academy_routes(page)
-            page.goto(live_server_url + "/studio")
+            if host == "academy":
+                _academy_routes(page)
+                page.goto(live_server_url + "/studio")
+            else:
+                from tools.export_space import export
+
+                export(tmp_path)
+
+                def serve_space(route):
+                    path = urlsplit(route.request.url).path.lstrip("/") or "index.html"
+                    file = (tmp_path / path).resolve()
+                    if file.is_relative_to(tmp_path.resolve()) and file.is_file():
+                        route.fulfill(path=file)
+                    else:
+                        route.fulfill(status=404)
+
+                page.route("https://studio.hf.space/**", serve_space)
+                page.goto("https://studio.hf.space/")
+                _reachable(page, [".studio-hero h1 a", ".lesson-shortcuts .nav-scores"])
+                pw.expect(page.locator(".studio-hero h1 a")).to_have_attribute(
+                    "href", "https://eletheory.com/studio")
             pw.expect(page.locator("#web-midi-notes")).to_contain_text(re.compile(r"Notes: [1-9]"))
             page.evaluate("document.fonts.ready")
             _reachable(page, ["#web-midi-play", "#web-midi-rec", "#web-midi-stop", "#web-midi-canvas"])

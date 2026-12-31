@@ -3584,6 +3584,9 @@ body:has([data-academy-editor]) .site-header { position: static; }
   }
 }
 @media (max-width: 640px) {
+  [data-academy-editor] .studio-hero h1 a {
+    display: inline-flex; align-items: center; min-height: 44px; font-size: 1rem;
+  }
   [data-academy-editor] .ms-deck-head { display: contents; }
   [data-academy-editor] .ms-deck-head .ms-session-readout { order: 1; }
   [data-academy-editor] .ms-input-slot .studio-options { order: 2; }

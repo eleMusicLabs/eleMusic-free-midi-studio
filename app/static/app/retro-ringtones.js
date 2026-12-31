@@ -1884,7 +1884,7 @@
         score = parseFreeStudioSession(sessObj);
         score.sourceLabel = "Local Studio JSON (In-Browser)";
       } else if (ext === "pdf") {
-        var pdfMod = await import("/static/app/local-pdf.mjs");
+        var pdfMod = await import("/static/app/local-pdf.mjs?v=1.3.1");
         var pdfRes = await pdfMod.readLocalPdfScore(file);
         if (pdfRes && pdfRes.musicxml) {
           score = parseMusicXmlText(pdfRes.musicxml, stem);

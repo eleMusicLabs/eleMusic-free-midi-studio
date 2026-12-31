@@ -1,7 +1,7 @@
 /* Convert local PDF notation into Studio's ordinary editable practice parts.
    PDF glyphs have no voice IDs. Stems belong to the written line even during
    crossings. Never split a single-stem chord just by sorting its pitches. */
-import {readPdf} from "./local-pdf.mjs?v=1.3.0";
+import {readPdf} from "./local-pdf.mjs?v=1.3.1";
 
 const METERS = new Set(["4/4","2/4","3/4","5/4","6/8","9/8","12/8"]);
 const SATB = ["Soprano","Alto","Tenor","Bass"];

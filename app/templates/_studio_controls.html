@@ -38,11 +38,11 @@
 {% endmacro %}
 
 {% macro songbook() %}
-  <button id="ms-songbook-btn" type="button" class="oct-pill ms-songbook-pill" aria-expanded="false" aria-controls="ms-songbook-drawer" title="Browse all {{ starter_templates | length }} built-in songs with difficulty badges and star ratings">Songbook{% if not academy_host %} ({{ starter_templates | length }}){% endif %}</button>
+  <button id="ms-songbook-btn" type="button" class="oct-pill ms-songbook-pill" aria-expanded="false" aria-controls="ms-songbook-drawer" title="Browse all {{ starter_templates | length }} built-in songs with difficulty badges and star ratings">Songbook{% if not compact_editor %} ({{ starter_templates | length }}){% endif %}</button>
 {% endmacro %}
 
 {% macro import_files() %}
-  <button id="ms-import-open-btn" aria-describedby="ms-import-privacy" type="button" class="oct-pill ms-import-btn-accent" title="Import a score photo (SVG, JPEG, PNG, WebP, or device-supported HEIC), PDF sheet music, MusicXML (.musicxml/.mxl/.xml), MIDI (.mid/.midi), ABC (.abc), WAV (.wav), or JSON">{{ 'Choose file' if academy_host else 'Import Sheet / MIDI' }}</button>
+  <button id="ms-import-open-btn" aria-describedby="ms-import-privacy" type="button" class="oct-pill ms-import-btn-accent" title="Import a score photo (SVG, JPEG, PNG, WebP, or device-supported HEIC), PDF sheet music, MusicXML (.musicxml/.mxl/.xml), MIDI (.mid/.midi), ABC (.abc), WAV (.wav), or JSON">{{ 'Choose file' if compact_editor else 'Import Sheet / MIDI' }}</button>
   <input id="ms-import-file" aria-describedby="ms-import-privacy" type="file" accept=".svg,image/svg+xml,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf,.musicxml,.mxl,.xml,.mid,.midi,.abc,.wav,.json,.elemusic-midi,.elemusic-score" hidden>
 {% endmacro %}
 
@@ -126,7 +126,7 @@
   <div id="ms-view-switch" class="seg-pills" role="tablist" aria-label="Notation View Switcher">
     <button type="button" class="seg-pill ms-view-btn on" data-ms-view="roll" role="tab" aria-selected="true">Piano roll</button>
     <button type="button" class="seg-pill ms-view-btn" data-ms-view="sheet" role="tab" aria-selected="false">Sheet music</button>
-    <button type="button" class="seg-pill ms-view-btn" data-ms-view="split" role="tab" aria-selected="false">Both{% if not academy_host %} (Split){% endif %}</button>
+    <button type="button" class="seg-pill ms-view-btn" data-ms-view="split" role="tab" aria-selected="false">Both{% if not compact_editor %} (Split){% endif %}</button>
   </div>
 {% endmacro %}
 
@@ -157,9 +157,9 @@
 
 {% macro playing_options() %}
       <div class="ms-stage-top">
-        {% if not academy_host %}{{ view_switch() }}{% endif %}
-        <div class="ms-arrangement-controls" role="group" aria-label="{{ 'Piano and learning' if academy_host else 'Tempo, Meter, Key, and Bars' }}">
-          {% if not academy_host %}{{ meter() }}{% endif %}
+        {% if not compact_editor %}{{ view_switch() }}{% endif %}
+        <div class="ms-arrangement-controls" role="group" aria-label="{{ 'Piano and learning' if compact_editor else 'Tempo, Meter, Key, and Bars' }}">
+          {% if not compact_editor %}{{ meter() }}{% endif %}
           <button id="ms-freeplay-btn" type="button" class="oct-pill ms-freeplay-pill on" aria-pressed="true" title="When Freeplay is On, keys audition without writing until Record is pressed. Toggle Off to step-capture live notes.">Freeplay: On</button>
           <button id="ms-keylights-btn" type="button" class="oct-pill ms-keylights-pill on" aria-pressed="true" title="Toggle Casio-style Right-Hand (Ruby) and Left-Hand (Cyan) LED key lights across the piano">Key Lights: On</button>
           <button id="ms-learn-toggle-btn" type="button" class="oct-pill ms-learn-cta-pill" aria-pressed="false" title="Enter Casio Step-Up Lesson Mode: lights up piano keys and keyboard shortcuts and waits for you to hit the right notes">Learn to Play</button>

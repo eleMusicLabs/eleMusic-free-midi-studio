@@ -7443,7 +7443,7 @@
     var isPhoto = photo.isScorePhoto(file, headBytes);
     if (isPdf || isPhoto) {
       var kind = photo.isScoreSvg(file, headBytes) ? "SVG score" : isPhoto ? "score photo" : "PDF sheet music";
-      var read = isPhoto ? photo.readPhoto : (await import("/static/app/local-pdf.mjs")).readPdf;
+      var read = isPhoto ? photo.readPhoto : (await import("/static/app/local-pdf.mjs?v=1.3.1")).readPdf;
       showStatusBanner("Reading " + kind + " in browser (0%)...", { showCancelImport: true });
       var parsed = await read(file, {
         signal: signal,
@@ -7480,8 +7480,8 @@
       }
       var status = "Imported " + kind + ": " + name + " (" + totalNotesCount() + " notes across " + getMsBars() + " bars).";
       var review = parsed.pdfReview && parsed.pdfReview.rhythmMeasures;
-      if (isPhoto && review && review.length) {
-        status += " Check the notes and timing in measures " + review.slice(0, 12).join(", ") + (review.length > 12 ? " and later measures." : ".");
+      if (review && review.length) {
+        status += " Check the notes and timing in " + (review.length === 1 ? "measure " : "measures ") + review.slice(0, 12).join(", ") + (review.length > 12 ? " and later measures." : ".");
       }
       showStatusBanner(status, { autoHideMs: 9000, showLearnCta: totalNotesCount() > 0 });
       return;
