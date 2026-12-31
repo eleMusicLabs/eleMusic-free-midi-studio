@@ -3,6 +3,14 @@
    responsive desktop + 390px mobile layout, crisp dark DAW + concert ivory sheet paper. */
 
 @font-face {
+  font-family: Nunito;
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("/static/fonts/nunito.woff2") format("woff2");
+}
+
+@font-face {
   font-family: "Source Serif 4";
   font-style: normal;
   font-weight: 400 700;
@@ -103,6 +111,43 @@ a:hover {
   left: 12px;
 }
 
+/* Keep the instrument, timeline and engraved score on their own palettes.
+   The editor entry, menus and dialogs share Academy's paper and type. */
+body:has(.studio-hero) {
+  background: radial-gradient(#10735110 1.4px, transparent 1.5px) 0 0/24px 24px #f6fbf6;
+}
+
+.site-header, .studio-hero, .page-shell > .section-block, .practice, .rt-modal,
+.ms-top-command-bar, .ms-status-banner, .kbd-cheatsheet, .ms-songbook-drawer, .ms-learn-summary {
+  color-scheme: light;
+  --bg: #f6fbf6;
+  --panel: #fffefa;
+  --panel-hi: #fff;
+  --panel-soft: #edf8f3;
+  --line: #c5dfd4;
+  --line-soft: #d5e9e1;
+  --edge: #72968c;
+  --text: #153e40;
+  --muted: #40615d;
+  --accent: #096a59;
+  --accent-hi: #075448;
+  --accent-ink: #fff;
+  --accent-glow: #d6f6ea;
+  --gold: #ffdb76;
+  --gold-hi: #824603;
+  --gold-glow: #fff1c5;
+  --good: #11634d;
+  --shadow-lg: 0 5px #aacfc0, 0 18px 54px #0b3d3738;
+  color: var(--text);
+  font-family: Nunito, ui-rounded, "Avenir Next", system-ui, sans-serif;
+  font-weight: 650;
+}
+
+:is(.site-header, .studio-hero, .section-block, .rt-modal, .practice, .ms-status-banner,
+    .kbd-cheatsheet, .ms-songbook-drawer, .ms-learn-summary) a:not(.button, .oct-pill):hover {
+  color: var(--text);
+}
+
 /* ---- Site header and free learning links ---- */
 
 .site-header {
@@ -110,7 +155,7 @@ a:hover {
   top: 0;
   z-index: 50;
   width: 100%;
-  background: rgba(13, 16, 21, 0.90);
+  background: #f6fbf6f5;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
@@ -142,7 +187,7 @@ a:hover {
   gap: 9px;
   color: var(--text);
   text-decoration: none;
-  font-weight: 750;
+  font-weight: 1000;
   font-size: 1.05rem;
   letter-spacing: -0.015em;
 }
@@ -150,7 +195,7 @@ a:hover {
 .brand-mark {
   width: 26px;
   height: 26px;
-  border-radius: 6px;
+  border-radius: 10px;
   flex: none;
 }
 
@@ -189,7 +234,7 @@ a:hover {
   align-items: center;
   min-height: 34px;
   padding: 4px 10px;
-  border-radius: 8px;
+  border-radius: 14px;
   color: var(--muted);
   font-size: 0.84rem;
   font-weight: 600;
@@ -199,7 +244,7 @@ a:hover {
 
 .nav-link:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--accent-glow);
 }
 
 .nav-scores {
@@ -307,7 +352,7 @@ a:hover {
 .studio-hero h1 {
   margin: 0;
   font-size: clamp(1.22rem, 2.1vw, 1.58rem);
-  font-weight: 780;
+  font-weight: 1000;
   letter-spacing: -0.02em;
   line-height: 1.2;
 }
@@ -337,7 +382,7 @@ a:hover {
   min-height: 40px;
   padding: 7px 15px;
   border: 1px solid var(--accent);
-  border-radius: 10px;
+  border-radius: 16px;
   background: linear-gradient(180deg, var(--accent-hi) 0%, var(--accent) 100%);
   color: var(--accent-ink);
   font: inherit;
@@ -381,7 +426,6 @@ a:hover {
   min-height: 34px;
   padding: 5px 11px;
   font-size: 0.82rem;
-  border-radius: 9px;
 }
 
 .button[disabled],
@@ -408,7 +452,7 @@ input[type="number"],
 textarea,
 select {
   border: 1px solid var(--edge);
-  border-radius: 8px;
+  border-radius: 13px;
   background: #11151b;
   color: var(--text);
   font: inherit;
@@ -483,7 +527,7 @@ select {
   min-height: 32px;
   padding: 4px 9px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 13px;
   background: #141920;
   color: var(--muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -516,7 +560,7 @@ select {
 
 .workstation-shell {
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 16px;
+  border-radius: 22px;
   background: linear-gradient(180deg, #161b22 0%, #0d1015 100%);
   box-shadow: var(--shadow-lg);
   padding: 12px;
@@ -539,9 +583,20 @@ select {
   gap: 8px 12px;
   padding: 8px 10px;
   border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #0b0e13;
+  border-radius: 18px;
+  background: var(--panel-soft);
 }
+
+.ms-top-command-bar input[type="text"], .ms-top-command-bar select.ms-mini-select {
+  border-radius: 14px;
+  background-color: var(--panel-hi);
+  border-color: var(--edge);
+}
+
+.ms-top-command-bar input::placeholder { color: var(--muted); opacity: 1; }
+.ms-top-command-bar .oct-pill { max-width: 100%; }
+/* Long song titles and tempos share a single native picker. */
+.ms-top-command-bar #ms-template-select { font-family: system-ui, -apple-system, sans-serif; font-weight: 400; }
 
 .ms-project-fields,
 .ms-import-template-group,
@@ -613,8 +668,8 @@ select.ms-mini-select {
   gap: 8px 12px;
   padding: 8px 12px;
   border: 1px solid rgba(143, 193, 181, 0.42);
-  border-radius: 10px;
-  background: rgba(16, 25, 28, 0.92);
+  border-radius: 18px;
+  background: var(--accent-glow);
   font-size: 0.83rem;
 }
 
@@ -639,7 +694,7 @@ select.ms-mini-select {
 
 .ms-status-banner.warn {
   border-color: rgba(229, 196, 103, 0.55);
-  background: rgba(34, 28, 14, 0.92);
+  background: var(--gold-glow);
   color: var(--gold-hi);
 }
 
@@ -652,9 +707,9 @@ select.ms-mini-select {
 
 .kbd-cheatsheet {
   padding: 10px 12px;
-  border: 1px solid rgba(229, 196, 103, 0.38);
-  border-radius: 12px;
-  background: #0c1016;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel);
   display: grid;
   gap: 8px;
 }
@@ -683,8 +738,8 @@ select.ms-mini-select {
 .kbd-card {
   padding: 7px 10px;
   border: 1px solid var(--line);
-  border-radius: 9px;
-  background: #12171f;
+  border-radius: 14px;
+  background: var(--panel-soft);
 }
 
 .kbd-card strong {
@@ -1594,9 +1649,9 @@ input[type="range"].ms-synth-slider {
 
 .ms-songbook-drawer {
   padding: 12px;
-  border-radius: 12px;
-  border: 1px solid rgba(229, 196, 103, 0.36);
-  background: linear-gradient(180deg, #151b24 0%, #0e1319 100%);
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: var(--panel);
   display: grid;
   gap: 10px;
 }
@@ -1624,7 +1679,7 @@ input[type="range"].ms-synth-slider {
 
 .ms-songbook-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr));
   gap: 8px;
   max-height: 310px;
   overflow-y: auto;
@@ -1633,9 +1688,9 @@ input[type="range"].ms-synth-slider {
 
 .ms-song-card {
   padding: 9px 11px;
-  border-radius: 10px;
-  border: 1px solid #26303c;
-  background: #11161d;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--panel-hi);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1644,8 +1699,8 @@ input[type="range"].ms-synth-slider {
 }
 
 .ms-song-card.active {
-  border-color: #ff5c77;
-  background: rgba(255, 59, 92, 0.09);
+  border-color: var(--accent);
+  background: var(--accent-glow);
 }
 
 .ms-song-card-top {
@@ -1676,21 +1731,18 @@ input[type="range"].ms-synth-slider {
 }
 
 .ms-diff-badge.easy {
-  background: rgba(52, 211, 153, 0.15);
-  border: 1px solid rgba(52, 211, 153, 0.45);
-  color: #6ee7b7;
+  background: #dcf7ed;
+  color: #126147;
 }
 
 .ms-diff-badge.medium {
-  background: rgba(229, 196, 103, 0.15);
-  border: 1px solid rgba(229, 196, 103, 0.45);
-  color: #fde68a;
+  background: #fff1c5;
+  color: #824603;
 }
 
 .ms-diff-badge.pro {
-  background: rgba(255, 71, 100, 0.16);
-  border: 1px solid rgba(255, 71, 100, 0.5);
-  color: #fda4af;
+  background: #ffe2e8;
+  color: #8c2b48;
 }
 
 .ms-song-card-foot {
@@ -1703,7 +1755,7 @@ input[type="range"].ms-synth-slider {
 
 .ms-song-stars {
   font-size: 0.78rem;
-  color: #fbbf24;
+  color: var(--gold-hi);
   letter-spacing: 1px;
   min-height: 1em;
 }
@@ -1868,9 +1920,9 @@ input[type="range"].ms-synth-slider {
 
 .ms-learn-summary {
   padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(251, 191, 36, 0.55);
-  background: linear-gradient(90deg, rgba(245, 158, 11, 0.16) 0%, rgba(16, 185, 129, 0.14) 100%);
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: linear-gradient(100deg, var(--gold-glow), var(--accent-glow));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1887,7 +1939,7 @@ input[type="range"].ms-synth-slider {
 
 .ms-learn-stars {
   font-size: 1.15rem;
-  color: #fbbf24;
+  color: var(--gold-hi);
   letter-spacing: 2px;
 }
 
@@ -2322,7 +2374,7 @@ input[type="range"].ms-synth-slider {
   padding: 20px;
   border-radius: 16px;
   border: 1px solid rgba(143, 193, 181, 0.30);
-  background: linear-gradient(180deg, rgba(24, 31, 39, 0.92) 0%, rgba(15, 19, 25, 0.96) 100%);
+  background: var(--panel);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -2354,12 +2406,14 @@ input[type="range"].ms-synth-slider {
 
 .spec-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: 14px;
   margin-top: 14px;
 }
 
 .spec-card {
+  overflow-wrap:anywhere;
+  min-width:0;
   padding: 16px;
   border-radius: 14px;
   border: 1px solid var(--line);
@@ -2615,25 +2669,35 @@ select,
   margin: auto;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 26px;
   background: var(--panel);
   color: var(--text);
   box-shadow: var(--shadow-lg);
   overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  scroll-padding-top: 92px;
 }
 
-.rt-modal::backdrop {
-  background: rgba(5, 8, 12, 0.76);
+.rt-modal::backdrop, .pr-dialog::backdrop {
+  background: #0c353b9c;
 }
 
 .rt-modal-inner {
-  padding: 20px;
+  --inset: 20px;
+  padding: 0 var(--inset) var(--inset);
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
 .rt-modal-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -2642,7 +2706,9 @@ select,
 
 .rt-modal-header h2 {
   margin: 2px 0 0;
-  font-size: 1.35rem;
+  font-size: 1.5rem;
+  font-weight: 1000;
+  line-height: 1.12;
 }
 
 .rt-source-bar,
@@ -2669,15 +2735,19 @@ select,
 }
 
 .rt-field input[type="number"] {
-  width: 74px;
+  width: 80px;
+  min-height: 44px;
   padding: 5px 8px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
+  border-radius: 14px;
+  border: 1px solid var(--edge);
   background: var(--panel-soft);
   color: var(--text);
 }
 
+.rt-check input { width: 20px; height: 20px; flex: none; accent-color: var(--accent); }
+
 .rt-check {
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2698,13 +2768,14 @@ select,
 
 .rt-takes-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
   gap: 12px;
 }
 
 .rt-take-card {
+  min-width: 0;
   padding: 14px;
-  border-radius: 12px;
+  border-radius: 18px;
   background: var(--panel-hi);
   border: 1px solid var(--line);
   display: flex;
@@ -2748,7 +2819,7 @@ select,
 
 .rt-rtttl-panel {
   padding: 12px;
-  border-radius: 12px;
+  border-radius: 18px;
   background: var(--panel-soft);
   border: 1px solid var(--line);
   display: flex;
@@ -2767,9 +2838,9 @@ select,
 .rt-rtttl-textarea {
   width: 100%;
   padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--bg);
+  border-radius: 14px;
+  border: 1px solid var(--edge);
+  background: var(--panel-hi);
   color: var(--accent-hi);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.8rem;
@@ -2783,9 +2854,9 @@ select,
   flex-direction: column;
   gap: 8px;
   padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: rgba(15, 23, 42, 0.65);
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--panel-soft);
 }
 
 .rt-crop-head {
@@ -2800,7 +2871,7 @@ select,
   display: inline-block;
   margin-left: 8px;
   font-size: 0.86rem;
-  color: #f0c45a;
+  color: var(--gold-hi);
 }
 
 .rt-crop-btns {
@@ -2811,6 +2882,7 @@ select,
 
 .rt-crop-canvas {
   width: 100%;
+  min-width: 0;
   height: 64px;
   border-radius: 8px;
   border: 1px solid rgba(86, 194, 255, 0.3);
@@ -2820,13 +2892,15 @@ select,
 
 .rt-range-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 10px;
 }
 
 .rt-range-row input[type="range"] {
   width: 100%;
-  accent-color: #56c2ff;
+  min-width: 0;
+  min-height: 44px;
+  accent-color: var(--accent);
 }
 
 
@@ -2946,6 +3020,98 @@ select,
   line-height: 1.45;
 }
 
+/* Raised controls on paper. Preserve the sizing and state colors of the
+   instrument keys, score hit areas and transport controls. */
+:is(.site-header, .studio-hero, .section-block, .rt-modal, .practice, .ms-status-banner) .button {
+  min-height: 44px;
+  white-space: normal;
+  text-align: center;
+  background: var(--accent);
+  box-shadow: 0 3px #06463e;
+  font-weight: 900;
+}
+
+:is(.site-header, .studio-hero, .section-block, .rt-modal, .practice) .button.quiet,
+:is(.rt-modal, .ms-top-command-bar, .ms-status-banner, .ms-learn-summary, .kbd-cheatsheet, .ms-songbook-drawer) .oct-pill {
+  background: var(--panel-hi);
+  color: var(--accent-hi);
+  border-color: var(--line);
+  box-shadow: 0 3px #bdd9cf;
+  min-height: 44px;
+  min-width: 44px;
+  font: 850 .875rem/1.24 Nunito, ui-rounded, system-ui, sans-serif;
+  text-align: center;
+  white-space: normal;
+}
+
+:is(.ms-status-banner, .ms-learn-summary) a.oct-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:is(.studio-hero, .section-block, .rt-modal, .ms-status-banner) .button.gold-btn,
+:is(.ms-learn-summary, .ms-status-banner, .ms-songbook-drawer) .ms-learn-cta-pill {
+  color: #523300;
+  background: var(--gold);
+  border-color: #f0c257;
+  box-shadow: 0 3px #d99d39;
+}
+
+:is(.rt-modal, .ms-top-command-bar, .ms-status-banner, .ms-learn-summary, .kbd-cheatsheet, .ms-songbook-drawer) .oct-pill.on,
+:is(.site-header, .studio-hero) .button[aria-expanded="true"] {
+  background: var(--accent-glow);
+  color: var(--accent-hi);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+:is(.rt-modal, .ms-top-command-bar, .ms-status-banner, .ms-learn-summary, .kbd-cheatsheet, .ms-songbook-drawer) .oct-pill:hover:not([disabled]),
+:is(.site-header, .studio-hero, .practice, .rt-modal, .section-block) .button.quiet:hover:not([disabled]) {
+  color: var(--accent-hi);
+  border-color: var(--accent);
+  background: var(--accent-glow);
+}
+
+:is(.site-header, .studio-hero, .rt-modal, .ms-status-banner, .kbd-cheatsheet,
+    .ms-songbook-drawer, .ms-learn-summary, .section-block) :focus-visible,
+.rt-file-label:has(+ input:focus) {
+  outline: 3px solid #205cb1;
+  outline-offset: 2px;
+}
+
+:is(.ms-songbook-drawer, .kbd-cheatsheet, .section-block) kbd {
+  background: var(--gold-glow);
+  border-color: var(--line);
+}
+.ms-top-command-bar .ms-songbook-pill[aria-expanded=true],
+.ms-top-command-bar #ms-kbd-help-btn[aria-expanded=true] { background: var(--gold-glow); border-color: #bd7933; }
+.ms-status-banner .danger-pill { color: #942c44; background: #fff0f2; border-color: #d39ca6; }
+.ms-song-btns { flex-wrap: wrap; }
+.rt-modal .section-kicker, .section-block .section-kicker, .ms-diff-badge,
+.site-header :is(.free-badge, .zero-ai-badge) { font-family: inherit; font-weight: 900; }
+.rt-modal .section-kicker { text-transform: none; font-size: .9rem; letter-spacing: 0; }
+.rt-modal .hint { font-size: .92rem; }
+.rt-source-bar > .button { flex: 1 1 7rem; }
+.rt-modal .rt-classics-row button { flex: 1 1 9rem; background: var(--panel-soft); }
+.rt-modal .rt-crop-btns button { flex: auto; }
+.rt-range-row .rt-field { display: grid; gap: 0; min-width: 0; }
+.rt-field input[type="number"] { font-size: 16px; }
+.rt-controls-row .rt-field { justify-content: space-between; flex: 1 1 12rem; }
+.rt-modal-header { align-items: center; }
+.rt-modal-header .button { flex: none; }
+.rt-modal .rt-take-actions button { flex: 1 1 auto; }
+.rt-take-card { overflow-wrap: anywhere; }
+.rt-audio-player { min-width: 0; }
+.rt-modal .rt-rtttl-textarea { font-size: 16px; }
+html:has(.rt-modal[open], .pr-dialog[open]) { overflow: hidden; }
+
+@media (max-width: 620px) {
+  .rt-modal .rt-classics-row button { flex-basis: calc(50% - 4px); padding-inline: 3px; font-size: .81rem; }
+  .rt-modal .rt-crop-btns button { padding-inline: 6px; }
+  .rt-modal .rt-crop-btns button:nth-child(-n+2) { flex-basis: calc(50% - 3px); }
+}
+
 /* Keep a piano link and the three primary tools in reach on a folded screen. */
 .studio-toggle, .lesson-shortcuts { display: none; }
 #ms-tools { display: contents; }
@@ -3004,7 +3170,7 @@ select,
     text-align: center;
     line-height: 1.25;
     padding-inline: 6px;
-    border-radius: 10px;
+    border-radius: 16px;
   }
   #ms-keys-deck, #ms-learn-prompt, #workstation-shell, .ms-sticky-transport { scroll-margin-top: 8px; }
   .ms-top-command-bar :is(.oct-pill, input.ms-title-input, select.ms-mini-select),
@@ -3046,12 +3212,14 @@ select,
   .ms-learn-selects .ms-pair { display: grid; grid-template-columns: 52px 1fr; width: 100%; }
   .ms-learn-actions { width: 100%; }
   .ms-learn-actions .oct-pill { flex: 1; white-space: normal; padding-inline: 4px; }
-  .rt-modal-inner { padding: 12px; }
+  .rt-modal-inner { --inset: 12px; }
   .rt-modal-header h2 { font-size: 1.1rem; line-height: 1.2; }
 }
 
 @media (max-height: 400px) {
-  .studio-hero-sub { display: none; }
+  .studio-hero-sub, .rt-modal-header .section-kicker { display: none; }
+  .rt-modal-header { padding-block: 5px; }
+  .rt-modal { scroll-padding-top: 60px; }
   .lesson-shortcuts { margin-top: 4px; }
   .studio-hero h1 { font-size: 1.1rem; }
 }
@@ -3084,5 +3252,35 @@ html:has(#ms-keys-deck:target) { scroll-behavior: auto; }
   .rt-modal, .pr-dialog {
     width: calc(env(viewport-segment-width 1 0) - 24px);
     margin-right: 12px;
+  }
+}
+
+/* The roll controls must remain reachable without pinch zoom or opening the OS magnifier. */
+@media screen and (max-width:820px), screen and (pointer:coarse) {
+  .oct-ribbon .oct-pill { min-width:44px }
+  .brand-link, .header-nav a, .header-inner .button, .hero-export-cluster .button,
+  .page-shell :is(button.button, input.ms-title-input, .ms-view-btn) { min-height:44px }
+  .ms-roll-view-ctrls { flex-wrap:wrap; min-width:0 }
+  .ms-roll-view-ctrls :is(select,button), .ms-tool-pills .oct-pill, #ms-roll-top-btn,
+  #ms-roll-prev-btn, #ms-roll-next-btn { min-width:44px; min-height:44px }
+  .ms-project-fields input.ms-title-input,
+  .ms-roll-view-ctrls select { font-size:max(16px,1rem); max-width:100% }
+  .ms-project-fields, .ms-track-strip, .ms-track-inspector { min-width:0; max-width:100% }
+  .ms-track-pill { max-width:100%; flex-wrap:wrap; overflow-wrap:anywhere }
+  .ms-track-pill .ms-ms-btn { min-width:44px; min-height:44px; font-size:.85rem }
+  .page-shell :is(.oct-pill, select.ms-mini-select, input.ms-num-input),
+  .ms-overall-tools input[type=range],
+  .ms-track-inspector :is(button,select,input[type=range]), .ms-synth-strip :is(select,input[type=range]),
+  #ms-add-part-btn { min-height:44px }
+  .ms-track-inspector select, .ms-synth-strip select,
+  .page-shell :is(select.ms-mini-select, input.ms-num-input) { font-size:16px }
+  .ms-synth-knob, .ms-pair { flex-wrap:wrap; max-width:100%; min-width:0 }
+  .ms-project-fields input.ms-title-input:focus { text-overflow:clip }
+  .section-block summary { min-height:44px; overflow-wrap:anywhere }
+}
+@media screen and (horizontal-viewport-segments:2) {
+  .page-shell > .section-block {
+    max-width:calc(env(viewport-segment-width 0 0) - 48px);
+    margin-inline:0;
   }
 }

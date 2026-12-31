@@ -1,16 +1,23 @@
-.practice{border:1px solid var(--edge);border-radius:16px;background:var(--panel);padding:clamp(14px,2.2vw,26px);color:var(--text);font-size:14px;min-width:0;scroll-margin-top:80px;overflow-wrap:anywhere}
+.practice{border:1px solid var(--line);border-radius:26px;background:var(--panel);padding:clamp(14px,2.2vw,26px);color:var(--text);font-size:14px;min-width:0;scroll-margin-top:80px;overflow-wrap:anywhere}
 .practice h2,.practice p{margin:0}
-.practice h2{font:600 clamp(24px,3vw,31px)/1.25 "Source Serif 4",serif;letter-spacing:-.02em}
+.practice h2{font-size:clamp(24px,3vw,31px);font-weight:1000;line-height:1.2;letter-spacing:-.02em}
 .practice .pr-tag{color:var(--gold-hi);font-size:11px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
 .practice .pr-sub{color:var(--muted);font-size:13px}
 .practice #ms-practice-privacy,.practice #ms-practice-message:not(:empty),.practice .pr-bottom+.pr-sub{margin-top:8px}
 .pr-line{display:flex;align-items:center;flex-wrap:wrap;gap:9px;min-width:0}
 .pr-top,.pr-bottom{justify-content:space-between}
 .practice :is(input,select,button){font:inherit;min-width:0;max-width:100%;color:inherit}
-.practice button{min-height:40px;font-weight:650;cursor:pointer}
+.practice button{min-height:44px;font-weight:850;cursor:pointer}
 .practice .button:not(.quiet){color:var(--accent-ink)}
 .practice button:disabled{opacity:.55;cursor:default}
-.practice .pr-quiet,.pr-modes button,.practice :is(select,input:not([type=range],[type=checkbox])){border:1px solid var(--edge);border-radius:9px;background:var(--panel-hi);padding:8px 12px}
+.practice .pr-quiet,.pr-modes button,.practice :is(select,input:not([type=range],[type=checkbox])){border:1px solid var(--edge);border-radius:14px;background:var(--panel-hi);padding:8px 12px;min-height:44px}
+.practice .pr-track select{
+  background-image:linear-gradient(45deg,transparent 50%,var(--accent) 50%),linear-gradient(135deg,var(--accent) 50%,transparent 50%);
+  background-repeat:no-repeat;background-position:calc(100% - 13px) 52%,calc(100% - 8px) 52%;
+  background-size:5px 5px;padding-right:24px
+}
+.practice .pr-quiet,.pr-modes button{border-color:var(--line);box-shadow:0 3px #bdd9cf}
+.practice .pr-quiet:hover:not(:disabled){background:var(--accent-glow)}
 .practice input[type=number]{width:68px;padding-inline:6px}
 .practice label{display:flex;align-items:center;gap:8px;color:var(--text);font-weight:600;min-width:0}
 .practice :is(button,select,input):focus-visible{outline:2px solid var(--gold-hi);outline-offset:2px}
@@ -22,7 +29,8 @@
 
 .pr-modes{display:grid;gap:6px;grid-template-columns:1fr 1fr}
 .pr-modes button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent-hi)}
-.pr-score{padding:6px;background:var(--bg);border:1px solid var(--line);border-radius:12px;--line-label:clamp(92px,14vw,164px)}
+/* Retain the timeline's dark canvas and high-contrast playback cursor. */
+.pr-score{--bg:#142d34;--muted:#d6efe7;--line:#37615c;--accent-glow:#21504e;--accent-hi:#fff;--gold-hi:#ffdb76;padding:6px;background:var(--bg);border:1px solid var(--line);border-radius:12px;--line-label:clamp(92px,14vw,164px)}
 #ms-practice-lines{max-height:min(55dvh,580px);overflow-y:auto;padding-block:2px}
 .practice .pr-lane{display:grid;align-items:center;text-align:left;grid-template-columns:var(--line-label) minmax(0,1fr);background:transparent;border:1px solid transparent;border-bottom-color:var(--line);width:100%;height:43px;padding:0;font-size:13px;font-weight:500;color:var(--muted)}
 .practice .pr-lane:focus-visible{outline-offset:-2px}
@@ -38,30 +46,31 @@
 #ms-practice-bar{font-variant-numeric:tabular-nums;color:var(--accent-hi);margin-left:auto;font-size:13px}
 .pr-bottom,.pr-actions{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
 .pr-dialog{width:min(740px,95vw);max-height:90vh;max-height:90dvh;margin:auto;padding-bottom:0;box-shadow:var(--shadow-lg);overscroll-behavior:contain}
-.pr-dialog::backdrop{background:#030810ca}
 .pr-dialog .pr-sub,#ms-practice-warning{margin:8px 0}
 #ms-practice-warning:empty{display:none}
-#ms-practice-warning:not(:empty){border-left:3px solid var(--gold);padding:10px 12px 10px 28px;background:var(--bg);border-radius:6px;font-size:14px;line-height:1.45}
+#ms-practice-warning:not(:empty){border-left:3px solid var(--gold);padding:10px 12px 10px 28px;background:var(--gold-glow);border-radius:14px;font-size:14px;line-height:1.45}
 #ms-practice-warning li+li{margin-top:6px}
 #ms-practice-cancel-read{margin-top:8px}
 #ms-practice-satb-options{margin:12px 0}
 #ms-practice-satb-hint{flex:1 1 225px}
-.pr-dialog{scroll-padding-bottom:78px}
+.pr-dialog{scroll-padding-bottom:clamp(84px, 21dvh, 130px)}
 .pr-map{display:grid;grid-template-columns:minmax(150px,1fr) minmax(100px,.72fr) auto;align-items:end;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 .pr-map small{display:block;grid-column:1/-1;color:var(--muted);font-variant-numeric:tabular-nums}
 .pr-map label{display:grid;gap:4px;font-size:12px}
 .pr-map input{width:100%;font-size:16px}
+.pr-map .pr-quiet{background:var(--accent-glow);color:var(--accent-hi)}
 .pr-actions{position:sticky;bottom:0;margin:0;background:var(--panel);padding-bottom:16px}
 
 @media(max-width:620px){
   .practice{padding:14px 12px}
   .practice :is(select,input:not([type=range])){font-size:16px}
-  .practice button{font-size:13px;min-height:43px}
+  .practice button{font-size:13px;min-height:44px}
   .practice .pr-quiet,.practice .button,.pr-modes button{padding-inline:9px}
   .pr-line{gap:7px}
-  .pr-track label{font-size:12px}
+  .pr-track label{font-size:12px;gap:5px}
+  .practice .pr-track select{padding-inline:6px 20px}
   .pr-score{padding-inline:4px}
-  .pr-map{grid-template-columns:1fr 1fr;gap:7px}
+  .pr-map{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
   .pr-map button{grid-column:1/-1}
   .pr-transport .pr-line{width:100%}
   .practice input[type=number]{width:63px}
@@ -99,14 +108,14 @@
 .pr-tools{justify-content:space-between}
 .pr-tools button{
   cursor:pointer;color:var(--muted);background:transparent;border:1px solid var(--edge);
-  border-radius:8px;padding:7px 12px;font-size:13px;line-height:1.2
+  border-radius:14px;padding:7px 12px;font-size:13px;line-height:1.2
 }
 .pr-tools button[aria-pressed=true]{color:var(--accent-hi);background:var(--accent-glow);border-color:var(--accent)}
 #ms-practice-follow{margin-left:auto}
 #ms-practice-follow[aria-pressed=false]{color:var(--gold-hi);border-color:var(--gold)}
 #ms-practice-expand{padding-inline:10px;display:grid;place-items:center}
 .pr-paper{
-  position:relative;isolation:isolate;background:#fbf9f3;border-radius:12px;color:#131e23;
+  position:relative;isolation:isolate;background:#fbf9f3;border-radius:16px;box-shadow:inset 0 0 0 1px var(--line);color:#131e23;
   overflow:auto;overflow-anchor:none;min-height:0;max-height:min(66dvh,820px);scrollbar-gutter:stable;
   -webkit-user-select:none;user-select:none;touch-action:pan-y pinch-zoom
 }
@@ -121,7 +130,11 @@
 }
 .practice .pr-system button:focus-visible{outline:2px solid #0c6759;outline-offset:-2px}
 .practice .pr-system .pr-voice{padding-inline:4px;font-weight:600;overflow:visible}
-.pr-voice span{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+/* Names wrap inside the existing staff lane without moving the hit target. */
+.pr-voice span{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;
+  white-space:normal;overflow-wrap:anywhere;overflow:hidden
+}
 .practice .pr-voice[aria-pressed=true]{color:#095e52;font-weight:800;background:#1a8b7422}
 .pr-voice[aria-pressed=true]::before{content:"";position:absolute;inset:10% auto 10% 0;border-left:3px solid #1b8270}
 .pr-voice[aria-pressed=true]::after{content:"";position:absolute;inset:0 auto 0 100%;width:100vw;background:#1a8b7414;pointer-events:none}

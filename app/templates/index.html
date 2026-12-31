@@ -24,7 +24,7 @@
         <button id="ms-export-mid-top" type="button" class="button quiet small-btn" title="Download multi-track 480 PPQ .mid file">Export .MID</button>
         <button id="ms-export-pdf-top" type="button" class="button gold-btn small-btn" title="Download print-ready Multi-Page Vector PDF Sheet Music">Export Sheet Music (PDF)</button>
         <button id="ms-export-xml-top" type="button" class="button quiet small-btn" title="Download uncompressed MusicXML 4.0 score">Export MusicXML</button>
-        <button id="ms-retro-ringtone-open-top" type="button" class="button small-btn" title="Make free 2000s Nokia, Flip-Phone FM, and 8-Bit Ringtones locally in your browser">2000s Ringtone</button>
+        <button id="ms-retro-ringtone-open-top" type="button" aria-haspopup="dialog" aria-controls="retro-ringtone-modal" class="button small-btn" title="Make free 2000s Nokia, Flip-Phone FM, and 8-Bit Ringtones locally in your browser">2000s Ringtone</button>
         <button id="ms-revise-song" type="button" class="button quiet small-btn" title="Download the arrangement for eleMusic Create">Revise with Beethoven</button>
       </div>
     </div>
@@ -37,7 +37,7 @@
     <div class="ms-top-command-bar">
       <div class="ms-project-fields">
         <input id="ms-title" class="ms-title-input" type="text" maxlength="80" value="Ode to Joy (Studio Arrangement)" aria-label="Piece title" placeholder="Piece title">
-        <input id="ms-composer" class="ms-title-input ms-composer-input" type="text" maxlength="64" value="" aria-label="Composer or arranger" placeholder="Composer / Arranger">
+        <input id="ms-composer" class="ms-title-input ms-composer-input" type="text" maxlength="64" value="" aria-label="Composer or arranger" placeholder="Composer">
         <button id="ms-new-blank-btn" type="button" class="oct-pill" title="Start a clean blank 8-bar canvas">New Blank</button>
       </div>
 
@@ -904,28 +904,29 @@
     <div class="rt-modal-inner">
       <div class="rt-modal-header">
         <div>
-          <span class="section-kicker">On-device ringtone maker</span>
-          <h2 id="rt-modal-title">Old-School 2000s Ringtone Maker</h2>
+          <span class="section-kicker">Retro sounds</span>
+          <h2 id="rt-modal-title">Make a ringtone</h2>
         </div>
         <button id="rt-modal-close" type="button" class="button quiet small-btn">Close</button>
       </div>
       <p class="hint">
-        Convert your current MIDI/sheet music score, a public-domain classic, or any local MIDI, MusicXML, PDF, MP3, or WAV file into 2000s ringtones. With a recording, you can keep the original voices and instruments in a phone-speaker take or hear the melody in three synthesized styles. Your recording stays on this device unless you choose optional server transcription.
+        Use your score, open a file or pick a classic. Try three retro sounds, or keep the voices and instruments from your recording. Your recording stays on this device unless you choose optional server transcription.
       </p>
       <div class="rt-source-bar">
-        <button id="rt-use-current-score" type="button" class="button small-btn">Use Current Workstation Score</button>
+        <button id="rt-use-current-score" type="button" class="button small-btn">Use my score</button>
         <label class="button quiet small-btn rt-file-label" for="rt-local-file-input">
-          Open Local MIDI / Sheet / MP3 / WAV
+          Open a file
         </label>
-        <input id="rt-local-file-input" class="sr-only" type="file" accept=".mid,.midi,.musicxml,.mxl,.xml,.abc,.pdf,.json,.mp3,.wav,.m4a,.flac,.ogg,audio/*">
+        <input id="rt-local-file-input" class="sr-only" type="file" aria-describedby="rt-formats" accept=".mid,.midi,.musicxml,.mxl,.xml,.abc,.pdf,.json,.mp3,.wav,.m4a,.flac,.ogg,audio/*">
         <button id="rt-open-in-studio-btn" type="button" class="button gold-btn small-btn" hidden>Open in MIDI Studio</button>
       </div>
+      <p class="hint" id="rt-formats">MIDI, MusicXML, PDF, ABC, Studio JSON or audio such as MP3 and WAV</p>
       <div id="rt-classics-row" class="rt-classics-row" role="group" aria-label="Pre-1931 Public Domain 2000s Classics"></div>
 
       <div class="rt-crop-box" aria-label="Crop track to ringtone size">
         <div class="rt-crop-head">
           <div>
-            <span class="toolbar-label">Crop Track to Ringtone Size (&lt;= 29s)</span>
+            <span class="toolbar-label">Pick a clip up to 29 seconds</span>
             <strong id="rt-crop-readout" class="rt-crop-readout">0:00.0 - 0:24.0 (24.0s)</strong>
           </div>
           <div class="rt-crop-btns">
@@ -940,11 +941,11 @@
         <canvas id="rt-crop-canvas" class="rt-crop-canvas" width="680" height="64" aria-label="Drag highlighted window to crop ringtone section"></canvas>
         <div class="rt-range-row">
           <label class="rt-field">
-            <span>Crop Start Scrubber</span>
+            <span>Start time</span>
             <input id="rt-start-range" type="range" min="0" max="180" step="0.5" value="0">
           </label>
           <label class="rt-field">
-            <span>Ringtone Size Scrubber (4s - 29s)</span>
+            <span>Length (4 to 29s)</span>
             <input id="rt-dur-range" type="range" min="4" max="29" step="0.5" value="24">
           </label>
         </div>
@@ -956,7 +957,7 @@
           <input id="rt-start-sec" type="number" min="0" max="300" step="0.1" value="0">
         </label>
         <label class="rt-field">
-          <span>Length (&lt;= 29s)</span>
+          <span>Length (sec)</span>
           <input id="rt-dur-sec" type="number" min="1" max="29" step="0.1" value="24">
         </label>
         <label class="rt-check">

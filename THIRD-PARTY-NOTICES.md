@@ -10,6 +10,7 @@
 
 ## 2. Typefaces
 
+- **Nunito** (Copyright 2014 The Nunito Project Authors) is licensed under the SIL Open Font License 1.1 (`app/static/fonts/Nunito-OFL.txt`).
 - **Source Serif 4:** Copyright (c) Adobe. Licensed under the SIL Open Font License 1.1 (`app/static/fonts/OFL.txt`).
 
 ## 3. Python Web Backend

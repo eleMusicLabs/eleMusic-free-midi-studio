@@ -29,6 +29,7 @@ ASSETS = (
     "app/pdfjs-worker-6.5.438.mjs", "app/pdfjs-worker-legacy-5.4.624.mjs",
     "brand/apple-touch-icon.png", "brand/favicon.ico", "brand/favicon.svg",
     "brand/logo-512.png", "brand/og-image.png", "brand/choir-practice.png",
+    "fonts/Nunito-OFL.txt", "fonts/nunito.woff2",
     "fonts/OFL.txt", "fonts/source-serif-4-latin.woff2",
 )
 

@@ -247,6 +247,9 @@ def test_open_source_space_includes_free_rehearsal(tmp_path, monkeypatch):
     for name in ("practice-pdf", "local-pdf", "local-pdf-vector", "local-pdf-notation", "local-pdf-omr"):
         module = Path("static/app") / (name + ".mjs")
         assert (tmp_path / module).read_bytes() == (ROOT / "app" / module).read_bytes()
+    for name in ("nunito.woff2", "Nunito-OFL.txt"):
+        font = Path("static/fonts") / name
+        assert (tmp_path / font).read_bytes() == (ROOT / "app" / font).read_bytes()
     song = tmp_path / "static/templates/amazing-grace.json"
     assert json.loads(song.read_text())["session"]
 

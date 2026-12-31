@@ -8,6 +8,20 @@ pw = pytest.importorskip("playwright.sync_api")
 from test_playwright_e2e import live_server_url as live_server_url
 
 
+def _check_dialog(page, selector):
+    panel = page.locator(selector)
+    pw.expect(panel).to_be_visible()
+    assert panel.evaluate("""dialog => {
+        const css = getComputedStyle(dialog);
+        return css.colorScheme === "light" && css.fontFamily.includes("Nunito") &&
+            parseFloat(css.borderTopLeftRadius) >= 24 &&
+            dialog.scrollWidth <= dialog.clientWidth + 1 &&
+            [...dialog.querySelectorAll("button, input[type=number], input[type=text], .rt-file-label")]
+                .filter(el => el.getClientRects().length)
+                .every(el => el.getBoundingClientRect().height >= 44);
+    }""")
+
+
 def _reachable(page, selectors):
     page.wait_for_function("""selectors => document.documentElement.scrollWidth <= innerWidth &&
         selectors.every(selector => {
@@ -48,7 +62,15 @@ def test_small_studio_controls_and_piano_stay_accessible(live_server_url, engine
             tools.press("Space")
             pw.expect(page.locator("#ms-tools button:visible")).to_have_count(6)
             page.locator("#ms-retro-ringtone-open-top").tap()
-            pw.expect(page.locator("#retro-ringtone-modal")).to_be_visible()
+            _check_dialog(page, "#retro-ringtone-modal")
+            if engine == "chromium":
+                page.locator("#rt-use-current-score").focus()
+                page.keyboard.press("Tab")
+            else:
+                # WebKit's default mobile Tab order skips native file pickers.
+                page.locator("#rt-local-file-input").focus()
+            pw.expect(page.locator("#rt-local-file-input")).to_be_focused()
+            pw.expect(page.locator(".rt-file-label")).to_have_css("outline-style", "solid")
             page.locator("#rt-modal-close").tap()
             tools.tap()
 
@@ -76,6 +98,7 @@ def test_small_studio_controls_and_piano_stay_accessible(live_server_url, engine
             _reachable(page, ["#ms-practice-heading", "#ms-practice-import",
                               "#ms-practice-demo", "#ms-practice-close"])
             page.locator("#ms-practice-demo").tap()
+            _check_dialog(page, "#ms-practice-review")
             page.locator("#ms-practice-confirm").tap()
             page.locator("#ms-practice-part").select_option(label="Alto")
             pw.expect(page.locator("#ms-practice-part option:checked")).to_have_text("Alto")

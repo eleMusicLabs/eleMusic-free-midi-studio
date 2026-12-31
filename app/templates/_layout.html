@@ -54,7 +54,7 @@
   <meta name="robots" content="{{ robots_meta | default('index, follow, max-image-preview:large, max-snippet:-1') }}">
   <meta name="google-site-verification" content="eiOZp_f6979h5U6YWIDKtOQ0HJSgGUzRENFWPLfwZMs">
   {% if not is_share_page %}<meta name="author" content="{{ company_legal }}">{% endif %}
-  <meta name="theme-color" content="#0d1015">
+  <meta name="theme-color" content="#f6fbf6">
   {% if not omit_canonical %}<link rel="canonical" href="{{ canonical_url }}">{% endif %}
 
   {% set preview = practice_preview or (workflow and workflow.handoff_practice) %}
@@ -85,9 +85,9 @@
   <link rel="manifest" href="/manifest.json?v={{ version }}">
   <link rel="alternate" type="text/plain" title="Full Studio reference" href="/llms-full.txt">
   <link rel="alternate" type="text/plain" title="LLMs Summary" href="/llms.txt">
-  <link rel="stylesheet" href="/static/app/studio.css?v=08ce0ca20bba">
+  <link rel="stylesheet" href="/static/app/studio.css?v=f1f0079c64d1">
   <link rel="stylesheet" href="/static/app/ele-social.css?v=bdf6f12ef3e4">
-  <link rel="stylesheet" href="/static/app/part-practice.css?v=a21bba66b779">
+  <link rel="stylesheet" href="/static/app/part-practice.css?v=38bf97718af6">
   {% if jsonld %}
   <script type="application/ld+json">{{ jsonld | safe }}</script>
   {% endif %}
