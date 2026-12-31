@@ -423,3 +423,45 @@ def test_example_titles_and_tempos_fit_closed_picker(live_server_url, engine):
                 }""")
                 assert not clipped, (width, clipped)
                 _reachable(page, ["#ms-template-select"])
+
+
+@pytest.mark.parametrize("engine", ["chromium", "webkit"])
+def test_academy_playback_and_file_controls(live_server_url, engine):
+    """Use the exported editor, including its default song and touch controls."""
+    with pw.sync_playwright() as driver:
+        browser_type = getattr(driver, engine)
+        if not Path(browser_type.executable_path).is_file():
+            pytest.skip(f"{engine} not installed")
+        with browser_type.launch() as browser:
+            page = browser.new_page(viewport={"width": 390, "height": 844},
+                                    has_touch=True, is_mobile=True, reduced_motion="reduce")
+            _academy_routes(page)
+            page.goto(live_server_url + "/studio")
+            pw.expect(page.locator("#web-midi-notes")).to_contain_text(re.compile(r"Notes: [1-9]"))
+            page.evaluate("document.fonts.ready")
+            _reachable(page, ["#web-midi-play", "#web-midi-rec", "#web-midi-stop", "#web-midi-canvas"])
+            page.locator("#web-midi-play").tap()
+            pw.expect(page.locator("#web-midi-timer")).not_to_have_text("0:00.0")
+            page.locator("#web-midi-stop").tap()
+            page.locator('[aria-controls="studio-timing"]').tap()
+            pw.expect(page.locator("#ms-q-strength")).to_have_value("100")
+            pw.expect(page.locator("#ms-swing")).to_have_value("50")
+            page.locator("#web-midi-bpm").fill("92")
+            page.locator('[aria-controls="studio-edit"]').tap()
+            pw.expect(page.locator("#studio-timing")).to_be_hidden()
+            page.locator('[data-ms-view="sheet"]').tap()
+            pw.expect(page.locator("#ms-sheet-toolbar")).to_be_visible()
+            page.locator("#ms-play-a-song").tap()
+            _reachable(page, ["#web-midi-rec", "#web-midi-keys"])
+            page.locator("#ms-import-open-top").tap()
+            pw.expect(page.locator("#ms-import-privacy")).to_be_visible()
+            with page.expect_file_chooser() as chooser:
+                page.locator("#ms-import-open-btn").tap()
+            chooser.value.set_files([])
+            page.locator("#ms-tools-button").tap()
+            pw.expect(page.locator("#studio-import")).to_be_hidden()
+            pw.expect(page.locator("#ms-share-privacy")).to_be_visible()
+            with page.expect_download() as result:
+                page.locator("#ms-export-midi-top").tap()
+            assert "92bpm" in result.value.suggested_filename
+            assert result.value.path().read_bytes().startswith(b"MThd")

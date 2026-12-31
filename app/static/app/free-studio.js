@@ -7,6 +7,7 @@
   "use strict";
 
   var classroom = document.documentElement.hasAttribute("data-classroom");
+  const academyEditor = document.querySelector && document.querySelector("[data-academy-editor]");
   var practice = null;
   var playbackGeneration = 0;
   var DOT = " \u00b7 ";
@@ -883,8 +884,8 @@
     webMidi.practicePpq = snap.practice_ppq || 480;
     if (snap.grid !== undefined) {
       dom.byId("ms-q-grid").value = snap.grid;
-      dom.byId("ms-q-strength").value = snap.strength;
-      dom.byId("ms-swing").value = snap.swing;
+      dom.byId("ms-q-strength").value = academyEditor && !snap.strength ? "100" : snap.strength;
+      dom.byId("ms-swing").value = academyEditor && !snap.swing ? "50" : snap.swing;
       dom.byId("ms-humanize-btn").classList.toggle("on", Boolean(snap.humanize));
       dom.byId("ms-legato-btn").classList.toggle("on", Boolean(snap.legato));
     }
@@ -3976,14 +3977,14 @@
     var g = c.getContext("2d");
     var w = c.width || 76, h = c.height || 184;
     g.clearRect(0, 0, w, h);
-    g.fillStyle = "#080b10";
+    g.fillStyle = academyEditor ? "#e8f6ee" : "#080b10";
     g.fillRect(0, 0, w, h);
 
     function drawSlot(x, label, normVal, isBipolar, accentColor, valText) {
       var slotW = 24, slotY = 22, slotH = h - 42;
-      g.fillStyle = "#111720";
+      g.fillStyle = academyEditor ? "#d2e8df" : "#111720";
       g.fillRect(x, slotY, slotW, slotH);
-      g.strokeStyle = "#26323e";
+      g.strokeStyle = academyEditor ? "#93bdaf" : "#26323e";
       g.lineWidth = 1;
       g.strokeRect(x + 0.5, slotY + 0.5, slotW - 1, slotH - 1);
 
@@ -4003,26 +4004,26 @@
 
       var thumbH = 20;
       var thumbY = Math.max(slotY + 1, Math.min(slotY + slotH - thumbH - 1, slotY + (1 - normVal) * (slotH - thumbH)));
-      g.fillStyle = "#222c37";
+      g.fillStyle = academyEditor ? "#ffffff" : "#222c37";
       g.fillRect(x + 2, thumbY, slotW - 4, thumbH);
       g.strokeStyle = accentColor;
       g.strokeRect(x + 2.5, thumbY + 0.5, slotW - 5, thumbH - 1);
       g.fillStyle = accentColor;
       g.fillRect(x + 4, thumbY + thumbH * 0.5 - 1, slotW - 8, 2);
 
-      g.fillStyle = "#95a1ad";
-      g.font = "700 9px ui-monospace, monospace";
+      g.fillStyle = academyEditor ? "#174442" : "#95a1ad";
+      g.font = academyEditor ? "900 11px Nunito, sans-serif" : "700 9px ui-monospace, monospace";
       g.textAlign = "center";
       g.fillText(label, x + slotW * 0.5, 14);
-      g.fillStyle = "#dce4ec";
+      g.fillStyle = academyEditor ? "#174442" : "#dce4ec";
       g.font = "600 8.5px ui-monospace, monospace";
       g.fillText(valText, x + slotW * 0.5, h - 6);
     }
 
     var bendNorm = Math.max(0, Math.min(1, ((webMidi.pitchBendSemis || 0) + 2) / 4));
     var modNorm = Math.max(0, Math.min(1, webMidi.modWheel || 0));
-    drawSlot(8, "BEND", bendNorm, true, "#8fc1b5", (webMidi.pitchBendSemis >= 0 ? "+" : "") + (webMidi.pitchBendSemis || 0).toFixed(1));
-    drawSlot(44, "MOD", modNorm, false, "#e5c467", Math.round(modNorm * 100) + "%");
+    drawSlot(8, "BEND", bendNorm, true, academyEditor ? "#006956" : "#8fc1b5", (webMidi.pitchBendSemis >= 0 ? "+" : "") + (webMidi.pitchBendSemis || 0).toFixed(1));
+    drawSlot(44, "MOD", modNorm, false, academyEditor ? "#985900" : "#e5c467", Math.round(modNorm * 100) + "%");
   }
 
   function startWebPitchBendSpring() {
@@ -4328,6 +4329,33 @@
 
   var webSheetCtrl = null;
 
+  // Keep the Academy roll on the same paper as its controls without changing
+  // the track colors saved in a project or used by the standalone workstation.
+  const rollInk = academyEditor ? {
+    paper: "#fffefa", ruler: "#e2f4ec", sections: "#eff9f4", chords: "#f5f9ff", corner: "#d7eee5",
+    scrubLabel: "#794405", sectionLabel: "#075448", chordLabel: "#285982", barLabel: "#153e40",
+    sectionBox: "#c5eadc", sectionText: "#075448", override: "#824603",
+    blackRow: "#e9f4ef", scaleRow: "#fffefa", otherRow: "#f5faf7", litRow: "#b9eedb",
+    octave: "#9ec8ba", fourth: "#c8dfd5", bar: "#90b8ac", beat: "#cde3d9", sub: "#dcebe4",
+    drumHit: "#ffdb76", drumDark: "#d4ece3", drumLight: "#e8f5ef", drumText: "#153e40", drumPitch: "#40615d",
+    whiteKey: "#e2f1eb", blackKey: "#345455", keyFace: "#153e40", litKey: "#87dfc3", litFace: "#ffdb76",
+    octaveText: "#123c3c", pitchText: "#335553", leftKey: "#087664", rightKey: "#b62d53",
+    leftFace: "#075448", rightFace: "#972343", liveNote: "#975105", noteText: "#ffffff",
+    playhead: "#c34625", backingAlpha: 0.72,
+    tracks: ["#087461", "#295b9a", "#905600", "#ac4333", "#70449c", "#a53668", "#a34e15", "#18694b", "#245c84", "#126872"]
+  } : {
+    paper: "#070a0e", ruler: "#0c131b", sections: "#101822", chords: "#0b1118", corner: "#080d13",
+    scrubLabel: "#f5df97", sectionLabel: "#8fc1b5", chordLabel: "#9ec2e6", barLabel: "#b8c5d2",
+    sectionBox: "rgba(143, 193, 181, 0.22)", sectionText: "#a8e0d2", override: "#f3dc99",
+    blackRow: "#090c11", scaleRow: "#0e141c", otherRow: "#0b1016", litRow: "#345b53",
+    octave: "#24303d", fourth: "#151d26", bar: "#2e3c4a", beat: "#1a232d", sub: "#121921",
+    drumHit: "#e5c467", drumDark: "#121820", drumLight: "#18202a", drumText: "#cfe3dc", drumPitch: "#6c7a88",
+    whiteKey: "#d6dde4", blackKey: "#182028", keyFace: "#1f2933", litKey: "#8fc1b5", litFace: "#e5c467",
+    octaveText: "#0c1821", pitchText: "#3a4652", leftKey: "#14e6c7", rightKey: "#ff3b5c",
+    leftFace: "#0ea38c", rightFace: "#d92648", liveNote: "#f5d76e", noteText: "#061015",
+    playhead: "#f5d061", backingAlpha: 0.36
+  };
+
   function drawWebPianoRoll(playheadQOverride) {
     var secPerQ = 60 / getMsBpm();
     var loopOn = Boolean(dom.byId("ms-loop-btn") && dom.byId("ms-loop-btn").classList.contains("on"));
@@ -4349,18 +4377,18 @@
         c.height = c.clientHeight;
       }
       var g = getPianoRollGeometry(c);
-      ctx.fillStyle = "#070a0e";
+      ctx.fillStyle = rollInk.paper;
       ctx.fillRect(0, 0, g.w, g.h);
 
-      ctx.fillStyle = "#0c131b"; ctx.fillRect(0, 0, g.w, g.scrubH);
-      ctx.fillStyle = "#101822"; ctx.fillRect(0, g.scrubH, g.w, g.secH);
-      ctx.fillStyle = "#0b1118"; ctx.fillRect(0, g.scrubH + g.secH, g.w, g.chordH);
+      ctx.fillStyle = rollInk.ruler; ctx.fillRect(0, 0, g.w, g.scrubH);
+      ctx.fillStyle = rollInk.sections; ctx.fillRect(0, g.scrubH, g.w, g.secH);
+      ctx.fillStyle = rollInk.chords; ctx.fillRect(0, g.scrubH + g.secH, g.w, g.chordH);
 
-      ctx.fillStyle = "#080d13"; ctx.fillRect(0, 0, g.keyGutter, g.headerH);
+      ctx.fillStyle = rollInk.corner; ctx.fillRect(0, 0, g.keyGutter, g.headerH);
       ctx.font = "700 8.5px ui-monospace, monospace";
-      ctx.fillStyle = "#f5df97"; ctx.fillText("SCRUB", 6, 13);
-      ctx.fillStyle = "#8fc1b5"; ctx.fillText("SECT", 6, g.scrubH + 11);
-      ctx.fillStyle = "#9ec2e6"; ctx.fillText("CHORD", 6, g.scrubH + g.secH + 11);
+      ctx.fillStyle = rollInk.scrubLabel; ctx.fillText("SCRUB", 6, 13);
+      ctx.fillStyle = rollInk.sectionLabel; ctx.fillText("SECT", 6, g.scrubH + 11);
+      ctx.fillStyle = rollInk.chordLabel; ctx.fillText("CHORD", 6, g.scrubH + g.secH + 11);
 
       var keyVal = (dom.byId("web-midi-key") && dom.byId("web-midi-key").value) || "auto";
       var scaleSet = SCALE_PCS[keyVal === "auto" ? detectWebMidiKeyCode() : keyVal] || SCALE_PCS.C;
@@ -4393,40 +4421,40 @@
 
         ctx.fillStyle = isLearnTarget
           ? (isLearnBass ? "rgba(20, 230, 199, 0.24)" : "rgba(255, 46, 76, 0.24)")
-          : (isLit ? "#345b53" : (isBlack ? "#090c11" : (inScale ? "#0e141c" : "#0b1016")));
+          : (isLit ? rollInk.litRow : (isBlack ? rollInk.blackRow : (inScale ? rollInk.scaleRow : rollInk.otherRow)));
         ctx.fillRect(g.keyGutter, y, g.gridW, rh);
 
         if (pc === 0 || pc === 5) {
-          ctx.strokeStyle = pc === 0 ? "#24303d" : "#151d26";
+          ctx.strokeStyle = pc === 0 ? rollInk.octave : rollInk.fourth;
           ctx.lineWidth = pc === 0 ? 1.1 : 0.6;
           ctx.beginPath(); ctx.moveTo(g.keyGutter, y + rh); ctx.lineTo(g.w, y + rh); ctx.stroke();
         }
 
         if (g.isPercArmed) {
-          ctx.fillStyle = isLit ? "#e5c467" : (isBlack ? "#121820" : "#18202a");
+          ctx.fillStyle = isLit ? rollInk.drumHit : (isBlack ? rollInk.drumDark : rollInk.drumLight);
           ctx.fillRect(0, y, g.keyGutter - 2, Math.max(1, rh - 0.6));
           if (rh >= 8) {
             var pHit = PERC_PAD_LIST.find(function (p) { return p.midi === midi; });
             if (pHit || pc === 0) {
-              ctx.fillStyle = pHit ? "#cfe3dc" : "#6c7a88";
+              ctx.fillStyle = pHit ? rollInk.drumText : rollInk.drumPitch;
               ctx.font = "600 8.5px ui-monospace, monospace";
               ctx.fillText(pHit ? pHit.name.slice(0, 7) : midiToName(midi), 4, y + rh - 2);
             }
           }
         } else {
           ctx.fillStyle = isLearnTarget
-            ? (isLearnBass ? "#14e6c7" : "#ff3b5c")
-            : (isLit ? "#8fc1b5" : (isBlack ? "#182028" : "#d6dde4"));
+            ? (isLearnBass ? rollInk.leftKey : rollInk.rightKey)
+            : (isLit ? rollInk.litKey : (isBlack ? rollInk.blackKey : rollInk.whiteKey));
           ctx.fillRect(0, y, g.keyGutter - 2, Math.max(1, rh - 0.6));
           if (isBlack) {
             ctx.fillStyle = isLearnTarget
-              ? (isLearnBass ? "#0ea38c" : "#d92648")
-              : (isLit ? "#e5c467" : "#1f2933");
+              ? (isLearnBass ? rollInk.leftFace : rollInk.rightFace)
+              : (isLit ? rollInk.litFace : rollInk.keyFace);
             ctx.fillRect(0, y, Math.round(g.keyGutter * 0.62), Math.max(1, rh - 0.6));
           }
           if (isLearnTarget || pc === 0 || (rh >= 10.5 && !isBlack)) {
             var kHintRoll = isLearnTarget ? kbdLabelForMidi(midi) : "";
-            ctx.fillStyle = isLearnTarget ? "#ffffff" : (pc === 0 ? "#0c1821" : "#3a4652");
+            ctx.fillStyle = isLearnTarget ? "#ffffff" : (pc === 0 ? rollInk.octaveText : rollInk.pitchText);
             ctx.font = ((pc === 0 || isLearnTarget) ? "700 " : "600 ") + "8.5px ui-monospace, monospace";
             ctx.fillText(kHintRoll ? (midiToName(midi) + "[" + kHintRoll + "]") : midiToName(midi), isLearnTarget ? 3 : (g.keyGutter - 23), y + Math.min(rh - 1.5, rh * 0.82));
           }
@@ -4441,7 +4469,7 @@
         var gx = g.keyGutter + ((qCursor - g.viewStartQ) / g.viewSpanQ) * g.gridW;
         var isBarLine = Math.abs(qCursor % g.qpb) < 0.015;
         var isBeatLine = Math.abs(qCursor - Math.round(qCursor)) < 0.015;
-        ctx.strokeStyle = isBarLine ? "#2e3c4a" : (isBeatLine ? "#1a232d" : "#121921");
+        ctx.strokeStyle = isBarLine ? rollInk.bar : (isBeatLine ? rollInk.beat : rollInk.sub);
         ctx.lineWidth = isBarLine ? 1.4 : (isBeatLine ? 0.9 : 0.5);
         ctx.beginPath();
         ctx.moveTo(gx, isBarLine ? 0 : (isBeatLine ? 13 : g.headerH));
@@ -4456,24 +4484,24 @@
         var bx = g.keyGutter + (((barIdx * g.qpb) - g.viewStartQ) / g.viewSpanQ) * g.gridW;
         if (barIdx === g.startBar || (barIdx % barStride) === 0) {
           ctx.font = "700 9.5px ui-monospace, monospace";
-          ctx.fillStyle = "#b8c5d2";
+          ctx.fillStyle = rollInk.barLabel;
           ctx.fillText(sampleBarW >= 54 ? ("Bar " + (barIdx + 1)) : String(barIdx + 1), bx + 4, 13.5);
         }
         var sec = webMidi.sections[barIdx];
         if (sec && bx >= lastSecEndX + 3) {
           var secTxt = "[" + sec.toUpperCase() + "]";
           var secBoxW = Math.max(24, Math.min(Math.max(sampleBarW - 3, 52), secTxt.length * 6.2 + 8));
-          ctx.fillStyle = "rgba(143, 193, 181, 0.22)";
+          ctx.fillStyle = rollInk.sectionBox;
           ctx.fillRect(bx + 2, g.scrubH + 2, secBoxW, g.secH - 4);
           ctx.font = "700 9px ui-monospace, monospace";
-          ctx.fillStyle = "#a8e0d2";
+          ctx.fillStyle = rollInk.sectionText;
           ctx.fillText(secTxt, bx + 5, g.scrubH + 11.5);
           lastSecEndX = bx + secBoxW + 2;
         }
         detectHalfBarChordsForBar(barIdx).forEach(function (ce) {
           var cx = g.keyGutter + ((((barIdx * g.qpb) + ce.beat_q) - g.viewStartQ) / g.viewSpanQ) * g.gridW;
           if (ce.symbol && cx >= lastChordEndX + 4 && (sampleBarW >= 34 || ce.symbol !== lastChordSym)) {
-            ctx.fillStyle = ce.override ? "#f3dc99" : "#9ec2e6";
+            ctx.fillStyle = ce.override ? rollInk.override : rollInk.chordLabel;
             ctx.font = "700 10px ui-monospace, monospace";
             ctx.fillText(ce.symbol, cx + 4, g.scrubH + g.secH + 12);
             lastChordEndX = cx + 4 + ce.symbol.length * 6.2;
@@ -4484,6 +4512,10 @@
 
       var anySolo = allTrackIds().some(function (tid) { return webMidi.tracks[tid] && webMidi.tracks[tid].solo; });
       var noteH = Math.max(4.5, rh - 1.1);
+
+      function noteColor(track) {
+        return academyEditor ? rollInk.tracks[(track.tone || 0) % 10] : (track.color || "#8fc1b5");
+      }
 
       allTrackIds().forEach(function (tid) {
         if (tid === webMidi.armedTrack) { return; }
@@ -4498,8 +4530,8 @@
           var nx = g.keyGutter + ((visOn - g.viewStartQ) / g.viewSpanQ) * g.gridW;
           var nw = Math.max(3.5, ((visEnd - visOn) / g.viewSpanQ) * g.gridW);
           var ny = g.headerH + ((g.maxM - n.midi) / g.spanM) * g.gridH + 0.5;
-          ctx.globalAlpha = 0.36;
-          ctx.fillStyle = tr.color || "#8fc1b5";
+          ctx.globalAlpha = rollInk.backingAlpha;
+          ctx.fillStyle = noteColor(tr);
           ctx.fillRect(nx, ny, nw, noteH);
         });
       });
@@ -4525,13 +4557,13 @@
           var nx = g.keyGutter + ((visOn - g.viewStartQ) / g.viewSpanQ) * g.gridW;
           var nw = Math.max(5, ((visEnd - visOn) / g.viewSpanQ) * g.gridW - 0.8);
           var ny = g.headerH + ((g.maxM - n.midi) / g.spanM) * g.gridH + 0.5;
-          ctx.fillStyle = n.liveHeld ? "#f5d76e" : (armedTr.color || "#8fc1b5");
+          ctx.fillStyle = n.liveHeld ? rollInk.liveNote : noteColor(armedTr);
           ctx.fillRect(nx, ny, nw, noteH);
           ctx.strokeStyle = "rgba(255,255,255,0.72)";
           ctx.lineWidth = 0.85;
           ctx.strokeRect(nx, ny, nw, noteH);
           if (webMidi.showNoteNames && nw >= 22 && noteH >= 9) {
-            ctx.fillStyle = "#061015";
+            ctx.fillStyle = rollInk.noteText;
             ctx.font = "700 8.5px ui-monospace, monospace";
             ctx.fillText(midiToName(n.midi), nx + 4, ny + Math.min(noteH - 1.5, 9.5));
           }
@@ -4540,10 +4572,10 @@
 
       if (phQ >= g.viewStartQ - 0.05 && phQ <= g.viewStartQ + g.viewSpanQ + 0.05) {
         var px = g.keyGutter + Math.max(0, Math.min(1, (phQ - g.viewStartQ) / g.viewSpanQ)) * g.gridW;
-        ctx.strokeStyle = "#f5d061";
+        ctx.strokeStyle = rollInk.playhead;
         ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, g.h - g.scrollH); ctx.stroke();
-        ctx.fillStyle = "#f5d061";
+        ctx.fillStyle = rollInk.playhead;
         ctx.beginPath();
         ctx.moveTo(px - 6.5, 1); ctx.lineTo(px + 6.5, 1); ctx.lineTo(px + 6.5, 11); ctx.lineTo(px, 19); ctx.lineTo(px - 6.5, 11);
         ctx.closePath(); ctx.fill();
@@ -4572,7 +4604,12 @@
       },
       focusHeaderField: function (which) {
         var target = which === "composer" ? dom.byId("ms-composer") : (which === "bpm" ? dom.byId("web-midi-bpm") : dom.byId("ms-title"));
-        if (target) { target.focus(); if (target.select) { target.select(); } }
+        if (target) {
+          var panel = academyEditor && target.closest(".studio-panel[hidden]");
+          if (panel) setStudioPanel(panel.id);
+          target.focus();
+          if (target.select) { target.select(); }
+        }
       },
       insertNote: function (spec) {
         var routeSel = (dom.byId("ms-midi-routing") && dom.byId("ms-midi-routing").value) || "armed";
@@ -6276,6 +6313,7 @@
     }
     if (nextOpen) {
       ensureSongbookLoaded();
+      if (academyEditor) drawer.scrollIntoView({block: "start", behavior: "instant"});
     }
   }
 
@@ -7227,8 +7265,10 @@
         if (sess.quantize.grid !== undefined && dom.byId("ms-q-grid")) { dom.byId("ms-q-grid").value = String(sess.quantize.grid); }
         if (sess.quantize.strength !== undefined && dom.byId("ms-q-strength")) { dom.byId("ms-q-strength").value = String(sess.quantize.strength); }
         if (sess.quantize.swing !== undefined && dom.byId("ms-swing")) { dom.byId("ms-swing").value = String(sess.quantize.swing); }
-        if (webMidi.practice) {
-          // Raw imports use zero strength. Leave the strength picker ready for a later grid choice.
+        if (webMidi.practice || academyEditor) {
+          // Built-in songs use fractions, while the controls and saved projects use percentages.
+          var strength = Number(sess.quantize.strength);
+          if (academyEditor && strength > 0 && strength <= 1) { dom.byId("ms-q-strength").value = String(Math.round(100 * strength)); }
           var swing = Number(sess.quantize.swing);
           if (swing > 0 && swing <= 1) { dom.byId("ms-swing").value = String(Math.round(100 * swing)); }
           if (!dom.byId("ms-q-strength").value) { dom.byId("ms-q-strength").value = "100"; }
@@ -7771,7 +7811,41 @@
 
   /* ---- Bind All UI Controls & Shortcuts ---- */
 
+  // Keep a single group open, without moving the controls or replacing their state.
+  function setStudioPanel(id) {
+    if (!academyEditor) return;
+    academyEditor.querySelectorAll("[data-studio-panel]").forEach(function (button) {
+      var panel = dom.byId(button.getAttribute("aria-controls"));
+      panel.hidden = panel.id !== id;
+      button.setAttribute("aria-expanded", String(!panel.hidden));
+    });
+  }
+
+  function bindStudioPanels() {
+    if (!academyEditor) return;
+    academyEditor.querySelectorAll("[data-studio-panel]").forEach(function (button) {
+      var id = button.getAttribute("aria-controls");
+      button.addEventListener("click", function () {
+        setStudioPanel(dom.byId(id).hidden ? id : null);
+      });
+      function close(ev) {
+        if (ev.key === "Escape" && !dom.byId(id).hidden) {
+          ev.stopPropagation();
+          setStudioPanel(null);
+          button.focus();
+        }
+      }
+      button.addEventListener("keydown", close);
+      dom.byId(id).addEventListener("keydown", close);
+    });
+    ["ms-practice-open", "ms-play-a-song", "ms-songbook-btn"].forEach(function (id) {
+      var button = dom.byId(id);
+      if (button) button.addEventListener("click", function () { setStudioPanel(null); });
+    });
+  }
+
   function bindAllControls() {
+    bindStudioPanels();
     /* Keyboard Control, Keyboard Map & Note Names Toggles */
     if (dom.byId("ms-kbd-toggle-btn")) {
       dom.byId("ms-kbd-toggle-btn").addEventListener("click", function () {
@@ -7976,7 +8050,7 @@
     }
     ["ms-import-open-btn", "ms-import-open-top"].forEach(function (id) {
       var btn = dom.byId(id);
-      if (btn && dom.byId("ms-import-file")) {
+      if (btn && !btn.hasAttribute("data-studio-panel") && dom.byId("ms-import-file")) {
         btn.addEventListener("click", function () {
           dom.byId("ms-import-file").value = "";
           dom.byId("ms-import-file").click();
@@ -7986,7 +8060,10 @@
     if (dom.byId("ms-import-file")) {
       dom.byId("ms-import-file").addEventListener("change", function (ev) {
         var f = ev.target && ev.target.files && ev.target.files[0];
-        if (f) { importScoreOrMidiFile(f); }
+        if (f) {
+          setStudioPanel(null);
+          importScoreOrMidiFile(f);
+        }
       });
     }
     if (dom.byId("ms-import-cancel-btn")) {
@@ -8005,7 +8082,11 @@
         ev.preventDefault();
         shell.classList.remove("drag-over");
         var f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
-        if (f) { importScoreOrMidiFile(f); }
+        if (!f) return;
+        // Dragging a file bypasses the chooser and its upload disclosure.
+        if (academyEditor && !classroom && dom.byId("studio-import").hidden &&
+            !window.confirm(dom.byId("ms-import-privacy").textContent + "\n\nImport this file?")) return;
+        importScoreOrMidiFile(f);
       });
       shell.addEventListener("input", markMidiDraftChanged);
       shell.addEventListener("change", markMidiDraftChanged);
@@ -8769,7 +8850,7 @@
 
     function keyboardReservedForControl(ev) {
       var el = ev.target;
-      if (el && el.closest && el.closest(".site-header, .hero-export-cluster") &&
+      if (el && el.closest && el.closest(".site-header, .hero-export-cluster, [data-studio-panel], .studio-options summary") &&
           (ev.key === "Enter" || ev.key === " " || ev.key === "Tab" || ev.key === "Escape")) { return true; }
       return Boolean(el && (el.isContentEditable || (el.closest && el.closest("input, textarea, select, dialog[open], #ms-practice-panel button, #ms-practice-paper"))));
     }

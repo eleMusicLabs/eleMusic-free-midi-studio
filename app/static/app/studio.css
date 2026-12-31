@@ -111,13 +111,12 @@ a:hover {
   left: 12px;
 }
 
-/* Keep the instrument, timeline and engraved score on their own palettes.
-   The editor entry, menus and dialogs share Academy's paper and type. */
+/* The Academy editor and both sites' menus and dialogs share paper and type. */
 body:has(.studio-hero) {
   background: radial-gradient(#10735110 1.4px, transparent 1.5px) 0 0/24px 24px #f6fbf6;
 }
 
-.site-header, .studio-hero, .page-shell > .section-block, .practice, .rt-modal,
+[data-academy-editor], .site-header, .studio-hero, .page-shell > .section-block, .practice, .rt-modal,
 .ms-top-command-bar, .ms-status-banner, .kbd-cheatsheet, .ms-songbook-drawer, .ms-learn-summary {
   color-scheme: light;
   --bg: #f6fbf6;
@@ -3283,4 +3282,325 @@ html:has(#ms-keys-deck:target) { scroll-behavior: auto; }
     max-width:calc(env(viewport-segment-width 0 0) - 48px);
     margin-inline:0;
   }
+}
+
+/* Academy's lesson links open this editor directly, including on shared iPads. */
+body:has([data-academy-editor]) .site-header { position: static; }
+@media (max-width: 1099px), (max-height: 700px), (horizontal-viewport-segments: 2), (vertical-viewport-segments: 2) {
+  body:has([data-academy-editor]) .header-nav .nav-transcribe,
+  body:has([data-academy-editor]) .header-nav .nav-scores { display: none; }
+  body:has([data-academy-editor]) .header-nav a.nav-link { grid-column: 1 / -1; }
+}
+[data-academy-editor] .studio-toolbar { display: grid; gap: 8px; }
+[data-academy-editor] {
+  --bad: #a3233d;
+  --warn: #824603;
+  --lift: 0 3px #bdd9cf;
+  padding-top: 8px;
+}
+[data-academy-editor] .studio-hero { align-items: center; row-gap: 8px; margin-bottom: 14px; }
+[data-academy-editor] .studio-hero-copy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  flex: 1 1 auto;
+}
+[data-academy-editor] .studio-hero h1 { font-size: clamp(1.35rem, 4vw, 1.85rem); }
+[data-academy-editor] .lesson-shortcuts { margin: 0 0 0 auto; }
+[data-academy-editor] .lesson-shortcuts a { border: none; font-weight: 900; font-size: .9rem; }
+[data-academy-editor] .hero-export-cluster {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  flex: 1 1 25rem;
+  min-width: 0;
+  width: auto;
+}
+[data-academy-editor] .hero-export-cluster .button { padding-inline: 4px; font-size: .92rem; }
+[data-academy-editor] .hero-export-cluster > .studio-panel { grid-column: 1 / -1; }
+[data-academy-editor] .studio-panel {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  background: var(--panel-soft);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+[data-academy-editor] #ms-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  margin-top: 6px;
+}
+[data-academy-editor] :is(.ms-transport-exports, #ms-share-privacy) { grid-column: 1 / -1; }
+[data-academy-editor] .ms-transport-exports > * { flex: 1 1 auto; }
+[data-academy-editor] :is(#ms-export-btn, #ms-export-mid-btn) { display: none; }
+[data-academy-editor] #studio-import .oct-pill { justify-self: start; }
+[data-academy-editor] .workstation-shell {
+  background: var(--panel-hi);
+  border: 2px solid var(--line);
+  box-shadow: 0 4px #bfded1;
+  row-gap: 8px;
+  --inset: 30px;
+}
+[data-academy-editor] .workstation-shell.drag-over { border-color: var(--accent); }
+[data-academy-editor] :is(.studio-song, .ms-transport-left, .studio-panels) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+[data-academy-editor] .studio-player-bar { display: contents; }
+[data-academy-editor] .studio-song { justify-content: space-between; }
+[data-academy-editor] #ms-title {
+  flex: 1 1 7rem;
+  min-width: 0;
+  font: 1000 1.32rem/1.2 Nunito, ui-rounded, system-ui, sans-serif;
+  letter-spacing: -.02em;
+  padding-inline: 6px;
+  border-color: transparent;
+}
+[data-academy-editor] #ms-title:is(:focus, :hover) { border-color: var(--line); }
+[data-academy-editor] .studio-playback {
+  padding-block: 5px 8px;
+  background: var(--panel-hi);
+  border-bottom: 1px solid var(--line-soft);
+}
+[data-academy-editor] .ms-transport-left { gap: 8px; }
+[data-academy-editor] .ms-transport-left .button {
+  font-size: .94rem;
+  gap: 7px;
+  padding-inline: 10px;
+  background: var(--accent);
+  font-weight: 900;
+  color: white;
+  box-shadow: 0 3px #06463e;
+}
+[data-academy-editor] .ms-transport-left .button.quiet {
+  background: white;
+  color: var(--text);
+  box-shadow: var(--lift);
+}
+[data-academy-editor] .ms-transport-left .button::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: currentColor;
+}
+[data-academy-editor] #web-midi-play::before { clip-path: polygon(0 0, 100% 50%, 0 100%); height: 13px; }
+[data-academy-editor] #web-midi-rec::before { background: #d12b50; border-radius: 50%; }
+[data-academy-editor] .ms-transport-pos { margin-left: auto; padding-inline: 2px; }
+[data-academy-editor] .clock { font: 850 1rem/1 Nunito, sans-serif; font-variant-numeric: tabular-nums; }
+[data-academy-editor] .ms-transport-pos .toolbar-label { display: none; }
+@media (min-height: 480px) {
+  [data-academy-editor] .studio-playback { position: sticky; top: 0; z-index: 10; }
+  [data-academy-editor] :is(#ms-keys-deck, #ms-learn-prompt, #ms-songbook-drawer, .workstation-shell :focus) {
+    scroll-margin-top: 76px;
+  }
+}
+[data-academy-editor] .ms-overall-tools:not(:has(.studio-panel:not([hidden]))) { display: none; }
+[data-academy-editor] .ms-instrument {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[data-academy-editor] .ms-input-slot { grid-template-columns: minmax(0, 1fr); }
+[data-academy-editor] :is(.studio-panel, .workstation-shell) :is(button.button, .oct-pill, .seg-pill, .ms-ms-btn, input, select) {
+  min-height: 44px;
+  max-width: 100%;
+}
+[data-academy-editor] :is(.ms-ctrl-group, .ms-track-inspector, .ms-synth-knob, .ms-keys-assist, .ms-hw-row, .ms-arrangement-controls label) {
+  max-width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+[data-academy-editor] :is(.studio-panel, .workstation-shell) :is(select, input[type=text], input[type=number], textarea) {
+  font-family: inherit;
+  font-size: max(1rem, 16px);
+  background-color: var(--panel-hi);
+  color: var(--text);
+  text-overflow: ellipsis;
+}
+[data-academy-editor] :is(.oct-pill, .seg-pill, .ms-ms-btn) {
+  background: var(--panel-hi);
+  color: var(--accent-hi);
+  border: 1px solid var(--line);
+  font: 850 .9rem/1.2 Nunito, ui-rounded, system-ui, sans-serif;
+  padding: 5px 10px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-academy-editor] :is(.oct-pill.on, .oct-pill[aria-expanded=true], .ms-track-pill.armed,
+    .ms-deck-tab.on) {
+  background: var(--accent-glow);
+  border-color: var(--accent);
+  color: var(--accent-hi);
+}
+[data-academy-editor] :is(.danger-pill, .ms-ms-btn.mute-on, .ms-learn-grade.miss) {
+  background: #ffe8ed;
+  color: var(--bad);
+  border-color: #dd8799;
+}
+[data-academy-editor] :is(.studio-panels .oct-pill, .ms-deck-tab, .seg-pill) { flex: 1; padding-inline: 4px; }
+[data-academy-editor] .studio-panels .oct-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-color: transparent;
+}
+[data-academy-editor] .studio-panels .oct-pill::after {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+[data-academy-editor] .studio-panels [aria-expanded=true]::after { transform: translateY(2px) rotate(225deg); }
+[data-academy-editor] #ms-view-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  background: var(--panel-soft);
+  border: 0;
+  border-radius: 16px;
+  padding: 4px;
+}
+[data-academy-editor] .seg-pill { background: transparent; border-color: transparent; color: var(--muted); }
+[data-academy-editor] :is(.seg-pill.on, .ms-deck-tab.on) { background: var(--accent); color: white; border-color: var(--accent); }
+[data-academy-editor] :is(.ms-ms-btn.solo-on, .ms-learn-cta-pill:not(.on), .ms-songbook-pill, .ms-pos-pill) {
+  background: var(--gold-glow);
+  color: #714300;
+  border-color: #efc060;
+}
+[data-academy-editor] #ms-songbook-btn { font-weight: 900; box-shadow: 0 3px #eabe68; }
+[data-academy-editor] #ms-songbook-btn[aria-expanded=true] { background: var(--gold); }
+[data-academy-editor] :is(.ms-bar-box, .ms-hw-drawer, .ms-synth-strip, .ms-sheet-toolbar, .ms-cond-readout, .ms-arp-bar,
+    .ms-learn-prompt, .ms-learn-stat, .ms-track-pill:not(.armed), .oct-ribbon, .ms-chord-pad, .ms-drum-pad, .ms-step-cell) {
+  background: var(--panel-hi);
+  border-color: var(--line);
+  color: var(--text);
+}
+[data-academy-editor] :is(.ms-learn-bar, .ms-vocal-deck, .ms-perc-deck, .ms-chord-deck, .ms-roll-canvas) {
+  background: var(--panel-soft);
+  border-color: var(--line);
+  min-width: 0;
+}
+[data-academy-editor] :is(.ms-track-cnt, .ms-chord-sym, .ms-chord-pad .ms-chord-roman, .ms-step-lbl, .ms-chord-notes,
+    .ms-drum-pad small, .ms-target-chip, .ms-learn-prompt-kicker, .ms-learn-grade, .ms-learn-next-hint) {
+  color: var(--text);
+  font-family: inherit;
+}
+[data-academy-editor] :is(.ms-chord-kbd, .ms-chord-stamp-btn, .ms-learn-grade) {
+  background: var(--gold-glow);
+  color: var(--gold-hi);
+  border-color: var(--line);
+}
+[data-academy-editor] .ms-track-strip { display: grid; width: 100%; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); }
+[data-academy-editor] .ms-track-lbl { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+[data-academy-editor] .ms-ms-btn { min-width: 44px; border-radius: 12px; }
+[data-academy-editor] .ms-chord-pad.borrowed { background: #f2e9ff; }
+[data-academy-editor] :is(.ms-chord-pad.active, .ms-drum-pad.active, .ms-step-cell.vel-2) { background: var(--gold); }
+[data-academy-editor] .ms-step-cell.vel-1 { background: var(--accent); }
+[data-academy-editor] .ms-step-cell.vel-3 { background: #85d6b8; }
+[data-academy-editor] .ms-step-cell.play-col { outline: 2px solid #205cb1; }
+[data-academy-editor] .ms-deck-tabs { flex: 1 1 22rem; }
+[data-academy-editor] .ms-session-readout { justify-content: center; flex: auto; }
+[data-academy-editor] .piano-deck-tag { color: white; background: #164344; border-color: #3b8077; font-family: inherit; }
+[data-academy-editor] .studio-options {
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  padding-block: 4px;
+}
+[data-academy-editor] .studio-options summary {
+  color: var(--accent-hi);
+  padding: 11px 5px;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 900;
+}
+[data-academy-editor] .ms-top-command-bar { padding: 0; border: 0; }
+[data-academy-editor] .ms-wheels-canvas { border-color: var(--line); background: var(--panel-soft); }
+[data-academy-editor] :is(#ms-arp-latch, #ms-arp-finish-phrase, #ms-chord-finish-phrase).on {
+  background: var(--accent-glow);
+  color: var(--accent-hi);
+  border-color: var(--accent);
+}
+[data-academy-editor] .workstation-shell kbd { background: var(--gold-glow); border-color: var(--line); }
+[data-academy-editor] .ms-pad-bank-head { flex-wrap: wrap; }
+[data-academy-editor] .ms-pad-bank-head .hint { flex: 1 1 12rem; }
+[data-academy-editor] .ms-chord-pad-top { flex-wrap: wrap; }
+[data-academy-editor] .ms-chord-stamp-btn { min-height: 32px; color: var(--gold-hi); }
+[data-academy-editor] .ms-drum-pad { font: 850 .9rem/1.2 Nunito, sans-serif; overflow-wrap: anywhere; }
+[data-academy-editor] .ms-step-row { grid-template-columns: 6rem repeat(16, 36px); }
+[data-academy-editor] .ms-step-cell { height: 36px; }
+[data-academy-editor] :is(.ms-track-cnt, .ms-step-lbl, .ms-drum-pad small) { font-size: .77rem; }
+[data-academy-editor] .ms-step-lbl { position: sticky; left: 0; background: var(--panel-soft); }
+[data-academy-editor] :is(.ms-status-banner, .ms-session-readout, .ms-hw-drawer) { overflow-wrap: anywhere; }
+[data-academy-editor] .pop-key.black .kbd-hint { color: #ffe79c; }
+[data-academy-editor] :is(.ms-synth-knob, .ms-pair) { white-space: normal; }
+[data-academy-editor] :is(.ms-learn-grade.miss, .coach-warn) { color: var(--bad); }
+[data-academy-editor] :is(.ms-learn-grade.perfect, .ms-learn-grade.good) { color: var(--good); }
+[data-academy-editor] .workstation-shell a:hover { color: var(--text); }
+[data-academy-editor] .workstation-shell :focus-visible { outline: 3px solid #205cb1; outline-offset: 2px; }
+@media (max-width: 640px) {
+  [data-academy-editor] #ms-top-btn { display: none; }
+  [data-academy-editor] .ms-transport-left .button { padding-inline: 6px; flex: auto; gap: 4px; }
+  [data-academy-editor] .ms-vocal-grid { grid-template-columns: minmax(0, 1fr); }
+  [data-academy-editor] #ms-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-academy-editor] .ms-arrangement-controls label { display: grid; gap: 4px; flex: 1 1 40%; }
+  [data-academy-editor] .ms-arrangement-controls .oct-pill { flex: auto; }
+}
+@media (max-width: 360px) {
+  [data-academy-editor] .studio-player { width: 38px; height: 38px; }
+  [data-academy-editor] .ms-transport-left .button::before { display: none; }
+  [data-academy-editor] :is(.hero-export-cluster .button, .studio-panels .oct-pill, .ms-deck-tab) { font-size: .82rem; }
+  [data-academy-editor] .studio-panels .oct-pill { gap: 4px; }
+  [data-academy-editor] .studio-panels { gap: 2px; }
+}
+
+@media (min-width: 900px) {
+  [data-academy-editor] .studio-player-bar {
+    display: flex;
+    gap: 24px;
+    align-items: center;
+    padding-block: 5px 8px;
+    background: var(--panel-hi);
+    border-bottom: 1px solid var(--line);
+  }
+  [data-academy-editor] .studio-song { flex: 1; min-width: 0; }
+  [data-academy-editor] .studio-playback { padding: 0; border: 0; position: static; }
+  [data-academy-editor] .ms-transport-pos { min-width: 70px; justify-content: center; }
+  [data-academy-editor] .studio-toolbar { grid-template-columns: 1fr 1fr; column-gap: 24px; }
+  [data-academy-editor] .ms-deck-tabs { max-width: 36rem; }
+  [data-academy-editor] .ms-session-readout { justify-content: flex-end; }
+  @media (min-height: 480px) {
+    [data-academy-editor] .studio-player-bar { position: sticky; top: 0; z-index: 10; }
+  }
+}
+@media (max-width: 640px) {
+  [data-academy-editor] .ms-deck-head { display: contents; }
+  [data-academy-editor] .ms-deck-head .ms-session-readout { order: 1; }
+  [data-academy-editor] .ms-input-slot .studio-options { order: 2; }
+  [data-academy-editor] .ms-arrangement-controls .ms-num-input { width: 100%; }
+  [data-academy-editor] .ms-roll-canvas:not(.roll-size-compact, .roll-size-tall, .roll-size-xl) { height: 192px; }
+}
+@media (max-width: 360px) {
+  [data-academy-editor] .studio-hero h1 { font-size: 1.15rem; }
+  [data-academy-editor] .lesson-shortcuts a { padding-inline: 3px; font-size: .82rem; }
+}
+@media (max-width: 305px) {
+  [data-academy-editor] .studio-player { display: none; }
+  [data-academy-editor] .studio-panels .oct-pill::after { display: none; }
+}
+@media (horizontal-viewport-segments: 2) {
+  [data-academy-editor] .studio-player-bar { display: contents; }
+  [data-academy-editor] .studio-toolbar { grid-template-columns: minmax(0, 1fr); }
+  [data-academy-editor] .studio-playback { grid-column: 1; }
+  [data-academy-editor] .studio-song { grid-column: 1; }
 }

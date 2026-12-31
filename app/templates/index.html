@@ -1,29 +1,53 @@
 {% extends "_layout.html" %}
 {% set social_in_content = true %}
 {% block content %}
-<main id="main-content" class="page-shell" data-shared-slug="{{ shared_slug }}" data-draft-owner="free-midi-studio-v1">
+{% import "_studio_controls.html" as controls with context %}
+<main id="main-content" class="page-shell" data-shared-slug="{{ shared_slug }}" data-draft-owner="free-midi-studio-v1"{% if academy_host %} data-academy-editor{% endif %}>
   <section class="studio-hero" aria-label="Free MIDI Studio overview and quick exports">
     <div class="studio-hero-copy">
+      {% if academy_host %}
+      <img class="studio-player" src="/static/band/keys.svg" width="56" height="56" alt="">
+      <h1>Free Studio</h1>
+      <div class="lesson-shortcuts">
+        <a class="nav-link nav-scores" href="{{ learning.SCORES }}">Scores</a>
+        <a class="nav-link" href="{{ learning.TRANSCRIBE }}">Transcribe</a>
+      </div>
+      {% else %}
       <h1>Free MIDI Studio &amp; Sheet Music Editor</h1>
       <p class="studio-hero-sub">Play piano, edit scores and export MIDI, PDF or MusicXML. No sign-in. <a href="{{ learning.TRANSCRIBE }}">Transcribe audio to MIDI</a></p>
       {% if original_editor %}<p class="studio-hero-sub">Your earlier drafts stay here. <a href="{{ learning.ACADEMY_STUDIO }}" target="_blank" rel="noopener noreferrer">Open Free Studio in Academy &#8599;</a></p>{% endif %}
       <div class="lesson-shortcuts">
-        {{ lesson_link(learning.PIANO, "hero", "Free lesson · 13+" if academy_host else "Academy · 13+", "nav-academy") }}
+        {{ lesson_link(learning.PIANO, "hero", "Academy · 13+", "nav-academy") }}
         {{ kids_link("Kids games · 4 to 12", "nav-kids") }}
         <a class="nav-link nav-scores" href="{{ learning.SCORES }}">Scores</a>
       </div>
+      {% endif %}
     </div>
     <div class="hero-export-cluster" role="group" aria-label="Play a song, import and export">
-      <a id="ms-play-a-song" class="button gold-btn small-btn" href="#ms-keys-deck">Play a song</a>
+      <a id="ms-play-a-song" class="button gold-btn small-btn" href="#ms-keys-deck">{{ 'Piano' if academy_host else 'Play a song' }}</a>
+      {% if academy_host %}
+      <button id="ms-import-open-top" type="button" class="button quiet small-btn" aria-describedby="ms-import-privacy" data-studio-panel aria-controls="studio-import" aria-expanded="false">Import</button>
+      {% else %}
       <button id="ms-import-open-top" aria-describedby="ms-import-privacy" type="button" class="button quiet small-btn">Import Sheet / MIDI</button>
-      <button id="ms-practice-open" type="button" class="button small-btn" aria-expanded="false" aria-controls="ms-practice-panel">Practice my part</button>
+      {% endif %}
+      <button id="ms-practice-open" {% if academy_host %}aria-label="Practice my part" {% endif %}type="button" class="button small-btn" aria-expanded="false" aria-controls="ms-practice-panel">{{ 'Practice' if academy_host else 'Practice my part' }}</button>
+      {% if academy_host %}
+      <button id="ms-tools-button" type="button" class="button quiet small-btn" data-studio-panel aria-controls="ms-tools" aria-expanded="false">Export</button>
+      <div id="studio-import" class="studio-panel" hidden>
+        {{ controls.privacy() }}
+        {{ controls.import_files() }}
+      </div>
+      <div id="ms-tools" class="studio-panel" hidden>
+      {% else %}
       <button id="ms-tools-button" class="studio-toggle button quiet small-btn" type="button"
               aria-controls="ms-tools" aria-expanded="false" hidden>Export &amp; more</button>
       <div id="ms-tools">
+      {% endif %}
         <button id="ms-export-midi-top" type="button" class="button small-btn" title="Download multi-track 480 PPQ .midi file">Export .MIDI</button>
         <button id="ms-export-mid-top" type="button" class="button quiet small-btn" title="Download multi-track 480 PPQ .mid file">Export .MID</button>
         <button id="ms-export-pdf-top" type="button" class="button gold-btn small-btn" title="Download print-ready Multi-Page Vector PDF Sheet Music">Export Sheet Music (PDF)</button>
         <button id="ms-export-xml-top" type="button" class="button quiet small-btn" title="Download uncompressed MusicXML 4.0 score">Export MusicXML</button>
+        {% if academy_host %}{{ controls.exports() }}{% endif %}
         <button id="ms-retro-ringtone-open-top" type="button" aria-haspopup="dialog" aria-controls="retro-ringtone-modal" class="button small-btn" title="Make free 2000s Nokia, Flip-Phone FM, and 8-Bit Ringtones locally in your browser">2000s Ringtone</button>
         <button id="ms-revise-song" type="button" class="button quiet small-btn" title="Download the arrangement for eleMusic Create">Revise with Beethoven</button>
       </div>
@@ -33,10 +57,29 @@
   {% include "_practice.html" %}
 
   <section id="workstation-shell" class="workstation-shell" aria-label="eleMusic Free MIDI Studio Workstation">
-    <!-- Row 1: Piece Title, Starter Examples, Sheet/MIDI Import, Keyboard Button & MIDI Control -->
+    {% if academy_host %}
+    <div class="studio-player-bar">
+      <div class="studio-song">
+        {{ controls.song_title() }}
+        {{ controls.songbook() }}
+      </div>
+      <div class="studio-playback" role="group" aria-label="Playback and recording">
+        {{ controls.transport() }}
+      </div>
+    </div>
+    <div class="studio-toolbar">
+      <div class="studio-panels" role="group" aria-label="Studio settings">
+        {% for panel, label in [('song', 'Song'), ('edit', 'Edit'), ('tracks', 'Tracks'), ('timing', 'Timing')] %}
+        <button type="button" class="oct-pill" data-studio-panel aria-expanded="false" aria-controls="studio-{{ panel }}">{{ label }}</button>
+        {% endfor %}
+      </div>
+      {{ controls.view_switch() }}
+    </div>
+    <div id="studio-song" class="studio-panel" hidden>
+    {% endif %}
     <div class="ms-top-command-bar">
       <div class="ms-project-fields">
-        <input id="ms-title" class="ms-title-input" type="text" maxlength="80" value="Ode to Joy (Studio Arrangement)" aria-label="Piece title" placeholder="Piece title">
+        {% if not academy_host %}{{ controls.song_title() }}{% endif %}
         <input id="ms-composer" class="ms-title-input ms-composer-input" type="text" maxlength="64" value="" aria-label="Composer or arranger" placeholder="Composer">
         <button id="ms-new-blank-btn" type="button" class="oct-pill" title="Start a clean blank 8-bar canvas">New Blank</button>
       </div>
@@ -53,22 +96,11 @@
           {% endfor %}
         </select>
         <button id="ms-load-template-btn" type="button" class="oct-pill" title="Load selected song">Load Song</button>
-        <button id="ms-songbook-btn" type="button" class="oct-pill ms-songbook-pill" aria-expanded="false" aria-controls="ms-songbook-drawer" title="Browse all {{ starter_templates | length }} built-in songs with difficulty badges and star ratings">Songbook ({{ starter_templates | length }})</button>
-        <button id="ms-import-open-btn" aria-describedby="ms-import-privacy" type="button" class="oct-pill ms-import-btn-accent" title="Import a score photo (SVG, JPEG, PNG, WebP, or device-supported HEIC), PDF sheet music, MusicXML (.musicxml/.mxl/.xml), MIDI (.mid/.midi), ABC (.abc), WAV (.wav), or JSON">Import Sheet / MIDI</button>
-        <input id="ms-import-file" aria-describedby="ms-import-privacy" type="file" accept=".svg,image/svg+xml,image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif,.pdf,.musicxml,.mxl,.xml,.mid,.midi,.abc,.wav,.json,.elemusic-midi,.elemusic-score" hidden>
+        {% if not academy_host %}{{ controls.songbook() }}{{ controls.import_files() }}{% endif %}
       </div>
-
-      <div class="ms-kbd-midi-group" role="group" aria-label="Keyboard and Hardware MIDI Controls">
-        <button id="ms-kbd-toggle-btn" type="button" class="oct-pill ms-kbd-btn on" aria-pressed="true" title="Toggle laptop/desktop keyboard piano playing (Full 2-Octave CapsLock-\ or DAW A-Delete, Z/X octave)">Keyboard Control: On [CAPS-\]</button>
-        <button id="ms-kbd-map-top-btn" type="button" class="oct-pill on" aria-pressed="true" title="Switch computer keyboard piano layout between Full 2-Octave (CapsLock = C to \) and DAW Standard (A = C to Delete)">Kbd Map: Full 2-Oct [CAPS-\]</button>
-        <button id="ms-note-labels-top-btn" type="button" class="oct-pill on" aria-pressed="true" title="Show or hide musical note names (C4, D4, F#4/Gb) directly on the piano keys (Shortcut: N)">Note Names: On</button>
-        <button id="ms-kbd-help-btn" type="button" class="oct-pill" aria-expanded="false" aria-controls="ms-kbd-cheatsheet" title="Show computer keyboard map and MIDI shortcuts">Shortcuts</button>
-        <button id="web-midi-usb" type="button" class="oct-pill" title="Connect USB or Bluetooth MIDI keyboard controller">Connect MIDI</button>
-        <button id="web-midi-test" type="button" class="oct-pill" title="Play a quick piano arpeggio to check speaker output">Test Sound</button>
-      </div>
+      {% if not academy_host %}{{ controls.midi_controls() }}{% endif %}
     </div>
-
-    <p id="ms-import-privacy" class="hint">PDFs, SVG scores and score photos are read on this device. For MIDI, MusicXML (including MXL), ABC, WAV and Studio JSON, the editor sends the selected file and its name to elemusic.studio for conversion. <a href="/privacy">File privacy</a></p>
+    {% if academy_host %}</div>{% else %}{{ controls.privacy() }}{% endif %}
 
     <!-- Dynamic Import / Clean / Share / Export Notification Banner -->
     <div id="ms-status-banner" class="ms-status-banner" role="status" aria-live="polite" hidden>
@@ -97,7 +129,7 @@
       {% endif %}
     </div>
 
-    <!-- Collapsible Built-In Casio Songbook & Jukebox Drawer -->
+    <!-- Songbook, also opened from the lesson summary. -->
     <div id="ms-songbook-drawer" class="ms-songbook-drawer" hidden>
       <div class="ms-songbook-head">
         <div>
@@ -115,31 +147,11 @@
       <div id="ms-songbook-grid" class="ms-songbook-grid" role="list" aria-label="Built-in songs"></div>
     </div>
 
-    <!-- Collapsible Keyboard Button & MIDI Control Cheatsheet -->
-    <div id="ms-kbd-cheatsheet" class="kbd-cheatsheet" hidden>
-      <div class="kbd-cheatsheet-head">
-        <strong>Computer Keyboard Piano &amp; Hardware Web MIDI Control Map</strong>
-        <div class="ms-ctrl-group">
-          <button id="ms-kbd-map-sheet-btn" type="button" class="oct-pill">Switch to DAW [A-DEL]</button>
-          <button id="ms-kbd-cheatsheet-close" type="button" class="oct-pill">Close Map</button>
-        </div>
-      </div>
-      <div class="kbd-grid">
-        <div id="kbd-card-white" class="kbd-card"></div>
-        <div id="kbd-card-black" class="kbd-card"></div>
-        <div class="kbd-card">
-          <strong>Octave, Labels &amp; Transport</strong>
-          <kbd>Z</kbd> / <kbd>X</kbd> Octave -/+ · <kbd>N</kbd> Toggle Note Names · <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd>, <kbd>-</kbd>, <kbd>=</kbd> Chord Pads · <kbd>Space</kbd> Play / Stop · <kbd>M</kbd> Metronome
-        </div>
-        <div class="kbd-card">
-          <strong>USB / Bluetooth Web MIDI</strong>
-          Plug in any MIDI controller: <kbd>CC64</kbd> Sustain Pedal · <kbd>Pitch Bend</kbd> · <kbd>CC1</kbd> Mod Wheel · <kbd>CC74</kbd> Filter Cutoff · <kbd>24 PPQN</kbd> Clock
-        </div>
-      </div>
-    </div>
+    {% if not academy_host %}{{ controls.shortcuts() }}{% endif %}
 
     <!-- Row 2: Editing Tools, Track Rack + Mixer, Synth Tone Strip, Tempo & Timing -->
     <div class="ms-overall-tools" role="group" aria-label="Editing, Tracks, Tone, and Timing">
+      {% if academy_host %}<div id="studio-edit" class="studio-panel" hidden>{% endif %}
       <div class="ms-bar-box">
         <div class="ms-tool-pills" role="group" aria-label="Score and Piano Roll Editing Tools">
           <button id="ms-roll-top-btn" type="button" class="oct-pill ms-top-pill" title="Rewind playhead to Bar 1, Beat 1">|&lt; Top</button>
@@ -217,6 +229,8 @@
         </div>
       </div>
 
+      {% if academy_host %}</div>
+      <div id="studio-tracks" class="studio-panel" hidden>{% endif %}
       <!-- Track Mixer & Inspector -->
       <div class="ms-bar-box">
         <div class="ms-ctrl-group">
@@ -296,6 +310,10 @@
         </span>
       </div>
 
+      {% if academy_host %}</div>
+      <div id="studio-timing" class="studio-panel" hidden>
+        <div class="ms-arrangement-controls" role="group" aria-label="Tempo, meter, key and bars">{{ controls.meter() }}</div>
+      {% endif %}
       <!-- Groove, Quantize, Metronome & Deterministic Score Cleaner -->
       <div class="ms-bar-box">
         <div class="ms-ctrl-group">
@@ -357,83 +375,12 @@
           <button id="ms-overdub-btn" type="button" class="oct-pill on">Overdub</button>
         </div>
       </div>
+      {% if academy_host %}</div>{% endif %}
     </div>
 
     <!-- Row 3: Interactive Stage (BPM / Meter / Key / Bars + Piano Roll / Sheet Music / Both + Playable Decks) -->
     <div class="ms-instrument">
-      <div class="ms-stage-top">
-        <div id="ms-view-switch" class="seg-pills" role="tablist" aria-label="Notation View Switcher">
-          <button type="button" class="seg-pill ms-view-btn on" data-ms-view="roll" role="tab" aria-selected="true">Piano roll</button>
-          <button type="button" class="seg-pill ms-view-btn" data-ms-view="sheet" role="tab" aria-selected="false">Sheet music</button>
-          <button type="button" class="seg-pill ms-view-btn" data-ms-view="split" role="tab" aria-selected="false">Both (Split)</button>
-        </div>
-
-        <div class="ms-arrangement-controls" role="group" aria-label="Tempo, Meter, Key, and Bars">
-          <label><span>BPM</span>
-            <input id="web-midi-bpm" class="ms-num-input" type="number" min="36" max="260" value="116">
-          </label>
-          <label><span>Meter</span>
-            <select id="ms-meter-only" class="ms-mini-select">
-              <option value="4/4" selected>4/4</option>
-              <option value="3/4">3/4 Waltz</option>
-              <option value="6/8">6/8 Compound</option>
-              <option value="9/8">9/8 Compound</option>
-              <option value="12/8">12/8 Ballad</option>
-              <option value="2/4">2/4</option>
-              <option value="5/4">5/4</option>
-            </select>
-          </label>
-          <label><span>Key</span>
-            <select id="web-midi-key" class="ms-mini-select">
-              <option value="auto" selected>Auto Key</option>
-              <option value="C">C Maj</option>
-              <option value="G">G Maj</option>
-              <option value="D">D Maj</option>
-              <option value="A">A Maj</option>
-              <option value="E">E Maj</option>
-              <option value="B">B Maj</option>
-              <option value="F#">F# Maj</option>
-              <option value="Db">Db Maj</option>
-              <option value="Ab">Ab Maj</option>
-              <option value="Eb">Eb Maj</option>
-              <option value="Bb">Bb Maj</option>
-              <option value="F">F Maj</option>
-              <option value="Am">A Min</option>
-              <option value="Em">E Min</option>
-              <option value="Bm">B Min</option>
-              <option value="F#m">F# Min</option>
-              <option value="C#m">C# Min</option>
-              <option value="G#m">G# Min</option>
-              <option value="Ebm">Eb Min</option>
-              <option value="Bbm">Bb Min</option>
-              <option value="Fm">F Min</option>
-              <option value="Cm">C Min</option>
-              <option value="Gm">G Min</option>
-              <option value="Dm">D Min</option>
-              <option value="pent">C Pent</option>
-            </select>
-          </label>
-          <label><span>Bars</span>
-            <select id="ms-bars-select" class="ms-mini-select">
-              <option value="4">4 bars</option>
-              <option value="8" selected>8 bars</option>
-              <option value="12">12 bars</option>
-              <option value="16">16 bars</option>
-              <option value="24">24 bars</option>
-              <option value="32">32 bars</option>
-              <option value="64">64 bars</option>
-              <option value="96">96 bars</option>
-              <option value="128">128 bars</option>
-              <option value="256">256 bars</option>
-            </select>
-          </label>
-          <button id="ms-freeplay-btn" type="button" class="oct-pill ms-freeplay-pill on" aria-pressed="true" title="When Freeplay is On, keys audition without writing until Record is pressed. Toggle Off to step-capture live notes.">Freeplay: On</button>
-          <button id="ms-keylights-btn" type="button" class="oct-pill ms-keylights-pill on" aria-pressed="true" title="Toggle Casio-style Right-Hand (Ruby) and Left-Hand (Cyan) LED key lights across the piano">Key Lights: On</button>
-          <button id="ms-learn-toggle-btn" type="button" class="oct-pill ms-learn-cta-pill" aria-pressed="false" title="Enter Casio Step-Up Lesson Mode: lights up piano keys and keyboard shortcuts and waits for you to hit the right notes">Learn to Play</button>
-        </div>
-      </div>
-
-      <p id="ms-freeplay-help" class="hint">Play keys, chord pads, or your MIDI keyboard to listen. Click <strong>Record</strong> (or switch <strong>Freeplay: Off</strong>) to write notes onto the score.</p>
+      {% if not academy_host %}{{ controls.playing_options() }}{% endif %}
 
       <!-- Dual Stage: Piano Roll + VexFlow Grand Staff Sheet Music -->
       <div id="ms-stage-dual" class="ms-stage-dual">
@@ -452,10 +399,10 @@
       <div class="ms-input-slot">
         <div class="ms-deck-head">
           <div class="ms-deck-tabs" role="group" aria-label="Playable Studio Instruments">
-            <button type="button" class="oct-pill ms-deck-tab on" data-ms-deck="keys" aria-controls="ms-keys-deck" aria-pressed="true">Piano &amp; Wheels</button>
-            <button type="button" class="oct-pill ms-deck-tab" data-ms-deck="chords" aria-controls="ms-chord-deck" aria-pressed="false">12 Chord Pads</button>
-            <button type="button" class="oct-pill ms-deck-tab" data-ms-deck="perc" aria-controls="ms-perc-deck" aria-pressed="false">Drums &amp; 16-Step</button>
-            <button type="button" class="oct-pill ms-deck-tab" data-ms-deck="vocal" aria-controls="ms-vocal-deck" aria-pressed="false">Melody Mic &amp; Lyrics</button>
+            <button type="button" class="oct-pill ms-deck-tab on" data-ms-deck="keys" aria-controls="ms-keys-deck" aria-pressed="true">{{ 'Piano' if academy_host else 'Piano & Wheels' }}</button>
+            <button type="button" class="oct-pill ms-deck-tab" data-ms-deck="chords" aria-controls="ms-chord-deck" aria-pressed="false">{{ 'Chords' if academy_host else '12 Chord Pads' }}</button>
+            <button type="button" class="oct-pill ms-deck-tab" data-ms-deck="perc" aria-controls="ms-perc-deck" aria-pressed="false">{{ 'Drums' if academy_host else 'Drums & 16-Step' }}</button>
+            <button type="button" class="oct-pill ms-deck-tab" data-ms-deck="vocal" aria-controls="ms-vocal-deck" aria-pressed="false">{{ 'Mic' if academy_host else 'Melody Mic & Lyrics' }}</button>
           </div>
           <div class="ms-session-readout">
             <span id="web-midi-badge" class="rec-badge on">Ready to play</span>
@@ -653,6 +600,8 @@
         </div>
 
         <!-- Piano Range, Scale Assist & Arpeggiator Bar -->
+        {% if academy_host %}<details class="studio-options" data-ms-options="keys">
+          <summary>Piano range and key settings</summary>{% endif %}
         <div class="ms-bar-box" data-ms-options="keys">
           <div id="ms-keys-oct-bar" class="piano-oct-group">
             <span class="toolbar-label">Octave</span>
@@ -686,6 +635,8 @@
           </div>
         </div>
 
+        {% if academy_host %}</details>
+        <details class="studio-options"><summary>Arpeggiator</summary>{% endif %}
         <div id="ms-performance-expression" class="ms-arp-bar" role="group" aria-label="Beat-Phase Arpeggiator">
           <span class="toolbar-label">Arpeggiator</span>
           <label class="ms-pair"><span class="toolbar-label">Pattern</span>
@@ -727,42 +678,23 @@
           <button id="ms-arp-latch" type="button" class="oct-pill" aria-pressed="false">Latch</button>
           <button id="ms-arp-finish-phrase" type="button" class="oct-pill on" aria-pressed="true" title="Finish the current phrase before switching chords">Finish phrase</button>
         </div>
+        {% if academy_host %}</details>{% endif %}
       </div>
+      {% if academy_host %}{{ controls.playing_options() }}{% endif %}
     </div>
 
+    {% if academy_host %}
+    <details class="studio-options">
+      <summary>Keyboard shortcuts and MIDI devices</summary>
+      {{ controls.midi_controls() }}
+      {{ controls.shortcuts() }}
+    {% else %}
     <!-- Row 4: Sticky Transport + Full .MIDI / .MID & Sheet Music Export Bar -->
     <div class="ms-sticky-transport" role="toolbar" aria-label="Transport and Exports">
-      <div class="ms-transport-left">
-        <button id="web-midi-play" type="button" class="button small-btn">Play</button>
-        <button id="web-midi-rec" type="button" class="button quiet small-btn">Record</button>
-        <button id="web-midi-stop" type="button" class="button quiet small-btn" disabled>Stop</button>
-        <button id="ms-top-btn" type="button" class="oct-pill" title="Rewind to Bar 1.1">|&lt; Top</button>
-        <span class="ms-transport-pos">
-          <span class="toolbar-label">Time</span>
-          <span id="web-midi-timer" class="clock" role="timer">0:00.0</span>
-        </span>
-      </div>
-
-      <div class="ms-transport-exports" role="group" aria-label="Export MIDI, Sheet Music, Audio, and Share Link">
-        <button id="ms-export-btn" type="button" class="button small-btn" title="Export Format-1 Multi-Track .midi (480 PPQ)">Export .MIDI</button>
-        <button id="ms-export-mid-btn" type="button" class="oct-pill" title="Export Format-1 Multi-Track .mid (480 PPQ)">Export .MID</button>
-        <button id="ms-export-backing-btn" type="button" class="oct-pill" title="Export Harmony, Bass &amp; Drums Backing .midi (no lead)">Harmony .MIDI</button>
-        <select id="ms-export-sheet-fmt" class="ms-mini-select" aria-label="Sheet music and audio export format">
-          <option value="pdf" selected>Sheet Music: Vector PDF (.pdf)</option>
-          <option value="musicxml">Sheet Music: MusicXML 4.0 (.musicxml)</option>
-          <option value="mxl">Sheet Music: Compressed MusicXML (.mxl)</option>
-          <option value="svg">Sheet Music: Vector SVG (.svg)</option>
-          <option value="png">Sheet Music: Concert PNG (.png)</option>
-          <option value="abc">Lead Sheet: ABC Notation (.abc)</option>
-          <option value="wav">Audio: Stereo 16-Bit WAV (.wav)</option>
-          <option value="fmt0_mid">MIDI: Single-Track Format-0 (.mid)</option>
-          <option value="json">Project: Studio JSON (.json)</option>
-        </select>
-        <button id="ms-export-sheet-btn" type="button" class="button gold-btn small-btn">Export Sheet Music</button>
-        <button id="ms-share-btn" type="button" class="oct-pill" aria-describedby="ms-share-privacy">Create Share Link</button>
-      </div>
-      <p class="hint" id="ms-share-privacy">Create Share Link uploads your arrangement immediately, including names and lyrics. Anyone with the link can open and export it. <a href="/privacy#share-links">How sharing works</a></p>
+      {{ controls.transport() }}
+      {{ controls.exports() }}
     </div>
+    {% endif %}
 
     <!-- Row 5: USB / Bluetooth Hardware MIDI Controller Routing & Harmony Analysis -->
     <div id="ms-hw-drawer" class="ms-hw-drawer">
@@ -789,10 +721,14 @@
         </select>
         <button id="ms-midi-connect-btn" type="button" class="oct-pill">Scan MIDI Devices</button>
         {% if academy_host %}<a href="https://elemusic.studio/?studio=local" target="_blank" rel="noopener noreferrer">Open an earlier draft from elemusic.studio &#8599;</a>{% endif %}
-        <span id="ms-draft-status" class="draft-status" role="status">Auto-saved locally in browser</span>
+        {% if not academy_host %}<span id="ms-draft-status" class="draft-status" role="status">Auto-saved locally in browser</span>{% endif %}
       </div>
       <p id="ms-conditioning-preview" class="ms-cond-readout">Arrangement · 116 BPM 4/4 | Key: C | Play keys, stamp chords, or import sheet music.</p>
     </div>
+    {% if academy_host %}
+    </details>
+    <span id="ms-draft-status" class="draft-status" role="status">Auto-saved locally in browser</span>
+    {% endif %}
   </section>
 
   <section class="section-block" aria-label="Free music lessons and games">
@@ -992,6 +928,6 @@
 <script src="/static/app/sheetmusic.js?v=b2fc1679ce18"></script>
 <script src="/static/app/part-score.js?v=8274a531b643"></script>
 <script src="/static/app/part-practice.js?v=644aedb982f1"></script>
-<script src="/static/app/free-studio.js?v=3862e7a8df4d"></script>
+<script src="/static/app/free-studio.js?v=a0aed57dbb47"></script>
 <script src="/static/app/retro-ringtones.js?v=438f9ffe33e7"></script>
 {% endblock %}

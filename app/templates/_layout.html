@@ -85,7 +85,7 @@
   <link rel="manifest" href="/manifest.json?v={{ version }}">
   <link rel="alternate" type="text/plain" title="Full Studio reference" href="/llms-full.txt">
   <link rel="alternate" type="text/plain" title="LLMs Summary" href="/llms.txt">
-  <link rel="stylesheet" href="/static/app/studio.css?v=f1f0079c64d1">
+  <link rel="stylesheet" href="/static/app/studio.css?v=1fd9a058cbbc">
   <link rel="stylesheet" href="/static/app/ele-social.css?v=bdf6f12ef3e4">
   <link rel="stylesheet" href="/static/app/part-practice.css?v=38bf97718af6">
   {% if jsonld %}
@@ -101,8 +101,10 @@
           <img class="brand-mark" src="/favicon.svg?v={{ version }}" alt="" width="26" height="26">
           <span>{{ 'eleMusic Academy' if academy_host else 'eleMusic Free MIDI Studio' }}</span>
         </a>
+        {% if not academy_host %}
         <span class="free-badge">100% FREE</span>
         <span class="zero-ai-badge">OPEN SOURCE EDITOR</span>
+        {% endif %}
       </div>
       <button id="studio-menu-button" class="studio-toggle button quiet small-btn" type="button"
               aria-controls="studio-navigation" aria-expanded="false" hidden>Menu</button>
@@ -114,18 +116,19 @@
         {% endif %}
         {{ kids_link("Kids games · 4 to 12", "nav-kids") }}
         {% if academy_host %}
+        <a class="nav-link nav-transcribe" href="{{ learning.TRANSCRIBE }}">Transcribe</a>
         <a class="nav-link" href="https://eletheory.com/courses">Academy courses</a>
         <a class="nav-link nav-scores" href="{{ learning.SCORES }}">Scores</a>
         {% else %}
         <a class="nav-link" href="/">MIDI Studio</a>
         <a class="nav-link" href="/practice-my-part">Part Practice</a>
-        {% endif %}
         <a class="nav-link" href="/learn-piano-online">Learn Piano</a>
         <a class="nav-link" href="/songbook">Songbook</a>
         <a class="nav-link" href="/pdf-sheet-music-to-midi">PDF to MIDI</a>
         <a class="nav-link" href="/choir-practice-tracks">Choir</a>
         <a class="nav-link" href="/about">About</a>
         <a class="nav-link" href="{{ github_repo_url }}" target="_blank" rel="noopener">GitHub</a>
+        {% endif %}
       </nav>
     </div>
   </header>
