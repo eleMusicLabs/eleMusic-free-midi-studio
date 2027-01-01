@@ -54,7 +54,9 @@
   <meta name="robots" content="{{ robots_meta | default('index, follow, max-image-preview:large, max-snippet:-1') }}">
   <meta name="google-site-verification" content="eiOZp_f6979h5U6YWIDKtOQ0HJSgGUzRENFWPLfwZMs">
   {% if not is_share_page %}<meta name="author" content="{{ company_legal }}">{% endif %}
-  <meta name="theme-color" content="#f6fbf6">
+  {% if not compact_editor %}<meta name="color-scheme" content="light dark">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d1015">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6fbf6">{% else %}<meta name="theme-color" content="#f6fbf6">{% endif %}
   {% if not omit_canonical %}<link rel="canonical" href="{{ canonical_url }}">{% endif %}
 
   {% set preview = practice_preview or (workflow and workflow.handoff_practice) %}
@@ -90,6 +92,7 @@
   <link rel="stylesheet" href="/static/app/studio.css?v=d3514634ac1e">
   <link rel="stylesheet" href="/static/app/ele-social.css?v=bdf6f12ef3e4">
   <link rel="stylesheet" href="/static/app/part-practice.css?v=d9f62b7d655b">
+  {% if not compact_editor %}<link rel="stylesheet" href="/static/app/system-appearance.css?v=8b4a8368b8a6">{% endif %}
   {% if jsonld %}
   <script type="application/ld+json">{{ jsonld | safe }}</script>
   {% endif %}

@@ -212,12 +212,21 @@ def test_guide_answers_and_contextual_links_match_the_visible_tool():
     assert "exact note-for-note voice separation" not in client.get("/satb-vocal-part-isolator").text
 
 
+def test_standalone_appearance_metadata():
+    for path in ("/?studio=local", "/songbook", GUIDE, "/terms", "/missing"):
+        page = client.get(path).text
+        assert "system-appearance.css?v=" in page
+        assert 'name="color-scheme" content="light dark"' in page
+        for scheme in ("light", "dark"):
+            assert f'name="theme-color" media="(prefers-color-scheme: {scheme})"' in page
+
+
 def test_practice_release_consistency():
     assert tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"] == __version__
     assert f'\nversion: "{__version__}"' in (ROOT / "CITATION.cff").read_text()
     home = client.get("/").text
     for asset in ("social-links.js", "free-studio.js", "sheetmusic.js", "part-score.js", "part-practice.js",
-                  "part-practice.css", "ele-social.css", "studio.css", "studio-disclosures.js"):
+                  "part-practice.css", "ele-social.css", "studio.css", "system-appearance.css", "studio-disclosures.js"):
         digest = hashlib.sha256((ROOT / "app/static/app" / asset).read_bytes()).hexdigest()
         assert asset + "?v=" + digest[:12] in home
     launch = hashlib.sha256((ROOT / "app/static/app/workflow-launch.js").read_bytes()).hexdigest()
@@ -230,6 +239,7 @@ def test_open_source_space_includes_free_rehearsal(tmp_path, monkeypatch):
     monkeypatch.setenv("ELEMUSIC_CREATE_PUBLIC", "1")
     export(tmp_path)
     page = (tmp_path / "index.html").read_text()
+    assert "system-appearance.css" not in page
     assert 'name="elemusic-api-origin" content="https://elemusic.studio"' in page
     assert page.count('name="robots"') == 1 and "noindex, follow" in page
     assert "eleMusic: Technology for Musicians" in page.split("<footer", 1)[1]
@@ -307,6 +317,7 @@ def test_academy_build_keeps_the_complete_editor_and_its_local_catalog(tmp_path)
 
     export(tmp_path, academy=True)
     page = (tmp_path / "studio/index.html").read_text()
+    assert "system-appearance.css" not in page
     assert 'rel="canonical" href="https://eletheory.com/studio"' in page
     assert 'property="og:url" content="https://eletheory.com/studio"' in page
     assert 'name="elemusic-api-origin" content="https://elemusic.studio"' in page

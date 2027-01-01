@@ -1,0 +1,264 @@
+/* Standalone Studio only. The embedded editor and its host supply their own palette. */
+:root {
+  color-scheme: light;
+  --bg: #f6fbf6;
+  --panel: #fffefa;
+  --panel-hi: #fff;
+  --panel-soft: #edf8f3;
+  --line: #bfdacf;
+  --line-soft: #d5e9e1;
+  --edge: #668c81;
+  --text: #153e40;
+  --muted: #40615d;
+  --accent: #096a59;
+  --accent-hi: #075448;
+  --accent-ink: #fff;
+  --accent-glow: #d6f6ea;
+  --gold: #ffdb76;
+  --gold-hi: #794405;
+  --gold-glow: #fff1c5;
+  --good: #11634d;
+  --warn: #824603;
+  --bad: #972343;
+  --danger-bg: #ffedf0;
+  --focus: #205cb1;
+  --shadow-lg: 0 4px #c7e1d7, 0 14px 34px #0b3d371c;
+  --lift: 0 3px #bdd9cf;
+  --primary-lift: 0 3px #06463e;
+  --dots: #10735110;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #0d1015;
+    --panel: #151c23;
+    --panel-hi: #202b33;
+    --panel-soft: #10171e;
+    --line: #364750;
+    --line-soft: #2b3941;
+    --edge: #78929b;
+    --text: #edf6f3;
+    --muted: #b6c9c8;
+    --accent: #8ddac4;
+    --accent-hi: #b5f3e1;
+    --accent-ink: #092821;
+    --accent-glow: #1d4641;
+    --gold: #ffdb76;
+    --gold-hi: #ffe19a;
+    --gold-glow: #433521;
+    --good: #8ae4ac;
+    --warn: #ffdb87;
+    --bad: #ffafbb;
+    --danger-bg: #472532;
+    --focus: #96ccff;
+    --shadow-lg: 0 14px 42px #0007;
+    --lift: 0 3px #091117;
+    --primary-lift: 0 3px #427769;
+    --dots: #98d8ba0d;
+  }
+}
+
+/* These components historically declared the entire light palette locally. */
+html :is(.site-header, .studio-hero, .page-shell > .section-block, .practice, .rt-modal,
+    .ms-top-command-bar, .ms-status-banner, .kbd-cheatsheet, .ms-songbook-drawer, .ms-learn-summary) {
+  color-scheme: inherit;
+  --bg: inherit;
+  --panel: inherit;
+  --panel-hi: inherit;
+  --panel-soft: inherit;
+  --line: inherit;
+  --line-soft: inherit;
+  --edge: inherit;
+  --text: inherit;
+  --muted: inherit;
+  --accent: inherit;
+  --accent-hi: inherit;
+  --accent-glow: inherit;
+  --accent-ink: inherit;
+  --gold: inherit;
+  --gold-hi: inherit;
+  --gold-glow: inherit;
+  --good: inherit;
+  --shadow-lg: inherit;
+}
+
+html { background-color: var(--bg); accent-color: var(--accent); }
+body:has(.studio-hero) {
+  background: radial-gradient(var(--dots) 1.4px, transparent 1.5px) 0 0/24px 24px var(--bg);
+}
+.site-header, .site-footer { background: var(--bg); }
+.site-header { background: color-mix(in srgb, var(--bg) 96%, transparent); }
+.site-header .nav-link:hover, a:not(.button, .oct-pill):hover { color: var(--text); }
+:is(.site-header, .studio-hero, .section-block, .rt-modal, .practice, .ms-status-banner) .button {
+  box-shadow: var(--primary-lift);
+}
+:is(.site-header, .studio-hero, .section-block, .rt-modal, .practice, .ms-status-banner) .button.quiet,
+:is(.rt-modal, .ms-top-command-bar, .ms-status-banner, .ms-learn-summary, .kbd-cheatsheet, .ms-songbook-drawer) .oct-pill:not(.on, .ms-learn-cta-pill),
+.practice .pr-quiet, .pr-modes button { box-shadow: var(--lift); }
+:is(.button, a.button).gold-btn:hover:not([disabled]),
+.practice .button.gold-btn:not(.quiet) { color: #523300; background: var(--gold); }
+:is(.site-header, .studio-hero) .button[aria-expanded=true]:hover { color: var(--accent-hi); }
+html :is(input[type=text], input[type=number], textarea, select, select.ms-mini-select) {
+  background-color: var(--panel-hi);
+  color: var(--text);
+}
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+select {
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+                    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+}
+:where(button, input, textarea, select):disabled,
+button.button[disabled], button.oct-pill[disabled], .practice button:disabled {
+  opacity: 1;
+  color: var(--muted);
+  background: var(--panel-soft);
+  border-color: var(--line-soft);
+  border-style: dashed;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+html body :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+.rt-modal .rt-file-label:has(+ input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The keys, note LEDs and the rehearsal score carry their own paired inks. */
+.workstation-shell { background: var(--panel); border-color: var(--line); }
+.ms-sticky-transport, .ms-hw-drawer, .ms-arp-bar, .ms-synth-strip,
+.ms-bar-box, .ms-sheet-toolbar, .ms-pos-pill, .ms-instrument, .seg-pills,
+.ms-chord-deck, .ms-perc-deck, .ms-vocal-deck, .oct-ribbon {
+  background: var(--panel-soft);
+  border-color: var(--line);
+}
+.ms-top-command-bar, .ms-sticky-transport { background: var(--panel-soft); }
+.ms-status-banner .danger-pill, .ms-keylights-pill.on {
+  color: var(--bad);
+  background: var(--danger-bg);
+  border-color: var(--bad);
+}
+.ms-status-banner.warn, .ms-status-banner.warn a { color: var(--warn); }
+.ms-top-command-bar .ms-songbook-pill[aria-expanded=true],
+.ms-top-command-bar #ms-kbd-help-btn[aria-expanded=true] { color: var(--gold-hi); }
+.ms-import-btn-accent, .ms-add-part-btn { color: var(--accent-hi); }
+.ms-cond-readout { background: var(--panel); color: var(--text); border-color: var(--line); }
+kbd { background: var(--gold-glow); color: var(--gold-hi); border-color: var(--line); }
+.wf-dropzone { background: var(--panel-soft); border-color: var(--edge); }
+.wf-dropzone-active { background: var(--accent-glow); border-color: var(--accent); }
+.wf-drop-title { color: var(--text); }
+.wf-status-msg { color: var(--warn); }
+.rt-modal::backdrop, .pr-dialog::backdrop { background: #020c13ad; }
+.piano-deck-tag { color: #fff; }
+.ms-status-banner :is(.button.quiet, .button.quiet:hover) {
+  background: var(--panel-hi);
+  color: var(--accent-hi);
+}
+
+@media not all and (prefers-color-scheme: dark) {
+  .button:not(.quiet, .gold-btn, [disabled]) { background: var(--accent); }
+  .button.gold-btn { background: var(--gold); border-color: #daaa48; }
+  .button.quiet, .oct-pill, .ms-track-pill, .ms-ms-btn:not(.solo-on,.mute-on),
+  .ms-track-cnt, .ms-chord-kbd, .ms-chord-stamp-btn {
+    background: var(--panel-hi);
+    color: var(--muted);
+    border-color: var(--line);
+  }
+  .ms-track-pill.armed, .seg-pill.on, .oct-pill.on, .ms-metro-pill.on.beat-flash,
+  #ms-arp-finish-phrase.on, #ms-chord-finish-phrase.on {
+    color: var(--accent-hi);
+    background: var(--accent-glow);
+    border-color: var(--accent);
+  }
+  .ms-track-dot { box-shadow: inset 0 0 0 1px #153e4088; }
+  .ms-track-pill.armed { box-shadow: 0 0 0 1px var(--accent); }
+  .ms-pos-pill, .ms-top-pill, .ms-freeplay-pill.on, .ms-sheet-export-pill,
+  .ms-songbook-pill, .ms-songbook-pill:hover, .ms-metro-pill.on.downbeat-flash,
+  .ms-clean-pill, .ms-clean-pill:hover:not([disabled]), #ms-arp-latch.on {
+    background: var(--gold-glow);
+    color: var(--gold-hi);
+    border-color: #c8a35b;
+  }
+  .danger-pill, .ms-keylights-pill.on, .ms-learn-cta-pill {
+    background: var(--danger-bg);
+    color: var(--bad);
+    border-color: #cf8495;
+  }
+  .ms-learn-cta-pill.on, .ms-learn-cta-pill:hover { background: var(--bad); color: white; }
+  .ms-beat-dot:not(.pulse) { background: var(--line); border-color: var(--edge); }
+  .ms-learn-bar, .ms-learn-prompt, .ms-learn-stat, .ms-learn-grade {
+    background: var(--panel);
+    border-color: var(--line);
+    color: var(--text);
+  }
+  .ms-learn-mode-btn.on, .ms-target-chip, .ms-learn-prompt-kicker,
+  .ms-learn-next-hint.coach-warn, .ms-learn-grade.miss { background: var(--danger-bg); color: var(--bad); }
+  .ms-target-chip.lh, .ms-target-chip.done, .ms-learn-grade.perfect { color: var(--good); }
+  .ms-learn-grade.good { color: var(--gold-hi); }
+  .rec-canvas, .ms-wheels-canvas, .ms-sheet-scroll:not(.dark-paper) { border-color: var(--line); }
+  .ms-chord-pad, .ms-drum-pad, .ms-step-cell {
+    color: var(--text);
+    border-color: var(--line);
+    background: var(--panel-hi);
+  }
+  .ms-chord-pad.borrowed { background: #f3edff; border-color: #cdbced; }
+  .ms-chord-pad.borrowed .ms-chord-roman { color: #654088; }
+  .ms-chord-pad.active, .ms-drum-pad.active { background: var(--accent-glow); border-color: var(--accent); }
+  .ms-chord-sym, .ms-step-lbl { color: var(--text); }
+  .ms-chord-notes, .ms-drum-pad small { color: var(--muted); }
+  .ms-step-cell.vel-1 { background: #83c5b0; }
+  .ms-step-cell.vel-2 { background: #d89c27; }
+  .ms-step-cell.vel-3 { background: var(--accent); }
+  .ms-step-cell.play-col { outline: 2px solid var(--focus); }
+}
+
+/* Change foreground and background together, including during playback. */
+.button, .wf-dropzone { transition-property: transform, filter; }
+.pop-key .kbd-hint, .pop-key .acc-sub { opacity: 1; }
+.pop-key.black .kbd-hint { color: #ffe79c; background: #0f172a; }
+html body .pop-key:focus-visible, html body .pr-system button:focus-visible { outline-offset: -3px; }
+.ms-input-slot { grid-template-columns: minmax(0, 1fr); }
+.ms-step-row { grid-template-columns: 6rem repeat(16, minmax(28px, 1fr)); }
+.ms-step-cell { height: 30px; }
+.ms-step-lbl { position: sticky; left: 0; background: var(--panel-soft); }
+.ms-drum-pad { overflow-wrap: anywhere; }
+.ms-pad-bank-head { flex-wrap: wrap; }
+#ms-word-edit {
+  flex: 1 1 21rem;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  line-height: 1.35;
+  resize: vertical;
+  field-sizing: content;
+}
+.ms-title-input:not(:focus) { text-overflow: ellipsis; }
+/* Leave room for the example attribution, keeping 16px while editing on mobile. */
+@media (max-width: 379px) {
+  .ms-project-fields input.ms-composer-input:not(:focus) { font-size: 13px; letter-spacing: -.02em; }
+}
+@media (min-width: 1100px) {
+  .ms-project-fields input.ms-composer-input { width: 21rem; }
+  .ms-project-fields #ms-title { width: 17rem; }
+}
+
+@media (prefers-color-scheme: dark) {
+  /* Practice engraves a single ink on transparent canvases, including lazy pages. */
+  .pr-paper { background: var(--panel-soft); color: var(--text); }
+  .pr-system canvas { filter: brightness(0) invert(.94); }
+  .pr-system + .pr-system { border-color: var(--line); }
+  .practice .pr-system button, .pr-measure span { color: var(--muted); }
+  .practice .pr-voice[aria-pressed=true] { background: #60ccaa35; color: var(--accent-hi); }
+  .pr-voice[aria-pressed=true]::after { background: #72e3cf1a; }
+  .pr-voice[aria-pressed=true]::before { border-color: var(--accent); }
+  .pr-measure[aria-current] span { background: var(--gold); color: #31230b; }
+  .pr-playhead { background: var(--gold); }
+}
+
+@media (display-mode: standalone) {
+  body { padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+                  env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+  .site-header { top: env(safe-area-inset-top, 0px); }
+  .ms-sticky-transport { bottom: env(safe-area-inset-bottom, 0px); }
+}

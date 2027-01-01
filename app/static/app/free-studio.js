@@ -8,6 +8,9 @@
 
   var classroom = document.documentElement.hasAttribute("data-classroom");
   const academyEditor = document.querySelector && document.querySelector("[data-academy-editor]");
+  // The standalone site follows the device. Embedded editors keep the host palette.
+  const darkScreen = !academyEditor && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+  function lightInstruments() { return !darkScreen || !darkScreen.matches; }
   var practice = null;
   var playbackGeneration = 0;
   var DOT = " \u00b7 ";
@@ -4071,16 +4074,17 @@
     var c = dom.byId("ms-wheels-canvas");
     if (!c || !c.getContext) { return; }
     var g = c.getContext("2d");
+    var light = lightInstruments();
     var w = c.width || 76, h = c.height || 184;
     g.clearRect(0, 0, w, h);
-    g.fillStyle = academyEditor ? "#e8f6ee" : "#080b10";
+    g.fillStyle = light ? "#e8f6ee" : "#080b10";
     g.fillRect(0, 0, w, h);
 
     function drawSlot(x, label, normVal, isBipolar, accentColor, valText) {
       var slotW = 24, slotY = 22, slotH = h - 42;
-      g.fillStyle = academyEditor ? "#d2e8df" : "#111720";
+      g.fillStyle = light ? "#d2e8df" : "#111720";
       g.fillRect(x, slotY, slotW, slotH);
-      g.strokeStyle = academyEditor ? "#93bdaf" : "#26323e";
+      g.strokeStyle = light ? "#93bdaf" : "#26323e";
       g.lineWidth = 1;
       g.strokeRect(x + 0.5, slotY + 0.5, slotW - 1, slotH - 1);
 
@@ -4100,26 +4104,26 @@
 
       var thumbH = 20;
       var thumbY = Math.max(slotY + 1, Math.min(slotY + slotH - thumbH - 1, slotY + (1 - normVal) * (slotH - thumbH)));
-      g.fillStyle = academyEditor ? "#ffffff" : "#222c37";
+      g.fillStyle = light ? "#ffffff" : "#222c37";
       g.fillRect(x + 2, thumbY, slotW - 4, thumbH);
       g.strokeStyle = accentColor;
       g.strokeRect(x + 2.5, thumbY + 0.5, slotW - 5, thumbH - 1);
       g.fillStyle = accentColor;
       g.fillRect(x + 4, thumbY + thumbH * 0.5 - 1, slotW - 8, 2);
 
-      g.fillStyle = academyEditor ? "#174442" : "#95a1ad";
+      g.fillStyle = light ? "#174442" : "#95a1ad";
       g.font = academyEditor ? "900 11px Nunito, sans-serif" : "700 9px ui-monospace, monospace";
       g.textAlign = "center";
       g.fillText(label, x + slotW * 0.5, 14);
-      g.fillStyle = academyEditor ? "#174442" : "#dce4ec";
+      g.fillStyle = light ? "#174442" : "#dce4ec";
       g.font = "600 8.5px ui-monospace, monospace";
       g.fillText(valText, x + slotW * 0.5, h - 6);
     }
 
     var bendNorm = Math.max(0, Math.min(1, ((webMidi.pitchBendSemis || 0) + 2) / 4));
     var modNorm = Math.max(0, Math.min(1, webMidi.modWheel || 0));
-    drawSlot(8, "BEND", bendNorm, true, academyEditor ? "#006956" : "#8fc1b5", (webMidi.pitchBendSemis >= 0 ? "+" : "") + (webMidi.pitchBendSemis || 0).toFixed(1));
-    drawSlot(44, "MOD", modNorm, false, academyEditor ? "#985900" : "#e5c467", Math.round(modNorm * 100) + "%");
+    drawSlot(8, "BEND", bendNorm, true, light ? "#006956" : "#8fc1b5", (webMidi.pitchBendSemis >= 0 ? "+" : "") + (webMidi.pitchBendSemis || 0).toFixed(1));
+    drawSlot(44, "MOD", modNorm, false, light ? "#985900" : "#e5c467", Math.round(modNorm * 100) + "%");
   }
 
   function startWebPitchBendSpring() {
@@ -4431,10 +4435,27 @@
   }
 
   var webSheetCtrl = null;
+  var paperChosen = false;
 
-  // Keep the Academy roll on the same paper as its controls without changing
-  // the track colors saved in a project or used by the standalone workstation.
-  const rollInk = academyEditor ? {
+  function displaySheetPaper(theme) {
+    var button = dom.byId("ms-sheet-paper-btn");
+    if (!webSheetCtrl || !button) { return; }
+    setSheetCls(button, "on", theme === "ivory");
+    button.textContent = theme === "ivory" ? "Paper: Ivory" : "Paper: Dark";
+    setSheetCls(dom.byId("ms-sheet-scroll"), "dark-paper", theme === "dark");
+    if (webSheetCtrl.state.themeName !== theme) { webSheetCtrl.setTheme(theme); }
+  }
+
+  function followScreen() {
+    // Do not rebuild the keyboard or reset a held note, selection, draft or transport.
+    drawWebWheelsCanvas();
+    drawWebPianoRoll();
+    if (!webMidi.vocalRecording) { drawVocalMicCanvas(null); }
+    if (!paperChosen) { displaySheetPaper(lightInstruments() ? "ivory" : "dark"); }
+  }
+
+  // Only the on-screen ink changes. Project and export track colors are stable.
+  const lightRollInk = {
     paper: "#fffefa", ruler: "#e2f4ec", sections: "#eff9f4", chords: "#f5f9ff", corner: "#d7eee5",
     scrubLabel: "#794405", sectionLabel: "#075448", chordLabel: "#285982", barLabel: "#153e40",
     sectionBox: "#c5eadc", sectionText: "#075448", override: "#824603",
@@ -4446,20 +4467,22 @@
     leftFace: "#075448", rightFace: "#972343", liveNote: "#975105", noteText: "#ffffff",
     playhead: "#c34625", backingAlpha: 0.72,
     tracks: ["#087461", "#295b9a", "#905600", "#ac4333", "#70449c", "#a53668", "#a34e15", "#18694b", "#245c84", "#126872"]
-  } : {
+  };
+  const darkRollInk = {
     paper: "#070a0e", ruler: "#0c131b", sections: "#101822", chords: "#0b1118", corner: "#080d13",
     scrubLabel: "#f5df97", sectionLabel: "#8fc1b5", chordLabel: "#9ec2e6", barLabel: "#b8c5d2",
     sectionBox: "rgba(143, 193, 181, 0.22)", sectionText: "#a8e0d2", override: "#f3dc99",
     blackRow: "#090c11", scaleRow: "#0e141c", otherRow: "#0b1016", litRow: "#345b53",
     octave: "#24303d", fourth: "#151d26", bar: "#2e3c4a", beat: "#1a232d", sub: "#121921",
-    drumHit: "#e5c467", drumDark: "#121820", drumLight: "#18202a", drumText: "#cfe3dc", drumPitch: "#6c7a88",
+    drumHit: "#e5c467", drumDark: "#121820", drumLight: "#18202a", drumText: "#cfe3dc", drumPitch: "#a0b1c1",
     whiteKey: "#d6dde4", blackKey: "#182028", keyFace: "#1f2933", litKey: "#8fc1b5", litFace: "#e5c467",
     octaveText: "#0c1821", pitchText: "#3a4652", leftKey: "#14e6c7", rightKey: "#ff3b5c",
     leftFace: "#0ea38c", rightFace: "#d92648", liveNote: "#f5d76e", noteText: "#061015",
-    playhead: "#f5d061", backingAlpha: 0.36
+    playhead: "#f5d061", backingAlpha: 0.58
   };
 
   function drawWebPianoRoll(playheadQOverride) {
+    var rollInk = lightInstruments() ? lightRollInk : darkRollInk;
     var secPerQ = 60 / getMsBpm();
     var loopOn = Boolean(dom.byId("ms-loop-btn") && dom.byId("ms-loop-btn").classList.contains("on"));
     var totalRollQ = Math.max(quartersPerBar(getMsMeter()), getMsBars() * quartersPerBar(getMsMeter()));
@@ -4617,7 +4640,7 @@
       var noteH = Math.max(4.5, rh - 1.1);
 
       function noteColor(track) {
-        return academyEditor ? rollInk.tracks[(track.tone || 0) % 10] : (track.color || "#8fc1b5");
+        return rollInk.tracks ? rollInk.tracks[(track.tone || 0) % 10] : (track.color || "#8fc1b5");
       }
 
       allTrackIds().forEach(function (tid) {
@@ -4854,6 +4877,7 @@
         };
       }
     });
+    if (!lightInstruments()) { displaySheetPaper("dark"); }
     return webSheetCtrl;
   }
 
@@ -6426,13 +6450,14 @@
     var c = dom.byId("ms-vocal-canvas");
     if (!c || !c.getContext) { return; }
     var g = c.getContext("2d");
+    var light = darkScreen && lightInstruments();
     var w = c.width || 520, h = c.height || 68;
-    g.fillStyle = "#06080b";
+    g.fillStyle = light ? "#edf8f3" : "#06080b";
     g.fillRect(0, 0, w, h);
-    g.strokeStyle = "#1d2732";
+    g.strokeStyle = light ? "#8eb3a9" : "#1d2732";
     g.beginPath(); g.moveTo(0, h * 0.5); g.lineTo(w, h * 0.5); g.stroke();
     if (!buf || !buf.length) { return; }
-    g.strokeStyle = "#8fc1b5";
+    g.strokeStyle = light ? "#096a59" : "#8fc1b5";
     g.lineWidth = 1.4;
     g.beginPath();
     var step = Math.max(1, Math.floor(buf.length / w));
@@ -8999,11 +9024,8 @@
       dom.byId("ms-sheet-paper-btn").addEventListener("click", function () {
         var ctrl = ensureWebSheetController();
         if (!ctrl) { return; }
-        var nextTheme = ctrl.state.themeName === "ivory" ? "dark" : "ivory";
-        setSheetCls(dom.byId("ms-sheet-paper-btn"), "on", nextTheme === "ivory");
-        dom.byId("ms-sheet-paper-btn").textContent = nextTheme === "ivory" ? "Paper: Ivory" : "Paper: Dark";
-        setSheetCls(dom.byId("ms-sheet-scroll"), "dark-paper", nextTheme === "dark");
-        ctrl.setTheme(nextTheme);
+        paperChosen = true;
+        displaySheetPaper(ctrl.state.themeName === "ivory" ? "dark" : "ivory");
       });
     }
     if (dom.byId("ms-sheet-layout-btn")) {
@@ -10069,6 +10091,10 @@
       if (entry.get("launch") === "handoff" && entry.get("practice") === "1") openPracticeHandoff("");
     }
 
+    if (darkScreen) {
+      if (darkScreen.addEventListener) { darkScreen.addEventListener("change", followScreen); }
+      else if (darkScreen.addListener) { darkScreen.addListener(followScreen); }
+    }
     if (window.ResizeObserver && dom.byId("web-midi-canvas")) {
       new ResizeObserver(function () { drawWebPianoRoll(); }).observe(dom.byId("web-midi-canvas"));
     }

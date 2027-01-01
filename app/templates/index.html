@@ -331,8 +331,13 @@
           <p class="hint" id="ms-key-help">Key signature changes the notation. Move the notes with a local edit below.</p>
           <div class="ms-ctrl-group">
             <label for="ms-word-edit">Edit in words</label>
+            {% if compact_editor %}
             <input type="text" class="ms-mini-select" id="ms-word-edit" maxlength="100" size="24" autocomplete="off"
                    aria-describedby="ms-edit-examples" placeholder="Transpose up 2 semitones">
+            {% else %}
+            <textarea id="ms-word-edit" rows="2" maxlength="100" autocomplete="off" enterkeyhint="go"
+                      aria-describedby="ms-edit-examples" placeholder="Transpose up 2 semitones"></textarea>
+            {% endif %}
             <button type="button" class="oct-pill" id="ms-review-edit">Review edit</button>
           </div>
           <p class="hint" id="ms-edit-examples">Try “transpose to A”, “down 2 semitones” or “set tempo to 96 BPM”. Combine a pitch change and tempo with “and”.</p>
@@ -982,6 +987,6 @@
 <script src="/static/app/sheetmusic.js?v=298300669fe4"></script>
 <script src="/static/app/part-score.js?v=599b79bf9691"></script>
 <script src="/static/app/part-practice.js?v=a24175105aaa"></script>
-<script src="/static/app/free-studio.js?v=5c0cade265d1"></script>
+<script src="/static/app/free-studio.js?v=3b763b34482a"></script>
 <script src="/static/app/retro-ringtones.js?v=9ec0ac053170"></script>
 {% endblock %}
