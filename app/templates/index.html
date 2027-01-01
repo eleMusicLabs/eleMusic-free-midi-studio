@@ -3,6 +3,12 @@
 {% block content %}
 {% import "_studio_controls.html" as controls with context %}
 <main id="main-content" class="page-shell" data-shared-slug="{{ shared_slug }}" data-draft-owner="free-midi-studio-v1"{% if compact_editor %} data-academy-editor{% endif %}>
+  {% if is_share_page %}
+  <section id="ms-share-unavailable" role="status"{% if shared_slug %} hidden{% endif %}>
+    <strong>This shared arrangement is unavailable.</strong>
+    <p>Ask the sender for a new link. Any music shown below comes from this browser or a Studio example.</p>
+  </section>
+  {% endif %}
   <section class="studio-hero" aria-label="Free MIDI Studio overview and quick exports">
     <div class="studio-hero-copy">
       {% if compact_editor %}
@@ -987,6 +993,6 @@
 <script src="/static/app/sheetmusic.js?v=298300669fe4"></script>
 <script src="/static/app/part-score.js?v=599b79bf9691"></script>
 <script src="/static/app/part-practice.js?v=a24175105aaa"></script>
-<script src="/static/app/free-studio.js?v=3b763b34482a"></script>
+<script src="/static/app/free-studio.js?v=eb93f15237b8"></script>
 <script src="/static/app/retro-ringtones.js?v=9ec0ac053170"></script>
 {% endblock %}

@@ -309,6 +309,9 @@ def test_score_clean_analyze_and_share_permalink() -> None:
 
     missing_share = client.get("/s/nonexistent-slug-99999")
     assert missing_share.status_code == 404
+    assert 'id="ms-share-unavailable" role="status">' in missing_share.text
+    assert 'id="ms-share-unavailable" role="status" hidden>' in sh_html.text
+    assert 'id="ms-share-unavailable"' not in client.get("/").text
     assert 'rel="canonical"' not in missing_share.text and 'property="og:url"' not in missing_share.text
 
     for share in (sh_html, missing_share):

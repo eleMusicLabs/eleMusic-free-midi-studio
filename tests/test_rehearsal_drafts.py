@@ -306,3 +306,29 @@ def test_undo_from_rehearsal_keeps_draft_and_allows_later_autosave(studio):
     page.reload()
     pw.expect(page.locator("#ms-title")).to_have_value(newer["snapshot"]["title"])
     assert _active(page) == newer
+
+
+def test_expired_share_explains_fallback_without_replacing_saved_score(studio, live_server_url):
+    page = studio
+    saved = _save(page)
+    original = _score(page)
+    notice = page.locator("#ms-share-unavailable")
+    response = page.goto(live_server_url + "/s/" + "f" * 24)
+    assert response.status == 404
+    pw.expect(notice).to_be_in_viewport()
+    pw.expect(notice).to_contain_text("Ask the sender for a new link")
+    _restored(page, original)
+    _unchanged(page, saved)
+
+    # The HTML can succeed just before a share disappears or its JSON fails.
+    share = page.request.get(live_server_url + "/api/templates/canon-in-d").json()["session"]
+    slug = page.request.post(live_server_url + "/api/share", data={"session": share}).json()["slug"]
+    assert page.goto(live_server_url + "/s/" + slug).status == 200
+    pw.expect(page.locator("#ms-title")).to_have_value(share["title"])
+    pw.expect(notice).to_be_hidden()
+    _unchanged(page, saved)
+    page.route("**/api/share/" + slug, lambda r: r.fulfill(status=404, json={"ok": False}))
+    page.reload()
+    pw.expect(notice).to_be_in_viewport()
+    _restored(page, original)
+    _unchanged(page, saved)

@@ -262,3 +262,70 @@ html body .pop-key:focus-visible, html body .pr-system button:focus-visible { ou
   .site-header { top: env(safe-area-inset-top, 0px); }
   .ms-sticky-transport { bottom: env(safe-area-inset-bottom, 0px); }
 }
+
+#ms-share-unavailable {
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  background: var(--gold-glow);
+  color: var(--gold-hi);
+  border: 1px solid var(--gold-hi);
+  border-radius: 14px;
+}
+#ms-share-unavailable p { color: var(--text); margin: 4px 0 0; }
+#ms-key-help { margin-bottom: 8px; }
+#ms-word-edit { margin-inline: 2px; }
+@media (min-width: 621px) and (max-height: 520px) {
+  .pr-reader .pr-track label { gap: 4px; }
+  .practice .pr-reader .pr-track select { padding-inline: 7px 20px; }
+  .pr-reader #ms-practice-edit { padding-inline: 7px; }
+}
+#ms-learn-skip-btn { white-space: nowrap; }
+.data-table td { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  /* Keep the column headings available to assistive technology when rows stack. */
+  .product-comparison thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .product-comparison :is(table, tbody, tbody tr, td) { display: block; }
+  .product-comparison tbody tr {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--panel-soft);
+    padding: 12px;
+    margin-bottom: 10px;
+  }
+  .product-comparison td { border: 0; padding: 4px 0; }
+  .product-comparison td:first-child { font-size: 1rem; }
+  .product-comparison td::before { display: block; font-weight: 700; color: var(--muted); }
+  .product-comparison td:nth-child(2)::before { content: "Access" / ""; }
+  .product-comparison td:nth-child(3)::before { content: "Best for" / ""; }
+}
+
+/* WebKit's native dark tracks disappear into the panel behind the thumb. */
+@media (prefers-color-scheme: dark) {
+  @supports selector(input::-webkit-slider-runnable-track) {
+    input[type=range] {
+      -webkit-appearance: none;
+      background: transparent;
+    }
+    input[type=range]::-webkit-slider-runnable-track {
+      background: var(--edge);
+      border-radius: 6px;
+      height: 6px;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      margin-top: -6px;
+      border: 2px solid var(--panel-soft);
+      border-radius: 50%;
+      background: var(--accent);
+    }
+  }
+  .ms-step-cell:not(.vel-1, .vel-2, .vel-3) { border-color: var(--edge); }
+}

@@ -80,3 +80,34 @@ def test_switch_during_edit_and_keep_chosen_paper(live_server_url, engine, width
             assert play.evaluate("""el => getComputedStyle(el).backgroundColor ===
                 getComputedStyle(document.querySelector('#web-midi-stop')).backgroundColor""")
             assert not errors
+
+
+@pytest.mark.parametrize("engine", ["chromium", "webkit"])
+def test_scan_timing_and_unedited_excerpt(live_server_url, engine):
+    with pw.sync_playwright() as driver, getattr(driver, engine).launch() as browser:
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.goto(live_server_url + "/?studio=local")
+        page.wait_for_function("() => /[1-9]/.test(document.querySelector('#web-midi-notes').textContent)")
+        page.set_input_files("#ms-import-file", Path(__file__).parent / "fixtures/local_pdf/piano-scan.pdf")
+        pw.expect(page.locator("#ms-status-banner-text")).to_contain_text("Verify every part", timeout=30000)
+        pw.expect(page.locator("#ms-q-strength")).to_have_value("100")
+        pw.expect(page.locator("#ms-swing")).to_have_value("50")
+        pw.expect(page.locator("#ms-range-to")).to_have_value("2")
+        main = download(page)
+        notes, quarters = decode(download(page, "#ms-range-export"))
+        assert len(notes) == 8 and quarters == 6
+        assert decode(main)[0] == notes
+        assert download(page) == main
+        page.select_option("#ms-q-strength", "65")
+        page.select_option("#ms-swing", "58")
+        page.fill("#ms-range-to", "1")
+        switch(page, "dark")
+        page.fill("#web-midi-bpm", "96")
+        page.locator("#web-midi-bpm").blur()
+        pw.expect(page.locator("#ms-range-to")).to_have_value("1")
+        assert decode(download(page, "#ms-range-export"))[1] == 3
+        page.click("#web-midi-undo")
+        switch(page, "light")
+        pw.expect(page.locator("#ms-range-to")).to_have_value("1")
+        pw.expect(page.locator("#ms-q-strength")).to_have_value("65")
+        pw.expect(page.locator("#ms-swing")).to_have_value("58")

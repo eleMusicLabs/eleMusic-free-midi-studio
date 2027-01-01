@@ -4356,7 +4356,18 @@
     return [{ beat_q: 0, symbol: whole.symbol, override: false }];
   }
 
+  var excerptEdited = false;
   function updateConditioningPreview() {
+    if (!academyEditor && dom.byId("ms-edit-tools")) {
+      // Reflect the engine's existing fallbacks when a file or older draft has no
+      // matching percentage option. Do not dispatch change or requantize the take.
+      if (!dom.byId("ms-q-strength").value) { dom.byId("ms-q-strength").value = "100"; }
+      if (!dom.byId("ms-swing").value) { dom.byId("ms-swing").value = "50"; }
+      if (!excerptEdited) {
+        var pickup = printedPickup();
+        dom.byId("ms-range-to").value = String(Math.min(4, pickup ? pickup.bars : getMsBars()));
+      }
+    }
     rememberTiming();
     if (!rangeFrame && dom.byId("ms-edit-tools")) {
       rangeFrame = raf(function () {
@@ -8497,7 +8508,10 @@
     if (!tools) return;
     bindWordEditor();
     ["ms-range-from", "ms-range-to"].forEach(function (id) {
-      dom.byId(id).addEventListener("input", previewMidiRange);
+      dom.byId(id).addEventListener("input", function () {
+        excerptEdited = true;
+        previewMidiRange();
+      });
     });
     dom.byId("ms-range-export").addEventListener("click", exportMidiRange);
     var timingButton = document.querySelector('[aria-controls="studio-timing"]');
@@ -10133,7 +10147,22 @@
         finishStartupLearn();
         return;
       }
+      function openLocalScore() {
+        if (snapshotHasDraft(savedSnap)) {
+          restoreSnapshot(savedSnap, true);
+          showDraftStatus("Restored local draft");
+          finishStartupLearn();
+        } else {
+          Promise.resolve(loadTemplateById("ode-to-joy", { startup: true, skipUndo: true, suppressDraft: true, silent: true })).then(finishStartupLearn);
+        }
+      }
       if (sharedSlug) {
+        function unavailableShare() {
+          if (startupScoreSuperseded) { return; }
+          var notice = dom.byId("ms-share-unavailable");
+          if (notice) { notice.hidden = false; }
+          openLocalScore();
+        }
         fetch(apiUrl("/api/share/" + encodeURIComponent(sharedSlug)))
           .then(function (r) { return r.json(); })
           .then(function (data) {
@@ -10142,25 +10171,16 @@
               applyImportedWebSession(data.session, { skipUndo: true, suppressDraft: true });
               setWebMsViewKind("split");
               showStatusBanner("Opened shared arrangement: " + data.session.title, { autoHideMs: 6000 });
+              finishStartupLearn();
             } else {
-              loadTemplateById("ode-to-joy", { startup: true, skipUndo: true, suppressDraft: true, silent: true });
+              unavailableShare();
             }
-            finishStartupLearn();
           })
-          .catch(function () {
-            loadTemplateById("ode-to-joy", { startup: true, skipUndo: true, suppressDraft: true, silent: true });
-            finishStartupLearn();
-          });
+          .catch(unavailableShare);
         return;
       }
 
-      if (snapshotHasDraft(savedSnap)) {
-        restoreSnapshot(savedSnap, true);
-        showDraftStatus("Restored local draft");
-        finishStartupLearn();
-      } else {
-        Promise.resolve(loadTemplateById("ode-to-joy", { startup: true, skipUndo: true, suppressDraft: true, silent: true })).then(finishStartupLearn);
-      }
+      openLocalScore();
     });
   }
 

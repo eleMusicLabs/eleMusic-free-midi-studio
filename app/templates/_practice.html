@@ -27,7 +27,11 @@
         </div>
         <div id="ms-practice-coach" class="pr-sub" hidden>
           <button type="button" class="pr-quiet" id="ms-practice-crossing">Set up Alto · bars 5 and 6 at 75%</button>
+          {% if compact_editor %}
           <span>Press Play. Try Without me next. On beat 3 you still hear G from Soprano. Start at bar 4 to hear the lead-in.</span>
+          {% else %}
+          <span>Choose Set up Alto, then press Play. For a lead-in, change the first loop bar to 4. Try Without me to hear the Soprano part play the same G on beat 3 of bar 5.</span>
+          {% endif %}
         </div>
         <div class="pr-modes" role="group" aria-label="Practice mix">
           <button type="button" data-practice-mix="solo">My part only</button>
