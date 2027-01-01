@@ -280,7 +280,7 @@ html body .pop-key:focus-visible, html body .pr-system button:focus-visible { ou
   .pr-reader #ms-practice-edit { padding-inline: 7px; }
 }
 #ms-learn-skip-btn { white-space: nowrap; }
-.data-table td { overflow-wrap: anywhere; }
+.product-comparison td { overflow-wrap: anywhere; }
 @media (max-width: 760px) {
   /* Keep the column headings available to assistive technology when rows stack. */
   .product-comparison thead {
