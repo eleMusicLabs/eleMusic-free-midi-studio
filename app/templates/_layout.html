@@ -47,7 +47,6 @@
 <head>
   <meta charset="utf-8">
   {% if diagnostics_enabled %}<script src="/static/app/studio-diagnostics.js?v=594dc9c9847e"></script>{% endif %}
-  {% if academy_entry %}<script src="/static/app/academy-entry.js?v=2246fc171610" data-destination="{{ academy_entry }}"></script>{% endif %}
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ page_title }}</title>
   <meta name="description" content="{{ page_description }}">
@@ -89,15 +88,22 @@
   <link rel="manifest" href="/manifest.json?v={{ version }}">
   <link rel="alternate" type="text/plain" title="Full Studio reference" href="/llms-full.txt">
   <link rel="alternate" type="text/plain" title="LLMs Summary" href="/llms.txt">
-  <link rel="stylesheet" href="/static/app/studio.css?v=d3514634ac1e">
+  <link rel="stylesheet" href="/static/app/studio.css?v=83d07b16fbaf">
   <link rel="stylesheet" href="/static/app/ele-social.css?v=bdf6f12ef3e4">
   <link rel="stylesheet" href="/static/app/part-practice.css?v=d9f62b7d655b">
   {% if not compact_editor %}<link rel="stylesheet" href="/static/app/system-appearance.css?v=55aa5dd5de22">{% endif %}
+  {% if academy_entry %}<script src="/static/app/academy-entry.js?v=71c27cb23321" data-destination="{{ academy_entry }}"></script>{% endif %}
   {% if jsonld %}
   <script type="application/ld+json">{{ jsonld | safe }}</script>
   {% endif %}
 </head>
 <body>
+  {% if academy_entry %}
+  <div id="academy-recovery" hidden>
+    <a href="{{ academy_entry }}">Open Free Studio in Academy</a>
+    <a href="/?studio=local">Open the local editor</a>
+  </div>
+  {% endif %}
   <a class="skip-link" href="#main-content">Skip to main content</a>
   <header class="site-header">
     <div class="header-inner">

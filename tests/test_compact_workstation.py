@@ -164,9 +164,10 @@ def test_academy_entry_leaves_drafts_and_local_handoffs_on_their_original_site(e
                     return route.fulfill(body="academy", content_type="text/plain")
                 if route.request.url == origin + "/seed":
                     return route.fulfill(body="seed", content_type="text/html")
-                if route.request.resource_type == "document" or "academy-entry.js" in route.request.url:
+                if route.request.resource_type in ("document", "stylesheet") or "academy-entry.js" in route.request.url:
                     response = client.get(route.request.url)
-                    return route.fulfill(body=response.content, content_type=response.headers["content-type"])
+                    return route.fulfill(body=response.content, content_type=response.headers["content-type"],
+                                         headers={"Content-Security-Policy": response.headers["content-security-policy"]})
                 route.fulfill(body="", status=204)
             page.route("**/*", serve)
             page.goto(origin + "/?utm_source=example#ms-keys-deck", wait_until="commit")
@@ -185,6 +186,50 @@ def test_academy_entry_leaves_drafts_and_local_handoffs_on_their_original_site(e
             page.goto(origin + "/", wait_until="networkidle")
             assert page.url == origin + "/"
             assert page.locator('a[href="' + academy + '"]').count() > 0
+            assert page.locator("#ms-play-a-song").is_visible()
+
+            # Hold the draft decision through page load and simulate the error
+            # that follows aborting a new database on a first visit.
+            visits = []
+            page.on("request", lambda request: visits.append(request.url) if request.url.startswith(academy) else None)
+            page.add_init_script("""(() => {
+              indexedDB.open = () => window.check = {transaction: {abort() {}}};
+            })()""")
+            page.goto(origin + "/?practice=1", wait_until="load")
+            button = page.locator("#ms-play-a-song")
+            assert button.evaluate("el => el.offsetWidth > 0")
+            assert not button.is_visible()
+            with page.expect_request(academy + "?practice=1"):
+                # Read in the same task as the expected abort. Playwright normally
+                # waits for a pending navigation before evaluating a new locator.
+                assert page.evaluate("""() => {
+                  check.onupgradeneeded();
+                  check.onerror?.();
+                  return ["#ms-play-a-song", ".site-header"].every(selector =>
+                    getComputedStyle(document.querySelector(selector)).visibility === "hidden");
+                }""")
+            page.wait_for_url(academy + "?practice=1")
+
+            for cancel in ("check.onblocked()", "check.onerror()", "window.dispatchEvent(new Event('wheel'))"):
+                page.goto(origin + "/")
+                assert not button.is_visible()
+                page.evaluate(cancel)
+                assert button.is_visible()
+                page.evaluate("check.onupgradeneeded()")
+                assert button.is_visible()
+                assert visits == [academy + "?practice=1"]
+            # An unresponsive storage request must release the editor, even if a
+            # "no draft" callback subsequently arrives.
+            page.goto(origin + "/")
+            assert not button.is_visible()
+            pw.expect(button).to_be_visible(timeout=5000)
+            page.evaluate("check.onupgradeneeded()")
+            assert button.is_visible()
+            assert visits == [academy + "?practice=1"]
+            for path in ("/?studio=local", "/?launch=handoff", "/#local"):
+                page.goto(origin + path)
+                assert button.is_visible()
+                assert not page.evaluate("Boolean(window.check)")
 
 
 @pytest.mark.parametrize("engine", ["chromium", "webkit"])

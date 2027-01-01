@@ -58,6 +58,25 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Only the synchronous entry script can opt into this state. Keep measurements
+   intact for draft recovery, and leave the page usable without JavaScript. */
+html[data-academy-entry] body,
+html[data-academy-entry] dialog::backdrop {
+  visibility: hidden;
+}
+
+#academy-recovery:not([hidden]) {
+  display: flex;
+  visibility: visible;
+  position: fixed;
+  inset: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  background: var(--bg);
+}
+
 body {
   margin: 0;
   min-height: 100vh;

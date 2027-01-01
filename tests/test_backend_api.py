@@ -980,6 +980,10 @@ def test_academy_handoff_only_accepts_public_actions_and_drops_incoming_identifi
 
     academy = "https://eletheory.com/studio"
     assert entry("/") == academy
+    html = client.get("/", headers={"Host": "elemusic.studio"}).text
+    digest = sha256((ROOT_DIR / "app/static/app/academy-entry.js").read_bytes()).hexdigest()[:12]
+    script = f'<script src="/static/app/academy-entry.js?v={digest}" data-destination="{academy}"></script>'
+    assert html.index("system-appearance.css") < html.index(script) < html.index("</head>")
     assert entry("/?utm_source=foo&gclid=private") == academy
     assert entry("/?song=ode-to-joy&learn=1&utm_id=private") == academy + "?song=ode-to-joy&learn=1"
     assert entry("/?practice=1") == academy + "?practice=1"
