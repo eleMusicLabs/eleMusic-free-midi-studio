@@ -1442,7 +1442,7 @@
           ctx2d.font = "700 9.5px ui-sans-serif, -apple-system, Helvetica, Arial, sans-serif";
           var secW = ctx2d.measureText(secLabel).width + 10;
           var secX = curX + (localIdx === 0 ? 18 : 14);
-          var secY = topLineY - 37;
+          var secY = topLineY - (layoutOpts.separateChordLabels ? 39 : 37);
           ctx2d.fillStyle = theme.sectionBg;
           ctx2d.fillRect(secX, secY, secW, 14);
           ctx2d.strokeStyle = theme.sectionBorder;
@@ -1644,7 +1644,8 @@
             var cx = Math.max(curX + 18, interpolateXForTick(cleanAnchors, cTick));
             if (cx >= lastChordRightX) {
               ctx2d.fillStyle = theme.chordInk;
-              ctx2d.fillText(ce.symbol, cx - 2, topLineY - 19);
+              // Leave the rehearsal box above and beat numbers below the chord.
+              ctx2d.fillText(ce.symbol, cx - 2, topLineY - (layoutOpts.separateChordLabels ? 13 : 19));
               lastChordRightX = cx + ctx2d.measureText(ce.symbol).width + 6;
             }
           }
@@ -2523,7 +2524,8 @@
           themeName: state.themeName,
           showHeader: state.layoutKind === "page",
           compact: state.layoutKind === "strip",
-          interactivePrompts: true
+          interactivePrompts: true,
+          separateChordLabels: host.standaloneEditor
         });
         state.cacheKey = key;
         state.engraved = directEngraved;
@@ -2543,7 +2545,8 @@
         themeName: state.themeName,
         showHeader: state.layoutKind === "page",
         compact: state.layoutKind === "strip",
-        interactivePrompts: true
+        interactivePrompts: true,
+        separateChordLabels: host.standaloneEditor
       });
       octx.restore();
 

@@ -88,6 +88,9 @@ def test_scan_timing_and_unedited_excerpt(live_server_url, engine):
         page = browser.new_page(viewport={"width": 390, "height": 844})
         page.goto(live_server_url + "/?studio=local")
         page.wait_for_function("() => /[1-9]/.test(document.querySelector('#web-midi-notes').textContent)")
+        # A custom range belongs to this score, not to its replacement.
+        page.fill("#ms-range-to", "8")
+        pw.expect(page.locator("#ms-range-to")).to_have_value("8")
         page.set_input_files("#ms-import-file", Path(__file__).parent / "fixtures/local_pdf/piano-scan.pdf")
         pw.expect(page.locator("#ms-status-banner-text")).to_contain_text("Verify every part", timeout=30000)
         pw.expect(page.locator("#ms-q-strength")).to_have_value("100")

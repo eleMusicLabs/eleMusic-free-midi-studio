@@ -4357,6 +4357,12 @@
   }
 
   var excerptEdited = false;
+  function resetExcerptForNewScore() {
+    if (academyEditor || !dom.byId("ms-range-from")) { return; }
+    excerptEdited = false;
+    dom.byId("ms-range-from").value = "1";
+  }
+
   function updateConditioningPreview() {
     if (!academyEditor && dom.byId("ms-edit-tools")) {
       // Reflect the engine's existing fallbacks when a file or older draft has no
@@ -4728,6 +4734,7 @@
     if (webSheetCtrl) { return webSheetCtrl; }
     if (!window.EleSheetLive) { return null; }
     webSheetCtrl = window.EleSheetLive.createController({
+      standaloneEditor: !academyEditor,
       getCanvas: function () { return dom.byId("ms-sheet-canvas"); },
       getScrollBox: function () { return dom.byId("ms-sheet-scroll"); },
       getActiveTool: function () { return webMidi.rollTool || "draw"; },
@@ -7736,6 +7743,7 @@
       renderWebPianoKeys();
       renderChordPads();
       renderStepSequencerGrid();
+      resetExcerptForNewScore();
       syncWebMidiReadout(null);
       updateConditioningPreview();
       if (webSheetCtrl) {
@@ -8150,6 +8158,7 @@
     webMidi.practicePickup = null;
     webMidi.activeTemplateId = "";
     webMidi.userShrankBars = false;
+    resetExcerptForNewScore();
     if (dom.byId("ms-title")) { dom.byId("ms-title").value = "Untitled Arrangement"; }
     if (dom.byId("ms-composer")) { dom.byId("ms-composer").value = ""; }
     if (dom.byId("web-midi-bpm")) { dom.byId("web-midi-bpm").value = "120"; }
