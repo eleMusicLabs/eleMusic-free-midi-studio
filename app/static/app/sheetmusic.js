@@ -2628,6 +2628,7 @@
 
       /* 1. Highlight sounding notes + Casio Learn Target / Latched Noteheads + Score Keycap Badges */
       var targetLabelQueue = [];
+      var learnTopMargin = 76;
       for (var i = 0; i < eng.noteHits.length; i++) {
         var nh = eng.noteHits[i];
         var isSounding = nh.live
@@ -2731,7 +2732,10 @@
             // Keep Learn prompts above the bar number and rehearsal label.
             var keycapOffset = host.standaloneEditor ? 57 : 34;
             py = mRectForHit.trebleTopY - (item.active ? (keycapOffset + activeStackTreble * 15) : keycapOffset - 2);
-            if (item.active) { activeStackTreble += 1; }
+            if (item.active) {
+              activeStackTreble += 1;
+              learnTopMargin = Math.max(learnTopMargin, mRectForHit.trebleTopY - py + 4);
+            }
             lastRightTreble = Math.max(lastRightTreble, px + pw);
           } else {
             if (!item.active && px < lastRightBass + 3) { continue; }
@@ -2829,7 +2833,7 @@
         if (scrollBox && scrollBox.clientHeight && (state.focusCurrentMeasure || isTransportActive || snap.hasLiveHeld || (learnOv && learnOv.active))) {
           if (state.focusCurrentMeasure || mRect.systemIndex !== state.lastAutoScrollSys) {
             var scaleY = canvasEl.clientHeight / Math.max(1, eng.height);
-            var staffTop = (mRect.trebleTopY - (host.standaloneEditor && learnOv && learnOv.active ? 76 : 54)) * scaleY;
+            var staffTop = (mRect.trebleTopY - (host.standaloneEditor && learnOv && learnOv.active ? learnTopMargin : 54)) * scaleY;
             var staffBottom = (mRect.bassBottomY + 28) * scaleY;
             if (state.focusCurrentMeasure || staffTop < scrollBox.scrollTop || staffBottom > scrollBox.scrollTop + scrollBox.clientHeight) {
               scrollBox.scrollTop = Math.max(0, staffTop);

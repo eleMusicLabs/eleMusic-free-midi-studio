@@ -819,6 +819,7 @@
   /* ---- Undo / Redo & IndexedDB Local Draft Storage ---- */
 
   var startupScoreSuperseded = false;
+  var pendingShareDraft = null;
   var midiDraft = {
     db: null, ready: false, dirty: false, writing: false, timer: 0, suppressMark: false,
     revision: null, temporary: null
@@ -831,10 +832,18 @@
       midiDraft.revision !== null || midiDraft.dirty || midiDraft.writing);
   }
 
-  function beginTemporaryPractice(savedSnapshot) {
+  function beginTemporaryPractice() {
+    // An edit can arrive before the share request (or even the draft read) finishes.
+    // Nothing typed into that placeholder belongs to the saved project.
+    var savedSnapshot = pendingShareDraft;
+    if (savedSnapshot) {
+      pendingShareDraft = null;
+      midiDraft.dirty = false;
+    }
     var snap = savedSnapshot || captureUndoSnapshot();
     midiDraft.temporary = {
-      snapshot: snap, undo: webMidi.undoStack, redo: webMidi.redoStack, edited: false
+      snapshot: snap, undo: savedSnapshot ? [] : webMidi.undoStack,
+      redo: savedSnapshot ? [] : webMidi.redoStack, edited: false
     };
     // A pending timer, pagehide or write completion must only flush the original.
     clearTimeout(midiDraft.timer);
@@ -876,6 +885,10 @@
   function markMidiDraftChanged() {
     invalidateExport();
     if (midiDraft.suppressMark) { return; }
+    if (pendingShareDraft && !midiDraft.temporary) {
+      startupScoreSuperseded = true;
+      beginTemporaryPractice();
+    }
     if (midiDraft.temporary) {
       midiDraft.temporary.edited = true;
       return;
@@ -10169,6 +10182,9 @@
           setTimeout(function () { enterLearnMode("wait"); }, 60);
         }
       };
+      if (sharedSlug && !academyEditor && !midiDraft.temporary && snapshotHasDraft(savedSnap)) {
+        pendingShareDraft = savedSnap;
+      }
       if (startupScoreSuperseded) {
         if (midiDraft.dirty) {
           markMidiDraftChanged();
@@ -10190,6 +10206,7 @@
       if (sharedSlug) {
         function unavailableShare() {
           if (startupScoreSuperseded) { return; }
+          pendingShareDraft = null;
           var notice = dom.byId("ms-share-unavailable");
           if (notice) { notice.hidden = false; }
           openLocalScore();
@@ -10199,11 +10216,7 @@
           .then(function (data) {
             if (startupScoreSuperseded) { return; }
             if (data && data.ok && data.session) {
-              // Protect the recipient's local project through subsequent edits,
-              // not just during the initial import of the shared arrangement.
-              if (!academyEditor && !midiDraft.temporary && snapshotHasDraft(savedSnap)) {
-                beginTemporaryPractice(savedSnap);
-              }
+              if (pendingShareDraft) { beginTemporaryPractice(); }
               applyImportedWebSession(data.session, { skipUndo: true, suppressDraft: true });
               setWebMsViewKind("split");
               showStatusBanner("Opened shared arrangement: " + data.session.title, { autoHideMs: 6000 });

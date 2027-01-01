@@ -345,3 +345,25 @@ def test_expired_share_explains_fallback_without_replacing_saved_score(studio, l
     pw.expect(notice).to_be_in_viewport()
     _restored(page, original)
     _unchanged(page, saved)
+
+
+def test_slow_share_cannot_save_over_a_personal_draft(studio, live_server_url):
+    page = studio
+    saved = _save(page)
+    original = _score(page)
+    share = page.request.get(live_server_url + "/api/templates/canon-in-d").json()["session"]
+    slug = page.request.post(live_server_url + "/api/share", data={"session": share}).json()["slug"]
+    held = []
+    page.route("**/api/share/" + slug, lambda route: held.append(route))
+    with page.expect_request("**/api/share/" + slug):
+        page.goto(live_server_url + "/s/" + slug, wait_until="domcontentloaded")
+    page.fill("#ms-title", "Started typing before the shared score loaded")
+    _unchanged(page, saved)
+    assert len(held) == 1
+    held.pop().fulfill(json={"ok": True, "session": share})
+    page.wait_for_load_state("networkidle")
+    pw.expect(page.locator("#ms-title")).to_have_value("Started typing before the shared score loaded")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.click("#ms-practice-return", timeout=5000)
+    _restored(page, original)
+    _unchanged(page, saved)

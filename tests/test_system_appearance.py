@@ -169,3 +169,37 @@ def test_scan_timing_and_unedited_excerpt(live_server_url, engine):
         page.click("#ms-redo-btn")
         pw.expect(page.locator("#ms-range-from")).to_have_value("3")
         pw.expect(page.locator("#ms-range-to")).to_have_value("5")
+
+
+def test_learn_chord_cues_fit_after_following_a_new_system(live_server_url):
+    with pw.sync_playwright() as driver, driver.chromium.launch() as browser:
+        page = browser.new_page(viewport={"width": 960, "height": 720})
+        page.goto(live_server_url + "/?studio=local", wait_until="networkidle")
+        score = project(bars=12)
+        score["custom_parts"] = []
+        score["tracks"] = {"lead": {"notes": [
+            {"midi": pitch, "onset_q": start, "dur_q": 1, "velocity": 96}
+            for start, pitch in [(0, 72), (44, 72), (44, 76), (44, 79)]
+        ]}}
+        page.evaluate("p => window.eleMusicLoadMidiSession(p)", score)
+        page.click("[data-ms-view=sheet]")
+        page.click("#ms-learn-toggle-btn")
+        page.click("#ms-learn-skip-btn")
+        pw.expect(page.locator("#ms-learn-progress")).to_contain_text("Step 2 / 2")
+        # Inspect the painted red badges on the new system at their actual scroll offset.
+        page.wait_for_function("""() => {
+            const box = document.querySelector('#ms-sheet-scroll');
+            const c = document.querySelector('#ms-sheet-canvas');
+            if (!box.scrollTop) return false;
+            const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+            const rows = new Set();
+            for (let i = 0; i < px.length; i += 4) {
+                if (px[i] === 190 && px[i+1] === 18 && px[i+2] === 60)
+                    rows.add(Math.floor(i / (4*c.width)));
+            }
+            if (rows.size < 33) return false;
+            const rect = c.getBoundingClientRect();
+            const clip = box.getBoundingClientRect();
+            return rect.top + Math.min(...rows) * rect.height/c.height >= clip.top &&
+                   rect.top + Math.max(...rows) * rect.height/c.height <= clip.bottom;
+        }""", timeout=5000, polling=250)
