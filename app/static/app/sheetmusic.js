@@ -1428,12 +1428,17 @@
           ctx2d.fillRect(curX, topLineY - 38, barW, 14);
         }
 
-        /* Measure number at start of each system (or every bar in wide layout) */
+        /* Keep the bar number apart from beat one on a narrow interactive staff. */
+        var sectionOffset = localIdx === 0 ? 18 : 14;
         if (localIdx === 0 || barW >= 150) {
-          ctx2d.fillStyle = theme.barNumInk;
+          var barLabel = String(measure.barNumber);
+          ctx2d.fillStyle = layoutOpts.standaloneEditor ? theme.mutedInk : theme.barNumInk;
           ctx2d.textAlign = "left";
           ctx2d.font = (localIdx === 0 ? "italic 700 " : "500 ") + "9.5px Georgia, serif";
-          ctx2d.fillText(String(measure.barNumber), curX + 3, topLineY - 7);
+          if (layoutOpts.standaloneEditor) {
+            sectionOffset = Math.max(sectionOffset, 9 + ctx2d.measureText(barLabel).width);
+          }
+          ctx2d.fillText(barLabel, curX + 3, topLineY - (layoutOpts.standaloneEditor ? 28.5 : 7));
         }
 
         /* Rehearsal section box [INTRO], [VERSE], [CHORUS] in dedicated upper lane */
@@ -1441,7 +1446,7 @@
           var secLabel = measure.section.toUpperCase();
           ctx2d.font = "700 9.5px ui-sans-serif, -apple-system, Helvetica, Arial, sans-serif";
           var secW = ctx2d.measureText(secLabel).width + 10;
-          var secX = curX + (localIdx === 0 ? 18 : 14);
+          var secX = curX + sectionOffset;
           var secY = topLineY - (layoutOpts.standaloneEditor ? 39 : 37);
           ctx2d.fillStyle = theme.sectionBg;
           ctx2d.fillRect(secX, secY, secW, 14);
