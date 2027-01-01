@@ -1442,7 +1442,7 @@
           ctx2d.font = "700 9.5px ui-sans-serif, -apple-system, Helvetica, Arial, sans-serif";
           var secW = ctx2d.measureText(secLabel).width + 10;
           var secX = curX + (localIdx === 0 ? 18 : 14);
-          var secY = topLineY - (layoutOpts.separateChordLabels ? 39 : 37);
+          var secY = topLineY - (layoutOpts.standaloneEditor ? 39 : 37);
           ctx2d.fillStyle = theme.sectionBg;
           ctx2d.fillRect(secX, secY, secW, 14);
           ctx2d.strokeStyle = theme.sectionBorder;
@@ -1645,7 +1645,7 @@
             if (cx >= lastChordRightX) {
               ctx2d.fillStyle = theme.chordInk;
               // Leave the rehearsal box above and beat numbers below the chord.
-              ctx2d.fillText(ce.symbol, cx - 2, topLineY - (layoutOpts.separateChordLabels ? 13 : 19));
+              ctx2d.fillText(ce.symbol, cx - 2, topLineY - (layoutOpts.standaloneEditor ? 13 : 19));
               lastChordRightX = cx + ctx2d.measureText(ce.symbol).width + 6;
             }
           }
@@ -1661,7 +1661,7 @@
           var tTopY = topStave.getYForLine(0);
           var bBotY = botStave.getYForLine(4);
           ctx2d.save();
-          ctx2d.font = "600 8px ui-monospace, SFMono-Regular, Menlo, monospace";
+          ctx2d.font = (layoutOpts.standaloneEditor ? "600 9px" : "600 8px") + " ui-monospace, SFMono-Regular, Menlo, monospace";
           ctx2d.textAlign = "center";
           for (var bt = 0; bt < dispBeats; bt++) {
             var bx = interpolateXForTick(cleanAnchors, bt * beatStepTicks);
@@ -1674,7 +1674,11 @@
               ctx2d.lineTo(bx, bBotY);
               ctx2d.stroke();
             }
-            ctx2d.fillStyle = isDarkTheme ? (isStrongBeat ? "rgba(226,232,240,0.48)" : "rgba(148,163,184,0.34)") : (isStrongBeat ? "rgba(30,41,59,0.46)" : "rgba(71,85,105,0.34)");
+            if (layoutOpts.standaloneEditor) {
+              ctx2d.fillStyle = isStrongBeat ? theme.ink : theme.mutedInk;
+            } else {
+              ctx2d.fillStyle = isDarkTheme ? (isStrongBeat ? "rgba(226,232,240,0.48)" : "rgba(148,163,184,0.34)") : (isStrongBeat ? "rgba(30,41,59,0.46)" : "rgba(71,85,105,0.34)");
+            }
             ctx2d.fillText(String(bt + 1), bx, tTopY - 3.5);
           }
           ctx2d.restore();
@@ -2525,7 +2529,7 @@
           showHeader: state.layoutKind === "page",
           compact: state.layoutKind === "strip",
           interactivePrompts: true,
-          separateChordLabels: host.standaloneEditor
+          standaloneEditor: host.standaloneEditor
         });
         state.cacheKey = key;
         state.engraved = directEngraved;
@@ -2546,7 +2550,7 @@
         showHeader: state.layoutKind === "page",
         compact: state.layoutKind === "strip",
         interactivePrompts: true,
-        separateChordLabels: host.standaloneEditor
+        standaloneEditor: host.standaloneEditor
       });
       octx.restore();
 
@@ -2750,7 +2754,8 @@
       if (mRect) {
         var tickInBar = Math.max(0, Math.min(eng.scoreModel.meter.barTicks, (phQ - activeBarIdx * qPerBar) * TPQ));
         var phX = interpolateXForTick(mRect.anchors, tickInBar);
-        var topCursorY = mRect.trebleTopY - 22;
+        // The chord and beat labels occupy the space immediately above the staff.
+        var topCursorY = host.standaloneEditor ? mRect.trebleTopY : mRect.trebleTopY - 22;
         var botCursorY = mRect.bassBottomY + 14;
 
         /* Live Metronome Beat Sweep & Pulsing Beat Badge when Metronome is active */

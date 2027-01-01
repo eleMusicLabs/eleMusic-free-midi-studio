@@ -23,6 +23,18 @@ def canvas_ink(page, light):
         const [r, g, b, a] = ctx.getImageData(2, 2, 1, 1).data;
         return a === 255 && (light ? Math.min(r,g,b) > 180 : Math.max(r,g,b) < 60);
     })""", arg=light)
+    # The playhead must remain visible below the 52px bar, section and chord header.
+    assert page.evaluate("""light => {
+        const canvas = document.getElementById('web-midi-canvas');
+        const ctx = canvas.getContext('2d');
+        const ink = light ? [195, 70, 37] : [245, 208, 97];
+        const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        for (let i = 0; i < data.length; i += 4) {
+            if (data[i] === ink[0] && data[i+1] === ink[1] && data[i+2] === ink[2])
+                return i >= 52 * canvas.width * 4;
+        }
+        return false;
+    }""", light)
 
 
 @pytest.mark.parametrize("engine,width", [("chromium", 1366), ("webkit", 390)])

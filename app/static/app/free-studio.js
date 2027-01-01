@@ -4112,11 +4112,11 @@
       g.fillRect(x + 4, thumbY + thumbH * 0.5 - 1, slotW - 8, 2);
 
       g.fillStyle = light ? "#174442" : "#95a1ad";
-      g.font = academyEditor ? "900 11px Nunito, sans-serif" : "700 9px ui-monospace, monospace";
+      g.font = academyEditor ? "900 11px Nunito, sans-serif" : "700 11px ui-monospace, monospace";
       g.textAlign = "center";
       g.fillText(label, x + slotW * 0.5, 14);
       g.fillStyle = light ? "#174442" : "#dce4ec";
-      g.font = "600 8.5px ui-monospace, monospace";
+      g.font = academyEditor ? "600 8.5px ui-monospace, monospace" : "600 10px ui-monospace, monospace";
       g.fillText(valText, x + slotW * 0.5, h - 6);
     }
 
@@ -4715,12 +4715,20 @@
 
       if (phQ >= g.viewStartQ - 0.05 && phQ <= g.viewStartQ + g.viewSpanQ + 0.05) {
         var px = g.keyGutter + Math.max(0, Math.min(1, (phQ - g.viewStartQ) / g.viewSpanQ)) * g.gridW;
+        // Leave the bar, section and chord rows readable, including while paused.
+        var cursorTop = academyEditor ? 0 : g.headerH;
         ctx.strokeStyle = rollInk.playhead;
         ctx.lineWidth = 2.2;
-        ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, g.h - g.scrollH); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(px, cursorTop); ctx.lineTo(px, g.h - g.scrollH); ctx.stroke();
         ctx.fillStyle = rollInk.playhead;
         ctx.beginPath();
-        ctx.moveTo(px - 6.5, 1); ctx.lineTo(px + 6.5, 1); ctx.lineTo(px + 6.5, 11); ctx.lineTo(px, 19); ctx.lineTo(px - 6.5, 11);
+        ctx.moveTo(px - 6.5, cursorTop + 1);
+        ctx.lineTo(px + 6.5, cursorTop + 1);
+        if (academyEditor) {
+          ctx.lineTo(px + 6.5, 11); ctx.lineTo(px, 19); ctx.lineTo(px - 6.5, 11);
+        } else {
+          ctx.lineTo(px, cursorTop + 9);
+        }
         ctx.closePath(); ctx.fill();
       }
     }
