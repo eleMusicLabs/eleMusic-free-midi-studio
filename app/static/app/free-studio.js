@@ -831,8 +831,8 @@
       midiDraft.revision !== null || midiDraft.dirty || midiDraft.writing);
   }
 
-  function beginTemporaryPractice() {
-    var snap = captureUndoSnapshot();
+  function beginTemporaryPractice(savedSnapshot) {
+    var snap = savedSnapshot || captureUndoSnapshot();
     midiDraft.temporary = {
       snapshot: snap, undo: webMidi.undoStack, redo: webMidi.redoStack, edited: false
     };
@@ -920,6 +920,8 @@
       var tr = webMidi.tracks[tid];
       if (tr) { snap.tracks[tid] = JSON.parse(JSON.stringify(tr)); }
     });
+    // A range is local UI state, not part of the MIDI or a proposed edit.
+    if (!academyEditor) { excerptHistory.set(snap, scoreExcerpt); }
     return snap;
   }
 
@@ -936,6 +938,9 @@
     if (!snap) { return; }
     if (!skipDraftMark) { markMidiDraftChanged(); }
     if (practice && !skipDraftMark) { practice.close(); }
+    if (!academyEditor && (skipDraftMark || excerptHistory.has(snap))) {
+      restoreExcerpt(excerptHistory.get(snap));
+    }
     webMidi.activeTemplateId = typeof snap.activeTemplateId === "string" ? snap.activeTemplateId : "";
     webMidi.practice = snap.practice === true;
     webMidi.practicePpq = snap.practice_ppq || 480;
@@ -4356,11 +4361,15 @@
     return [{ beat_q: 0, symbol: whole.symbol, override: false }];
   }
 
-  var excerptEdited = false;
-  function resetExcerptForNewScore() {
+  // Undo entries for one piece share its latest choice. Leaving that piece
+  // and coming back should not pick up the next piece's export range.
+  var excerptHistory = new WeakMap();
+  var scoreExcerpt = {};
+  function restoreExcerpt(previous) {
     if (academyEditor || !dom.byId("ms-range-from")) { return; }
-    excerptEdited = false;
-    dom.byId("ms-range-from").value = "1";
+    scoreExcerpt = previous || {};
+    dom.byId("ms-range-from").value = scoreExcerpt.edited ? scoreExcerpt.first : "1";
+    if (scoreExcerpt.edited) { dom.byId("ms-range-to").value = scoreExcerpt.last; }
   }
 
   function updateConditioningPreview() {
@@ -4369,7 +4378,7 @@
       // matching percentage option. Do not dispatch change or requantize the take.
       if (!dom.byId("ms-q-strength").value) { dom.byId("ms-q-strength").value = "100"; }
       if (!dom.byId("ms-swing").value) { dom.byId("ms-swing").value = "50"; }
-      if (!excerptEdited) {
+      if (!scoreExcerpt.edited) {
         var pickup = printedPickup();
         dom.byId("ms-range-to").value = String(Math.min(4, pickup ? pickup.bars : getMsBars()));
       }
@@ -4723,7 +4732,7 @@
         ctx.fillStyle = rollInk.playhead;
         ctx.beginPath();
         // Keep the handle in the scrub strip. The grid below accepts new notes.
-        ctx.moveTo(px - 6.5, academyEditor ? 1 : 0);
+        ctx.moveTo(academyEditor ? px - 6.5 : Math.max(g.keyGutter, px - 6.5), academyEditor ? 1 : 0);
         ctx.lineTo(px + 6.5, academyEditor ? 1 : 0);
         if (academyEditor) {
           ctx.lineTo(px + 6.5, 11); ctx.lineTo(px, 19); ctx.lineTo(px - 6.5, 11);
@@ -7752,7 +7761,7 @@
       renderWebPianoKeys();
       renderChordPads();
       renderStepSequencerGrid();
-      resetExcerptForNewScore();
+      restoreExcerpt();
       syncWebMidiReadout(null);
       updateConditioningPreview();
       if (webSheetCtrl) {
@@ -8167,7 +8176,7 @@
     webMidi.practicePickup = null;
     webMidi.activeTemplateId = "";
     webMidi.userShrankBars = false;
-    resetExcerptForNewScore();
+    restoreExcerpt();
     if (dom.byId("ms-title")) { dom.byId("ms-title").value = "Untitled Arrangement"; }
     if (dom.byId("ms-composer")) { dom.byId("ms-composer").value = ""; }
     if (dom.byId("web-midi-bpm")) { dom.byId("web-midi-bpm").value = "120"; }
@@ -8527,7 +8536,11 @@
     bindWordEditor();
     ["ms-range-from", "ms-range-to"].forEach(function (id) {
       dom.byId(id).addEventListener("input", function () {
-        excerptEdited = true;
+        if (!academyEditor) {
+          scoreExcerpt.edited = true;
+          scoreExcerpt.first = dom.byId("ms-range-from").value;
+          scoreExcerpt.last = dom.byId("ms-range-to").value;
+        }
         previewMidiRange();
       });
     });
@@ -10186,6 +10199,11 @@
           .then(function (data) {
             if (startupScoreSuperseded) { return; }
             if (data && data.ok && data.session) {
+              // Protect the recipient's local project through subsequent edits,
+              // not just during the initial import of the shared arrangement.
+              if (!academyEditor && !midiDraft.temporary && snapshotHasDraft(savedSnap)) {
+                beginTemporaryPractice(savedSnap);
+              }
               applyImportedWebSession(data.session, { skipUndo: true, suppressDraft: true });
               setWebMsViewKind("split");
               showStatusBanner("Opened shared arrangement: " + data.session.title, { autoHideMs: 6000 });

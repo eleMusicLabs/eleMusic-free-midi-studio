@@ -2728,7 +2728,9 @@
           var py;
           if (!item.bass) {
             if (!item.active && px < lastRightTreble + 3) { continue; }
-            py = mRectForHit.trebleTopY - (item.active ? (34 + activeStackTreble * 15) : 32);
+            // Keep Learn prompts above the bar number and rehearsal label.
+            var keycapOffset = host.standaloneEditor ? 57 : 34;
+            py = mRectForHit.trebleTopY - (item.active ? (keycapOffset + activeStackTreble * 15) : keycapOffset - 2);
             if (item.active) { activeStackTreble += 1; }
             lastRightTreble = Math.max(lastRightTreble, px + pw);
           } else {
@@ -2827,7 +2829,7 @@
         if (scrollBox && scrollBox.clientHeight && (state.focusCurrentMeasure || isTransportActive || snap.hasLiveHeld || (learnOv && learnOv.active))) {
           if (state.focusCurrentMeasure || mRect.systemIndex !== state.lastAutoScrollSys) {
             var scaleY = canvasEl.clientHeight / Math.max(1, eng.height);
-            var staffTop = (mRect.trebleTopY - 54) * scaleY;
+            var staffTop = (mRect.trebleTopY - (host.standaloneEditor && learnOv && learnOv.active ? 76 : 54)) * scaleY;
             var staffBottom = (mRect.bassBottomY + 28) * scaleY;
             if (state.focusCurrentMeasure || staffTop < scrollBox.scrollTop || staffBottom > scrollBox.scrollTop + scrollBox.clientHeight) {
               scrollBox.scrollTop = Math.max(0, staffTop);

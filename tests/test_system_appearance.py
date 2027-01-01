@@ -53,8 +53,8 @@ def drag_scrub_handle(page):
             if (row[i] === 245 && row[i+1] === 208 && row[i+2] === 97) xs.push(i/4);
         if (!xs.length) throw Error('no visible scrub handle');
         const r = c.getBoundingClientRect();
-        // Use the right half of the handle, clear of the piano key gutter at bar one.
-        const x = xs[Math.floor(xs.length * 0.7)] + 0.5;
+        if (xs[0] < 52) throw Error('the handle overlaps the rewind button');
+        const x = xs[Math.floor(xs.length / 2)] + 0.5;
         return {x:r.left + x*r.width/c.width,
                 y:r.top + 2*r.height/c.height, end:r.left + r.width * 0.6};
     }""")
@@ -157,3 +157,15 @@ def test_scan_timing_and_unedited_excerpt(live_server_url, engine):
         pw.expect(page.locator("#ms-range-to")).to_have_value("1")
         pw.expect(page.locator("#ms-q-strength")).to_have_value("65")
         pw.expect(page.locator("#ms-swing")).to_have_value("58")
+
+        # Crossing into a different score keeps separate choices for both.
+        page.evaluate("p => window.eleMusicLoadMidiSession(p)", project())
+        page.fill("#ms-range-from", "3")
+        page.fill("#ms-range-to", "5")
+        page.click("#web-midi-undo")
+        pw.expect(page.locator("#ms-range-from")).to_have_value("1")
+        pw.expect(page.locator("#ms-range-to")).to_have_value("1")
+        assert decode(download(page, "#ms-range-export"))[1] == 3
+        page.click("#ms-redo-btn")
+        pw.expect(page.locator("#ms-range-from")).to_have_value("3")
+        pw.expect(page.locator("#ms-range-to")).to_have_value("5")
