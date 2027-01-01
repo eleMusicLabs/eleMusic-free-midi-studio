@@ -9624,6 +9624,7 @@
 
     function keyboardReservedForControl(ev) {
       var el = ev.target;
+      if (ev.key === " " && el && el.closest && el.closest(".ms-view-btn[data-ms-view]")) { return true; }
       if (el && el.closest && el.closest(".site-header, .hero-export-cluster, [data-studio-panel], .studio-options summary") &&
           (ev.key === "Enter" || ev.key === " " || ev.key === "Tab" || ev.key === "Escape")) { return true; }
       return Boolean(el && (el.isContentEditable || (el.closest && el.closest("input, textarea, select, dialog[open], #ms-edit-tools button, #ms-practice-panel button, #ms-practice-paper"))));

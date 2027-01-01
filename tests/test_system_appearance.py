@@ -203,3 +203,27 @@ def test_learn_chord_cues_fit_after_following_a_new_system(live_server_url):
             return rect.top + Math.min(...rows) * rect.height/c.height >= clip.top &&
                    rect.top + Math.max(...rows) * rect.height/c.height <= clip.bottom;
         }""", timeout=5000, polling=250)
+
+
+@pytest.mark.parametrize("engine", ["webkit", "chromium"])
+def test_space_selects_a_focused_view_tab_and_still_controls_transport(live_server_url, engine):
+    with pw.sync_playwright() as driver, getattr(driver, engine).launch() as browser:
+        page = browser.new_page(viewport={"width": 375, "height": 667}, is_mobile=True,
+                                has_touch=True, reduced_motion="reduce")
+        page.goto(live_server_url + "/?studio=local", wait_until="networkidle")
+        page.set_default_timeout(2400)
+        stop = page.locator("#web-midi-stop")
+        notes = session(page)["tracks"]
+        for target, key in [("sheet", "Enter"), ("roll", "Space"), ("split", "Space")]:
+            tab = page.locator(f".ms-view-btn[data-ms-view={target}]")
+            tab.focus()
+            page.keyboard.press(key)
+            assert (tab.get_attribute("aria-selected"), stop.is_disabled()) == ("true", True), target
+            assert page.locator("#web-midi-canvas").is_visible() == (target != "sheet")
+            assert page.locator("#ms-sheet-canvas").is_visible() == (target != "roll")
+        page.focus("#ms-metro-btn")
+        page.keyboard.press("Space")
+        pw.expect(stop).to_be_enabled(timeout=2000)
+        page.keyboard.press("Space")
+        pw.expect(stop).to_be_disabled(timeout=2000)
+        assert session(page)["tracks"] == notes
