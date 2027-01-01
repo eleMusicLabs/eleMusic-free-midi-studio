@@ -367,3 +367,74 @@ def test_slow_share_cannot_save_over_a_personal_draft(studio, live_server_url):
     page.click("#ms-practice-return", timeout=5000)
     _restored(page, original)
     _unchanged(page, saved)
+
+
+def _delay_draft_read(page):
+    # Pause only the editor's first open. Release the actual browser database,
+    # including its saved revision, after the first interaction has completed.
+    page.add_init_script("""{
+        const open = IDBFactory.prototype.open;
+        IDBFactory.prototype.open = function(name, ...args) {
+            const req = open.call(this, name, ...args);
+            if (name === 'elemusic-free-midi-studio-v1') {
+                IDBFactory.prototype.open = open;
+                req.addEventListener('success', event => {
+                    event.stopImmediatePropagation();
+                    window.finishDraftRead = () => req.onsuccess(event);
+                }, {once:true});
+            }
+            return req;
+        };
+    }""")
+
+
+@pytest.mark.parametrize("source", ["file", "songbook"])
+def test_slow_storage_preview_returns_to_saved_music(studio, live_server_url, source):
+    page = studio
+    saved = _save(page)
+    original = _score(page)
+    share = page.request.get(live_server_url + "/api/templates/canon-in-d").json()["session"]
+    slug = page.request.post(live_server_url + "/api/share", data={"session": share}).json()["slug"]
+    _delay_draft_read(page)
+    page.goto(live_server_url + "/s/" + slug)
+    page.wait_for_function("() => !!window.finishDraftRead")
+    if source == "file":
+        page.set_input_files("#ms-import-file", SCORE)
+        pw.expect(page.locator("#ms-status-banner-text")).to_contain_text("Imported")
+    else:
+        page.select_option("#ms-template-select", index=1)
+        pw.expect(page.locator("#ms-status-banner-text")).to_contain_text("Loaded song")
+    pw.expect(page.locator("#ms-practice-return")).to_be_visible()
+    assert _score(page) != original
+    if source == "file":
+        page.click("#ms-practice-return")
+    page.evaluate("window.finishDraftRead()")
+    if source == "songbook":
+        _unchanged(page, saved)
+        page.click("#web-midi-undo")
+    _restored(page, original)
+    _unchanged(page, saved)
+    newer = _save(page, "Continued after preview")
+    restored = page.context.new_page()
+    restored.goto(live_server_url + "/?studio=local")
+    _restored(restored, {**original, "title": "Continued after preview"})
+    assert _active(restored) == newer
+    restored.close()
+
+
+def test_slow_storage_expired_link_preserves_draft_while_typing(studio, live_server_url):
+    page = studio
+    saved = _save(page)
+    original = _score(page)
+    _delay_draft_read(page)
+    assert page.goto(live_server_url + "/s/" + "f" * 24).status == 404
+    pw.expect(page.locator("#ms-share-unavailable")).to_be_visible()
+    page.wait_for_function("() => !!window.finishDraftRead")
+    page.fill("#ms-title", "An idea while waiting")
+    page.evaluate("window.finishDraftRead()")
+    _unchanged(page, saved)
+    pw.expect(page.locator("#ms-title")).to_have_value("An idea while waiting")
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.click("#ms-practice-return")
+    _restored(page, original)
+    _unchanged(page, saved)
