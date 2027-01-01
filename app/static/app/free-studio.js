@@ -4722,12 +4722,13 @@
         ctx.beginPath(); ctx.moveTo(px, cursorTop); ctx.lineTo(px, g.h - g.scrollH); ctx.stroke();
         ctx.fillStyle = rollInk.playhead;
         ctx.beginPath();
-        ctx.moveTo(px - 6.5, cursorTop + 1);
-        ctx.lineTo(px + 6.5, cursorTop + 1);
+        // Keep the handle in the scrub strip. The grid below accepts new notes.
+        ctx.moveTo(px - 6.5, academyEditor ? 1 : 0);
+        ctx.lineTo(px + 6.5, academyEditor ? 1 : 0);
         if (academyEditor) {
           ctx.lineTo(px + 6.5, 11); ctx.lineTo(px, 19); ctx.lineTo(px - 6.5, 11);
         } else {
-          ctx.lineTo(px, cursorTop + 9);
+          ctx.lineTo(px, 4);
         }
         ctx.closePath(); ctx.fill();
       }

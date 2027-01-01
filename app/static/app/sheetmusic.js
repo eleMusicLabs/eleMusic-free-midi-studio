@@ -2760,7 +2760,7 @@
         var tickInBar = Math.max(0, Math.min(eng.scoreModel.meter.barTicks, (phQ - activeBarIdx * qPerBar) * TPQ));
         var phX = interpolateXForTick(mRect.anchors, tickInBar);
         // The chord and beat labels occupy the space immediately above the staff.
-        var topCursorY = host.standaloneEditor ? mRect.trebleTopY : mRect.trebleTopY - 22;
+        var topCursorY = mRect.trebleTopY - (host.standaloneEditor ? 6 : 22);
         var botCursorY = mRect.bassBottomY + 14;
 
         /* Live Metronome Beat Sweep & Pulsing Beat Badge when Metronome is active */
@@ -2813,9 +2813,11 @@
 
         ctx.fillStyle = theme.playhead;
         ctx.beginPath();
-        ctx.moveTo(phX - 5.5, topCursorY);
-        ctx.lineTo(phX + 5.5, topCursorY);
-        ctx.lineTo(phX, topCursorY + 8);
+        // Hit testing treats the area above the staff as a scrub handle.
+        var handleY = host.standaloneEditor ? mRect.trebleTopY - 40 : topCursorY;
+        ctx.moveTo(phX - 5.5, handleY);
+        ctx.lineTo(phX + 5.5, handleY);
+        ctx.lineTo(phX, handleY + (host.standaloneEditor ? 4 : 8));
         ctx.closePath();
         ctx.fill();
 

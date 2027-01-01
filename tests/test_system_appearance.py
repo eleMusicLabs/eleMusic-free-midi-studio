@@ -23,18 +23,46 @@ def canvas_ink(page, light):
         const [r, g, b, a] = ctx.getImageData(2, 2, 1, 1).data;
         return a === 255 && (light ? Math.min(r,g,b) > 180 : Math.max(r,g,b) < 60);
     })""", arg=light)
-    # The playhead must remain visible below the 52px bar, section and chord header.
+    # Keep the handle in the scrub strip and the line out of all three text rows.
     assert page.evaluate("""light => {
         const canvas = document.getElementById('web-midi-canvas');
         const ctx = canvas.getContext('2d');
         const ink = light ? [195, 70, 37] : [245, 208, 97];
         const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        let handle = false, line = false;
         for (let i = 0; i < data.length; i += 4) {
-            if (data[i] === ink[0] && data[i+1] === ink[1] && data[i+2] === ink[2])
-                return i >= 52 * canvas.width * 4;
+            if (data[i] !== ink[0] || data[i+1] !== ink[1] || data[i+2] !== ink[2]) continue;
+            const y = Math.floor(i / (4 * canvas.width));
+            if (y < 4) handle = true;
+            else if (y >= 52) line = true;
+            else return false;
         }
-        return false;
+        return handle && line;
     }""", light)
+
+
+def drag_scrub_handle(page):
+    canvas = page.locator("#web-midi-canvas")
+    canvas.evaluate("c => c.scrollIntoView({block: 'center', behavior: 'instant'})")
+    position = page.locator("#ms-pos-readout")
+    before = position.text_content()
+    point = canvas.evaluate("""c => {
+        const row = c.getContext('2d').getImageData(0, 1, c.width, 1).data;
+        const xs = [];
+        for (let i = 0; i < row.length; i += 4)
+            if (row[i] === 245 && row[i+1] === 208 && row[i+2] === 97) xs.push(i/4);
+        if (!xs.length) throw Error('no visible scrub handle');
+        const r = c.getBoundingClientRect();
+        // Use the right half of the handle, clear of the piano key gutter at bar one.
+        const x = xs[Math.floor(xs.length * 0.7)] + 0.5;
+        return {x:r.left + x*r.width/c.width,
+                y:r.top + 2*r.height/c.height, end:r.left + r.width * 0.6};
+    }""")
+    page.mouse.move(point["x"], point["y"])
+    page.mouse.down()
+    page.mouse.move(point["end"], point["y"] + 60, steps=6)
+    page.mouse.up()
+    pw.expect(position).not_to_have_text(before)
 
 
 @pytest.mark.parametrize("engine,width", [("chromium", 1366), ("webkit", 390)])
@@ -55,6 +83,9 @@ def test_switch_during_edit_and_keep_chosen_paper(live_server_url, engine, width
             page.click("[data-ms-view=roll]")
             canvas_ink(page, False)
             original = download(page)
+            page.click('[data-roll-tool="draw"]')
+            drag_scrub_handle(page)
+            assert download(page) == original
             prompt = page.locator("#ms-word-edit")
             prompt.fill("Transpose to A and set tempo to 96 BPM")
             prompt.press("Enter")
